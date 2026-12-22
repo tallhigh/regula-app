@@ -1,0 +1,4 @@
+{
+  "agent": "fable-yonetici",
+  "worktree": { "baseRef": "head" }
+}
