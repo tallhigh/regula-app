@@ -4,7 +4,8 @@
 ///
 /// Widget'a verilen düz metni (`Text('...')`, `label: '...'`) ve arayüz
 /// klasörlerinde yerel bilmeyen `toUpperCase()` / `toLowerCase()` çağrısını
-/// bulur. Çıkış kodu: 0 temiz, 1 ihlal var, 2 taranacak dosya yok.
+/// bulur. [untranslatedFiles] içindeki dosyaların düz metni sayılmaz.
+/// Çıkış kodu: 0 temiz, 1 ihlal var, 2 taranacak dosya yok.
 library;
 
 import 'dart:io';
@@ -34,6 +35,13 @@ const _ignoredParameters = {'debugLabel'};
 const _textParameterOf = {
   'message': {'Tooltip'},
   'value': {'Semantics'},
+};
+
+/// Metni çevrilmeyen dosyalar ve nedeni. Kullanıcının gördüğü hiçbir dosya
+/// buraya yazılmaz.
+const untranslatedFiles = {
+  'lib/ui/gallery/component_gallery.dart':
+      'yalnızca geliştirme derlemesinde açılan bileşen galerisi',
 };
 
 final _letter = RegExp(r'\p{L}', unicode: true);
@@ -158,7 +166,8 @@ void main(List<String> args) {
   for (final file in files) {
     final source = file.readAsStringSync();
     final findings = [
-      ...findHardcodedStrings(source),
+      if (!untranslatedFiles.containsKey(file.path))
+        ...findHardcodedStrings(source),
       if (_uiPath.hasMatch(file.path)) ...findBareCaseCalls(source),
     ];
     for (final finding in findings) {
