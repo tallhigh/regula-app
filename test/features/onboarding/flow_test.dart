@@ -51,77 +51,75 @@ void main() {
 
   testWidgets('from the first start to Today, without a PIN', (tester) async {
     final app = await WelcomeApp.start(tester, phone);
-    expect(find.byType(WelcomeScreen), findsOneWidget);
-    expect(stored(), 'intro');
+    await app.expectScreen(WelcomeScreen);
+    await app.expectStored('intro');
 
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.press(tr.topicMigraine);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     await app.press('8');
-    await app.press(tr.continueAction);
-    await app.press(tr.notNow);
+    await app.next(tr.continueAction);
+    await app.next(tr.notNow);
 
-    expect(find.byType(TodayScreen), findsOneWidget);
+    await app.expectScreen(TodayScreen);
     expect(app.taps, lessThanOrEqualTo(8));
     expect(app.taps, 6);
-    expect(stored(), 'done');
+    await app.expectStored('done');
     expect(app.container.read(onboardingDoneProvider), isTrue);
-    await app.io(() async {
-      final period = (await app.diary.readPeriods()).single;
-      expect((period.start, period.end), (Day(2026, 12, 8), Day(2026, 12, 8)));
-      expect(await app.diary.readTrackingTopics(), {TrackingTopic.migraine});
-      expect(await app.diary.readShowPredictions(), isTrue);
+    final period = (await app.io(app.diary.readPeriods)).single;
+    expect((period.start, period.end), (Day(2026, 12, 8), Day(2026, 12, 8)));
+    expect(await app.io(app.diary.readTrackingTopics), {
+      TrackingTopic.migraine,
     });
+    expect(await app.io(app.diary.readShowPredictions), isTrue);
     expectNoQuestions();
 
     // Opens without a question, the file on disk is encrypted all the same.
     final head = phone.database(0).readAsBytesSync().take(16);
     expect(String.fromCharCodes(head), isNot(startsWith('SQLite format 3')));
     final again = await app.restart();
-    expect(find.byType(TodayScreen), findsOneWidget);
+    await app.expectScreen(TodayScreen);
     expect(again.container.read(sessionProvider), isA<SessionOpen>());
   });
 
   testWidgets('the shortest way writes nothing about the user', (tester) async {
     final app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.welcomeStart);
-    await app.press(tr.continueAction);
-    await app.press(tr.welcomeLastPeriodUnknown);
-    await app.press(tr.notNow);
-    expect(find.byType(TodayScreen), findsOneWidget);
+    await app.next(tr.welcomeStart);
+    await app.next(tr.continueAction);
+    await app.next(tr.welcomeLastPeriodUnknown);
+    await app.next(tr.notNow);
+    await app.expectScreen(TodayScreen);
     expect(app.taps, 4);
-    await app.io(() async {
-      expect(await app.diary.readPeriods(), isEmpty);
-      expect(await app.diary.readTrackingTopics() ?? {}, isEmpty);
-    });
+    expect(await app.io(app.diary.readPeriods), isEmpty);
+    expect(await app.io(app.diary.readTrackingTopics) ?? {}, isEmpty);
     expectNoQuestions();
   });
 
   testWidgets('with a PIN and predictions off', (tester) async {
     final app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.press(tr.topicPcos);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     await app.press('8');
     await app.tap(switchOf(tr.showPredictions));
-    await app.press(tr.continueAction);
-    await app.press(tr.pinCreate);
+    await app.next(tr.continueAction);
+    await app.next(tr.pinCreate);
     await tapDigits(tester, ownPin);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     await tapDigits(tester, ownPin);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
 
-    expect(find.byType(TodayScreen), findsOneWidget);
-    expect(stored(), 'done');
+    await app.expectScreen(TodayScreen);
+    await app.expectStored('done');
     expect(await app.io(app.diary.readShowPredictions), isFalse);
     expectNoQuestions();
 
     final again = await app.restart();
-    expect(find.byType(LockScreen), findsOneWidget);
+    await app.expectScreen(LockScreen);
     final session = again.container.read(sessionControllerProvider.notifier);
-    await tester.runAsync(() => session.unlockWithPin(pin(ownPin)));
+    await app.io(() => session.unlockWithPin(pin(ownPin)));
     await again.settle();
-    expect(find.byType(TodayScreen), findsOneWidget);
+    await app.expectScreen(TodayScreen);
     expect(await again.io(again.diary.readPeriods), hasLength(1));
   });
 
@@ -129,11 +127,11 @@ void main() {
     tester,
   ) async {
     final app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.press(tr.topicPcos);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     await app.press('8');
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     expect(app.path, '/welcome/lock');
 
     for (final (path, step) in [
@@ -141,25 +139,28 @@ void main() {
       ('/welcome/topics', 'topics'),
       ('/welcome', 'intro'),
     ]) {
-      await app.tap(backButton);
+      await app.leave(backButton);
       expect(app.path, path);
-      expect(stored(), step);
+      await app.expectStored(step);
     }
 
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.press(tr.topicPcos);
     await app.press(tr.topicMigraine);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     await app.press('9');
-    await app.press(tr.continueAction);
-    await app.io(() async {
-      expect(await app.diary.readTrackingTopics(), {TrackingTopic.migraine});
-      expect((await app.diary.readPeriods()).single.start, Day(2026, 12, 9));
+    await app.next(tr.continueAction);
+    expect(await app.io(app.diary.readTrackingTopics), {
+      TrackingTopic.migraine,
     });
+    expect(
+      (await app.io(app.diary.readPeriods)).single.start,
+      Day(2026, 12, 9),
+    );
 
     // Not remembering it after all takes it out again.
-    await app.tap(backButton);
-    await app.press(tr.welcomeLastPeriodUnknown);
+    await app.leave(backButton);
+    await app.next(tr.welcomeLastPeriodUnknown);
     expect(await app.io(app.diary.readPeriods), isEmpty);
   });
 
@@ -168,13 +169,13 @@ void main() {
     app = await app.restart();
     expect(app.path, '/welcome');
 
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.press(tr.topicMigraine);
     // Not stored yet, so not kept.
     app = await app.restart();
     expect(app.path, '/welcome/topics');
     await app.press(tr.topicMigraine);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
 
     app = await app.restart();
     expect(app.path, '/welcome/last-period');
@@ -182,23 +183,23 @@ void main() {
       TrackingTopic.migraine,
     });
     await app.press('8');
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
 
     app = await app.restart();
     expect(app.path, '/welcome/lock');
     expect(await app.io(app.diary.readPeriods), hasLength(1));
 
     // Back works although no step lies below.
-    await app.tap(backButton);
+    await app.leave(backButton);
     expect(app.path, '/welcome/last-period');
-    expect(stored(), 'lastPeriod');
-    await app.tap(backButton);
+    await app.expectStored('lastPeriod');
+    await app.leave(backButton);
     expect(app.path, '/welcome/topics');
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     // The day entered before is still chosen.
-    await app.press(tr.continueAction);
-    await app.press(tr.notNow);
-    expect(find.byType(TodayScreen), findsOneWidget);
+    await app.next(tr.continueAction);
+    await app.next(tr.notNow);
+    await app.expectScreen(TodayScreen);
     expect(await app.io(app.diary.readPeriods), hasLength(1));
   });
 
@@ -206,11 +207,11 @@ void main() {
     tester,
   ) async {
     var app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.io(() => app.diary.chooseWelcomeTopics({TrackingTopic.migraine}));
     app = await app.restart();
     expect(app.path, '/welcome/topics');
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     expect(await app.io(app.diary.readTrackingTopics), {
       TrackingTopic.migraine,
     });
@@ -219,45 +220,42 @@ void main() {
     app = await app.restart();
     expect(app.path, '/welcome/last-period');
     await app.press('9');
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     final period = (await app.io(app.diary.readPeriods)).single;
     expect(period.start, Day(2026, 12, 9));
   });
 
   testWidgets('closed right after the PIN: lock, PIN, Today', (tester) async {
     var app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.welcomeStart);
-    await app.press(tr.continueAction);
-    await app.press(tr.welcomeLastPeriodUnknown);
+    await app.next(tr.welcomeStart);
+    await app.next(tr.continueAction);
+    await app.next(tr.welcomeLastPeriodUnknown);
     final session = app.container.read(sessionControllerProvider.notifier);
-    await tester.runAsync(() => session.setPin(pin(ownPin)));
-    expect(stored(), 'lock');
+    await app.io(() => session.setPin(pin(ownPin)));
+    await app.expectStored('lock');
 
     app = await app.restart();
-    expect(find.byType(LockScreen), findsOneWidget);
-    expect(stored(), 'done');
+    await app.expectScreen(LockScreen);
+    await app.expectStored('done');
     final again = app.container.read(sessionControllerProvider.notifier);
-    await tester.runAsync(() => again.unlockWithPin(pin(ownPin)));
+    await app.io(() => again.unlockWithPin(pin(ownPin)));
     await app.settle();
-    expect(find.byType(TodayScreen), findsOneWidget);
+    await app.expectScreen(TodayScreen);
   });
 
   testWidgets('the file lost, records there: no welcome', (tester) async {
-    for (final (name, write) in <(String, Future<void> Function(WelcomeApp))>[
-      ('period', (app) => app.diary.addPeriod(today, today)),
-      (
-        'topics',
-        (app) => app.diary.chooseWelcomeTopics({TrackingTopic.migraine}),
-      ),
+    for (final write in <Future<void> Function(WelcomeApp)>[
+      (app) => app.diary.addPeriod(today, today),
+      (app) => app.diary.chooseWelcomeTopics({TrackingTopic.migraine}),
     ]) {
       phone = TestPhone();
       var app = await WelcomeApp.start(tester, phone);
-      await tester.runAsync(() => write(app));
+      await app.io(() => write(app));
       final before = await app.io(() => dump(app.diary));
       File('${phone.root.path}/settings/onboarding').deleteSync();
       app = await app.restart();
-      expect(find.byType(TodayScreen), findsOneWidget, reason: name);
-      expect(stored(), 'done');
+      await app.expectScreen(TodayScreen);
+      await app.expectStored('done');
       expect(await app.io(() => dump(app.diary)), before);
     }
   });
@@ -267,7 +265,7 @@ void main() {
     for (final content in ['', 'unread', 'xyz', 'intro\n']) {
       File('${phone.root.path}/settings/onboarding').writeAsStringSync(content);
       final app = await WelcomeApp.start(tester, phone);
-      expect(find.byType(TodayScreen), findsOneWidget, reason: content);
+      await app.expectScreen(TodayScreen);
       await app.restart();
     }
   });
@@ -276,18 +274,18 @@ void main() {
     tester,
   ) async {
     var app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.welcomeStart);
+    await app.next(tr.welcomeStart);
     await app.press(tr.topicMigraine);
-    await app.press(tr.continueAction);
+    await app.next(tr.continueAction);
     await app.press('8');
-    await app.press(tr.continueAction);
-    await app.press(tr.pinCreate);
+    await app.next(tr.continueAction);
+    await app.next(tr.pinCreate);
     for (var i = 0; i < 2; i++) {
       await tapDigits(tester, ownPin);
-      await app.press(tr.continueAction);
+      await app.next(tr.continueAction);
     }
     final session = app.container.read(sessionControllerProvider.notifier);
-    await tester.runAsync(() => session.setOtherPin(pin(otherPin)));
+    await app.io(() => session.setOtherPin(pin(otherPin)));
 
     for (final fileLost in [false, true]) {
       if (fileLost) {
@@ -296,11 +294,11 @@ void main() {
       final seen = <List<String>>[];
       for (final digits in [ownPin, otherPin]) {
         app = await app.restart();
-        expect(find.byType(LockScreen), findsOneWidget);
+        await app.expectScreen(LockScreen);
         final session = app.container.read(sessionControllerProvider.notifier);
-        await tester.runAsync(() => session.unlockWithPin(pin(digits)));
+        await app.io(() => session.unlockWithPin(pin(digits)));
         await app.settle();
-        expect(find.byType(TodayScreen), findsOneWidget);
+        await app.expectScreen(TodayScreen);
         seen.add([
           app.path,
           stored(),
@@ -317,7 +315,8 @@ void main() {
   ) async {
     final seen = <String>{};
     final app = await WelcomeApp.start(tester, phone);
-    void look() {
+    Future<void> look(String step) async {
+      await app.expectStored(step);
       final files = Directory('${phone.root.path}/settings').listSync();
       expect(
         files.map((file) => file.path.split('/').last),
@@ -327,28 +326,28 @@ void main() {
       seen.add(stored());
     }
 
-    look();
-    await app.press(tr.welcomeStart);
-    look();
+    await look('intro');
+    await app.next(tr.welcomeStart);
+    await look('topics');
     await app.press(tr.topicMigraine);
-    await app.press(tr.continueAction);
-    look();
+    await app.next(tr.continueAction);
+    await look('lastPeriod');
     await app.press('8');
     await app.tap(switchOf(tr.showPredictions));
-    await app.press(tr.continueAction);
-    look();
-    await app.press(tr.notNow);
-    look();
+    await app.next(tr.continueAction);
+    await look('lock');
+    await app.next(tr.notNow);
+    await look('done');
     expect(seen, {'intro', 'topics', 'lastPeriod', 'lock', 'done'});
   });
 
   testWidgets('restoring opens its screen and leads back', (tester) async {
     final app = await WelcomeApp.start(tester, phone);
-    await app.press(tr.screenRestore);
+    await app.next(tr.screenRestore);
     expect(app.path, '/welcome/restore');
     await tester.binding.handlePopRoute();
     await app.settle();
-    expect(find.byType(WelcomeScreen), findsOneWidget);
-    expect(stored(), OnboardingProgress.intro.name);
+    await app.expectScreen(WelcomeScreen);
+    await app.expectStored(OnboardingProgress.intro.name);
   });
 }
