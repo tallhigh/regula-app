@@ -592,6 +592,29 @@ class RegulaDatabase extends _$RegulaDatabase {
         await _writeTrackingTopics(topics);
       });
 
+  /// Stores the choice of the welcome screen, which can be made again until the
+  /// welcome is done. The labels are then as if only the last choice was made.
+  ///
+  /// Closes and opens only labels in which the two choices differ. A label that
+  /// no topic opened stays as it is, and so does every record. A label the user
+  /// opened by hand cannot be told from one that its topic opened.
+  Future<void> chooseWelcomeTopics(Set<TrackingTopic> topics) => _run(() async {
+    final old = await readTrackingTopics();
+    if (old == null) return setUpLabels(topics);
+    await _syncCatalog(const {});
+    final before = labelsOpenAtStart(old).toSet();
+    final after = labelsOpenAtStart(topics).toSet();
+    for (final (changed, enabled) in [
+      (before.difference(after), false),
+      (after.difference(before), true),
+    ]) {
+      await (update(labels)
+            ..where((t) => t.key.isIn([for (final l in changed) l.name])))
+          .write(LabelsCompanion(enabled: Value(enabled)));
+    }
+    await _writeTrackingTopics(topics);
+  });
+
   Future<void> _writeTrackingTopics(Set<TrackingTopic> topics) => writeSetting(
     _topicsKey,
     [for (final topic in topics) topic.name].join(','),
@@ -814,6 +837,31 @@ class RegulaDatabase extends _$RegulaDatabase {
       },
       topics: await readTrackingTopics() ?? const {},
     );
+  });
+
+  static const _predictionsKey = 'show_predictions';
+
+  /// Whether the user wants to see predictions, the `enabled` of
+  /// `predictIfEnabled`. True until it is switched off.
+  Future<bool> readShowPredictions() async =>
+      await readSetting(_predictionsKey) != 'off';
+
+  Future<void> writeShowPredictions(bool show) =>
+      writeSetting(_predictionsKey, show ? null : 'off');
+
+  /// Whether the diary holds anything of the user: a record on any day, a
+  /// period, or a choice of topics, even of none.
+  Future<bool> hasRecords() => _run(() async {
+    final row = await customSelect(
+      'SELECT EXISTS (SELECT 1 FROM day_logs) '
+      'OR EXISTS (SELECT 1 FROM periods) '
+      'OR EXISTS (SELECT 1 FROM period_days) '
+      'OR EXISTS (SELECT 1 FROM day_labels) '
+      'OR EXISTS (SELECT 1 FROM medication_logs) '
+      'OR EXISTS (SELECT 1 FROM settings WHERE "key" = ?) AS used',
+      variables: [Variable.withString(_topicsKey)],
+    ).getSingle();
+    return row.read<bool>('used');
   });
 
   Future<String?> readSetting(String key) => _run(() async {
