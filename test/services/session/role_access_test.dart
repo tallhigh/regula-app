@@ -28,7 +28,12 @@ const _cover = 'lib/services/native_cover.dart';
 const _screens = ['lib/app/', 'lib/features/', 'lib/ui/'];
 
 /// The only parts of `lib/services` and `lib/data` that screens may import.
-const _forScreens = {_public, _cover, 'lib/data/regula_database.dart'};
+const _forScreens = {
+  ...{_public, _cover, 'lib/data/regula_database.dart'},
+  // Belong to the device and know no diary.
+  'lib/services/notifications/notification_channel.dart',
+  'lib/services/notifications/reminders.dart',
+};
 
 /// Everything `session.dart` offers, its exports included: the file that
 /// declares it and its public members, constructors left out.

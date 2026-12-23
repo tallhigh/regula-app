@@ -5,10 +5,12 @@ import 'package:regula/data/database_failure.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/services/key_vault/vault_failure.dart';
+import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/session/session.dart';
 
 import '../../data/support.dart' show throwsFailure;
 import '../key_vault/support.dart';
+import '../notifications/support.dart' show testText;
 import 'support.dart';
 
 void main() {
@@ -651,6 +653,72 @@ void main() {
       again.session.lock();
       expect(await dump(await again.unlock(ownPin)), other);
       expect(phone.diaryFiles, ['0.db', '1.db']);
+    });
+
+    for (final digits in [ownPin, otherPin]) {
+      final diary = digits == ownPin ? 'first' : 'other';
+
+      test('takes the reminders with it, $diary diary', () async {
+        final app = await phone.launchWithTwoPins();
+        await app.unlock(digits);
+        await app.planReminders();
+        expect(phone.notifications.daily, hasLength(30));
+        expect(phone.notifications.subscription, hasLength(1));
+
+        expect(await app.session.eraseData(), isTrue);
+        expect(phone.notifications.isEmpty, isTrue);
+        expect(phone.notifications.clears, 1);
+        expect(app.container.read(remindersProvider).on, isFalse);
+        expect(phone.diaryFiles, ['0.db', '1.db']);
+        final settings = Directory('${phone.root.path}/settings').listSync();
+        expect(
+          settings.map((file) => file.path.split('/').last),
+          isNot(contains('reminder')),
+        );
+
+        // And the next start does not bring them back.
+        app.container.dispose();
+        final again = await phone.launch();
+        again.reminders.useText(testText);
+        await again.reminders.refresh();
+        expect(phone.notifications.isEmpty, isTrue);
+      });
+
+      test('clears them later if that failed, $diary diary', () async {
+        final app = await phone.launchWithTwoPins();
+        await app.unlock(digits);
+        await app.planReminders();
+        phone.notifications.broken = true;
+        expect(await app.session.eraseData(), isTrue);
+        expect(phone.notifications.isEmpty, isFalse);
+        expect(phone.diaryFiles, ['0.db', '1.db', 'erasing']);
+
+        phone.notifications.broken = false;
+        app.container.dispose();
+        await phone.launch();
+        expect(phone.notifications.isEmpty, isTrue);
+        expect(phone.diaryFiles, ['0.db', '1.db']);
+      });
+    }
+
+    test('clears the reminders once, not again for a late diary', () async {
+      final app = await phone.launchWithTwoPins();
+      await app.unlock(ownPin);
+      await app.planReminders();
+      app.container.dispose();
+      // Stopped right after the decision.
+      File('${phone.root.path}/diary/erasing').writeAsStringSync('01r');
+
+      final again = await phone.launch();
+      expect(phone.notifications.isEmpty, isTrue);
+      await again.unlock(otherPin);
+      await again.planReminders();
+      again.container.dispose();
+      // The first diary has not been opened since, so its mark is still there.
+      expect(phone.diaryFiles, contains('erasing'));
+      await phone.launch();
+      expect(phone.notifications.daily, hasLength(30));
+      expect(phone.notifications.clears, 1);
     });
 
     test('goes on if the app is locked meanwhile', () async {

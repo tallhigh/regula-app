@@ -129,5 +129,9 @@
   "screenWelcome": "Karşılama",
   "screenWelcomeTopics": "Takip konuları",
   "screenWelcomeLastPeriod": "Son regl",
-  "screenWelcomeLock": "Kilit"
+  "screenWelcomeLock": "Kilit",
+  "notificationTitle": "Regula",
+  "notificationChannelName": "Hatırlatmalar",
+  "notificationDailyBody": "Günlüğün hazır.",
+  "notificationSubscriptionBody": "Planınla ilgili bir hatırlatma var."
 }

@@ -15,12 +15,15 @@ import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/services/key_vault/key_vault.dart';
+import 'package:regula/services/notifications/notification_channel.dart';
+import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 
 import 'package:sodium/sodium_sumo.dart';
 
 import '../key_vault/support.dart';
+import '../notifications/support.dart';
 
 const ownPin = '482915';
 const otherPin = '730264';
@@ -69,19 +72,21 @@ class RecordingCrypto extends CountingCrypto {
 
 /// A phone whose storage outlives the app process.
 class TestPhone {
-  TestPhone._(this.root, this.store);
+  TestPhone._(this.root, this.store, this.notifications);
 
   /// Another process on the same phone.
-  TestPhone.sharing(TestPhone phone) : this._(phone.root, phone.store);
+  TestPhone.sharing(TestPhone phone)
+    : this._(phone.root, phone.store, phone.notifications);
 
   factory TestPhone() {
     final root = Directory.systemTemp.createTempSync('regula_session');
     addTearDown(() => root.deleteSync(recursive: true));
-    return TestPhone._(root, FakeStore());
+    return TestPhone._(root, FakeStore(), FakeNotifications());
   }
 
   final Directory root;
   final FakeStore store;
+  final FakeNotifications notifications;
   late RecordingCrypto crypto;
   Duration? away = Duration.zero;
   Future<Duration?> Function()? askAway;
@@ -125,6 +130,7 @@ class TestPhone {
     final container = ProviderContainer(
       overrides: [
         sessionDeviceProvider.overrideWithValue(device),
+        notificationChannelProvider.overrideWithValue(notifications),
         diaryRoutesProvider.overrideWith((ref) => ref.watch(_routes)),
       ],
     );
@@ -173,6 +179,19 @@ class RunningApp {
 
   SessionController get session =>
       container.read(sessionControllerProvider.notifier);
+  Reminders get reminders => container.read(remindersProvider.notifier);
+
+  /// A daily reminder and one about a trial.
+  Future<void> planReminders() async {
+    reminders.useText(testText);
+    expect(
+      await reminders.enableDailyReminder(loggedToday: false),
+      ReminderChange.done,
+    );
+    final soon = Day.fromDateTime(DateTime.now()).addDays(10);
+    await reminders.planTrialEndReminder(soon);
+  }
+
   SessionState get state => container.read(sessionProvider);
   RegulaDatabase get diary => (state as SessionOpen).diary;
 

@@ -616,5 +616,21 @@
   "screenWelcomeLock": "Lock",
   "@screenWelcomeLock": {
     "description": "Title of the introduction step that sets a PIN."
+  },
+  "notificationTitle": "Regula",
+  "@notificationTitle": {
+    "description": "Title of every notification: the app name. Keep it."
+  },
+  "notificationChannelName": "Reminders",
+  "@notificationChannelName": {
+    "description": "Name of the notification category in the Android settings. Anyone with the phone can read it: no word about health, cycle, period, symptoms, predictions, PIN or lock."
+  },
+  "notificationDailyBody": "Your diary is ready.",
+  "@notificationDailyBody": {
+    "description": "Daily reminder on the lock screen. Anyone can read it: no word about health, cycle, period, symptoms, predictions, PIN or lock."
+  },
+  "notificationSubscriptionBody": "There is a reminder about your plan.",
+  "@notificationSubscriptionBody": {
+    "description": "Reminder before a trial of the subscription ends, on the lock screen. Anyone can read it: no word about health."
   }
 }
