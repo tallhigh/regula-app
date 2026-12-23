@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:regula/services/file_protection.dart';
+
 /// The files of the two diaries in one folder, named after the slot number of
 /// the vault. The number is random, so a name does not tell which is which.
 final class DiaryFiles {
@@ -13,7 +15,34 @@ final class DiaryFiles {
   late final Directory _diaries = Directory('${_root.path}/$_folder');
   late final File _mark = File('${_diaries.path}/$_markName');
 
+  /// Outside the diary folder, so that it survives the loss of that folder.
+  late final Directory _settings = Directory('${_root.path}/settings');
+  late final File _made = File('${_settings.path}/diaries_made');
+
   File database(int slot) => File('${_diaries.path}/$slot.db');
+
+  /// Whether there is a file with content. SQLite would take an empty one for
+  /// a new database.
+  bool has(int slot) {
+    final file = database(slot);
+    return file.existsSync() && file.lengthSync() > 0;
+  }
+
+  /// Whether both files have been made once on this device. From then on a
+  /// missing one is a loss. Says nothing about a second PIN.
+  bool get made => _made.existsSync();
+
+  /// Does nothing until both files are there.
+  Future<void> markMade() async {
+    if (!has(0) || !has(1)) return;
+    _settings.createSync(recursive: true);
+    await protectDirectory(_settings);
+    _made.createSync();
+  }
+
+  void forgetMade() {
+    if (made) _made.deleteSync();
+  }
 
   /// Whether anything of a diary is on this device. Throws if that cannot be
   /// told: `existsSync` would answer "no", and the vault may then delete keys.

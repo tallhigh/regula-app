@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import 'package:regula/app/app.dart';
 import 'package:regula/app/router.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/services/session/session.dart';
+import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 
 /// Behaves like a session with a PIN, without a vault or files.
@@ -20,6 +22,8 @@ class _FakeSession extends SessionController {
   SessionState build() => const SessionLocked();
 
   void open(RegulaDatabase diary) => state = SessionOpen(diary);
+
+  void become(SessionState next) => state = next;
 
   @override
   void lock() => state = const SessionLocked();
@@ -62,6 +66,9 @@ class _Home extends ConsumerWidget {
   );
 }
 
+/// How many frames the last question of iOS took.
+int frames = 0;
+
 void main() {
   late ProviderContainer container;
   late _FakeSession session;
@@ -76,11 +83,17 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     container = ProviderContainer(
       overrides: [
-        sessionProvider.overrideWith(_FakeSession.new),
+        sessionControllerProvider.overrideWith(_FakeSession.new),
         lockedRoutesProvider.overrideWithValue([
           GoRoute(
             path: '/',
             builder: (_, _) => const Material(child: Text('locked')),
+          ),
+        ]),
+        waitingRoutesProvider.overrideWithValue([
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Material(child: Text('waiting')),
           ),
         ]),
         diaryRoutesProvider.overrideWithValue([
@@ -102,7 +115,8 @@ void main() {
       UncontrolledProviderScope(container: container, child: const RegulaApp()),
     );
     await tester.pumpAndSettle();
-    session = container.read(sessionProvider.notifier) as _FakeSession;
+    session =
+        container.read(sessionControllerProvider.notifier) as _FakeSession;
   }
 
   void lifecycle(WidgetTester tester, List<AppLifecycleState> states) =>
@@ -257,5 +271,77 @@ void main() {
     expect(find.byType(_Home), findsNothing);
     lifecycle(tester, toFront);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the lock screen is shown only while locked', (tester) async {
+    await pumpApp(tester);
+    session.open(memoryDiary('first'));
+    await tester.pumpAndSettle();
+    for (final state in const [
+      SessionErasing(),
+      SessionStarting(),
+      SessionFailed(SessionProblem.storage),
+    ]) {
+      session.become(state);
+      await tester.pumpAndSettle();
+      expect(find.text('waiting'), findsOneWidget, reason: '$state');
+      expect(find.text('locked'), findsNothing);
+      container.read(routerProvider).go('/day');
+      await tester.pumpAndSettle();
+      expect(find.text('waiting'), findsOneWidget);
+    }
+    session.lock();
+    await tester.pumpAndSettle();
+    expect(find.text('locked'), findsOneWidget);
+  });
+
+  group('the window of iOS over the app', () {
+    /// What iOS gets when it asks whether it may take its window away.
+    Future<bool> ask(WidgetTester tester) async {
+      bool? answer;
+      unawaited(
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'regula/native_cover',
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('mayUncover'),
+          ),
+          (reply) => answer =
+              const StandardMethodCodec().decodeEnvelope(reply!) as bool,
+        ),
+      );
+      await tester.pump();
+      frames = 1;
+      while (answer == null && frames < 10) {
+        await tester.pump(const Duration(milliseconds: 16));
+        frames++;
+      }
+      return answer ?? false;
+    }
+
+    testWidgets('goes only after frames of the decided app', (tester) async {
+      await pumpApp(tester);
+      session.open(memoryDiary('first'));
+      await tester.pumpAndSettle();
+      lifecycle(tester, toBackground);
+      expect(await ask(tester), isFalse);
+
+      session.deciding = Completer();
+      lifecycle(tester, toFront);
+      expect(await ask(tester), isFalse, reason: 'not decided');
+      session.deciding!.complete();
+      await tester.pump();
+      expect(await ask(tester), isTrue);
+      expect(frames, greaterThanOrEqualTo(3));
+      expect(cover, findsNothing);
+    });
+
+    testWidgets('stays if the app leaves again meanwhile', (tester) async {
+      await pumpApp(tester);
+      lifecycle(tester, toBackground);
+      lifecycle(tester, toFront);
+      final asked = ask(tester);
+      lifecycle(tester, [AppLifecycleState.inactive]);
+      expect(await asked, isFalse);
+    });
   });
 }

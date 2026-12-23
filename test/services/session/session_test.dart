@@ -23,7 +23,9 @@ void main() {
 
       await writeEverything(await app.unlock(ownPin), 'first');
       final first = await dump(app.diary);
-      expect(first.values.where((rows) => rows.isEmpty), hasLength(1));
+      expect(first, hasLength(9));
+      expect(first.values, everyElement(isNotEmpty));
+      expect('$first', contains('note first'));
       app.session.lock();
 
       final other = await app.unlock(otherPin);
@@ -36,6 +38,15 @@ void main() {
       expect(await dump(await app.unlock(ownPin)), first);
     });
 
+    test('the comparison sees one changed value', () async {
+      final diary = (await phone.launch()).diary;
+      final day = Day(2026, 5, 1);
+      await diary.saveDayLog(DayLog(day: day, pain: 2, note: 'a'));
+      final before = await dump(diary);
+      await diary.saveDayLog(DayLog(day: day, pain: 3, note: 'a'));
+      expect(await dump(diary), isNot(before));
+    });
+
     test('the other diary starts empty with a full label list', () async {
       final app = await phone.launchWithTwoPins();
       final other = await app.unlock(otherPin);
@@ -45,6 +56,7 @@ void main() {
           if (value.isNotEmpty) key,
       };
       expect(filled, {'labels', 'settings'});
+      expect(rows, hasLength(9));
       final otherLabels = [for (final l in await other.readLabels()) l.key];
       app.session.lock();
       final own = await app.unlock(ownPin);
@@ -56,19 +68,54 @@ void main() {
       expect(phone.diaryFiles, ['0.db', '1.db']);
     });
 
-    test('a missing other file is made again', () async {
-      var app = await phone.launch();
-      app.container.dispose();
-      final before = phone.diaryFiles;
-      // One of the two is the open one, so both cases are covered.
-      for (final slot in [0, 1]) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        phone.database(slot).deleteSync();
-        app = await phone.launch();
-        expect(app.state, isA<SessionOpen>());
-        expect(phone.diaryFiles, before);
-        app.container.dispose();
+    test('a lost or emptied file is reported, never replaced', () async {
+      final app = await phone.launchWithTwoPins();
+      final kept = {
+        for (final s in [0, 1]) s: phone.database(s).readAsBytesSync(),
+      };
+      final problems = <String, Set<SessionProblem?>>{ownPin: {}, otherPin: {}};
+      for (final lost in [0, 1]) {
+        for (final empty in [false, true]) {
+          phone.database(lost).deleteSync();
+          if (empty) phone.database(lost).createSync();
+          for (final digits in problems.keys) {
+            final answer = await app.session.unlockWithPin(pin(digits));
+            problems[digits]!.add(
+              answer is UnlockFailed ? answer.problem : null,
+            );
+            app.session.lock();
+            // Not made again, not even by the other diary.
+            expect(phone.database(lost).existsSync(), empty);
+          }
+          phone.database(lost).writeAsBytesSync(kept[lost]!);
+        }
       }
+      // Each PIN fails for its own file only, and in the same way.
+      expect(problems[ownPin], {null, SessionProblem.damaged});
+      expect(problems[otherPin], problems[ownPin]);
+    });
+
+    test('a lost folder is reported too', () async {
+      final app = await phone.launchWithTwoPins();
+      app.container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      Directory('${phone.root.path}/diary').deleteSync(recursive: true);
+      final again = await phone.launch();
+      final answer = await again.session.unlockWithPin(pin(ownPin));
+      expect((answer as UnlockFailed).problem, SessionProblem.damaged);
+    });
+
+    test('a first start that stopped half way is finished', () async {
+      final app = await phone.launch();
+      app.container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // The vault was written, then the app stopped.
+      for (final name in ['diary', 'settings']) {
+        final folder = Directory('${phone.root.path}/$name');
+        if (folder.existsSync()) folder.deleteSync(recursive: true);
+      }
+      expect((await phone.launch()).state, isA<SessionOpen>());
+      expect(phone.diaryFiles, ['0.db', '1.db']);
     });
 
     test('the row of the second PIN says "off" in the other diary', () async {
@@ -108,7 +155,7 @@ void main() {
   group('start', () {
     test('with a PIN the app starts locked, also after being killed', () async {
       final app = await phone.launchWithTwoPins();
-      await app.session.selectTimeout(app, LockTimeout.fiveMinutes);
+      await app.selectTimeout(LockTimeout.fiveMinutes);
       await app.unlock(ownPin);
       app.session.appLeft();
       expect(app.state, isA<SessionOpen>());
@@ -136,7 +183,7 @@ void main() {
       expect(phone.store.items['vault'], vault);
 
       Process.runSync('chmod', ['700', folder]);
-      await blind.session.start();
+      await blind.session.retry();
       expect(blind.state, isA<SessionLocked>());
       expect(phone.store.items['vault'], vault);
     });
@@ -157,6 +204,20 @@ void main() {
       next.store.items.addAll(phone.store.items);
       final app = await next.launch();
       expect(app.state, isA<SessionOpen>());
+    });
+
+    test('a failed start can be tried again without leaving', () async {
+      phone.store.locked = true;
+      final app = await phone.launch();
+      expect(app.state, isA<SessionFailed>());
+      await app.session.retry();
+      expect(app.state, isA<SessionFailed>());
+      phone.store.locked = false;
+      await app.session.retry();
+      final diary = app.diary;
+      // Harmless when nothing has failed.
+      await app.session.retry();
+      expect(app.diary, same(diary));
     });
 
     test('a locked phone is tried again on coming back', () async {
@@ -232,7 +293,7 @@ void main() {
 
     test('with a delay the platform clock decides', () async {
       final app = await phone.launchWithTwoPins();
-      await app.session.selectTimeout(app, LockTimeout.oneMinute);
+      await app.selectTimeout(LockTimeout.oneMinute);
       for (final (away, open) in [
         (Duration.zero, true),
         (const Duration(seconds: 59), true),
@@ -247,6 +308,33 @@ void main() {
         await app.session.appReturned();
         expect(app.state is SessionOpen, open, reason: '$away');
       }
+    });
+
+    test('several absences before the decision count from the first', () async {
+      final app = await phone.launchWithTwoPins();
+      await app.selectTimeout(LockTimeout.oneMinute);
+      await app.unlock(ownPin);
+      final answers = [
+        const Duration(seconds: 5),
+        const Duration(hours: 1),
+        const Duration(seconds: 1),
+      ];
+      phone.askAway = () async {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        return answers.removeAt(0);
+      };
+      late Future<void> last;
+      for (var i = 0; i < 3; i++) {
+        app.session
+          ..appLeft()
+          ..appLeft();
+        last = app.session.appReturned();
+      }
+      // A return without an absence waits for the same answers.
+      expect(app.session.appReturned(), same(last));
+      await last;
+      expect(answers, isEmpty);
+      expect(app.state, isA<SessionLocked>());
     });
 
     test('without a PIN nothing locks', () async {
@@ -297,7 +385,133 @@ void main() {
     });
   });
 
+  // `contents` holds the very buffers of the sessions, see RecordingCrypto.
+  group('keys are zeroed and the file is closed', () {
+    late RunningApp app;
+    setUp(() async {
+      app = await phone.launchWithTwoPins();
+      await app.unlock(ownPin);
+      expect(phone.crypto.alive, hasLength(1));
+      expect(await openFiles(phone), isNotEmpty);
+    });
+
+    Future<void> expectClosed() async {
+      expect(phone.crypto.contents, isNotEmpty);
+      expect(phone.crypto.alive, isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(await openFiles(phone), isEmpty);
+    }
+
+    test('by a lock, at once', () async {
+      app.session.lock();
+      expect(phone.crypto.alive, isEmpty);
+      await expectClosed();
+    });
+
+    test('by changing to the other diary', () async {
+      final first = phone.crypto.alive.single;
+      app.session.lock();
+      await app.unlock(otherPin);
+      expect(first, everyElement(0));
+      expect(phone.crypto.alive.single, isNot(same(first)));
+      expect(await openFiles(phone), hasLength(1));
+    });
+
+    test('by the end of the app', () async {
+      app.container.dispose();
+      await expectClosed();
+    });
+
+    test('when the vault calls the session outdated', () async {
+      app.session.lock();
+      await app.unlock(otherPin);
+      // Another process gives the open diary a new PIN from the first one.
+      final elsewhere = await TestPhone.sharing(phone).launch();
+      final before = phone.crypto;
+      final keys = before.alive.toList();
+      await elsewhere.unlock(ownPin);
+      await elsewhere.session.setOtherPin(
+        pin('555666'),
+        currentPin: pin(ownPin),
+      );
+      elsewhere.container.dispose();
+
+      expect(
+        await app.session.setPin(pin('123123'), currentPin: pin(otherPin)),
+        isA<ChangeNotAccepted>(),
+      );
+      expect(app.state, isA<SessionLocked>());
+      expect(keys.single, everyElement(0));
+      await expectClosed();
+    });
+
+    test('when the diary cannot be opened', () async {
+      app.session.lock();
+      await expectClosed();
+      for (final slot in [0, 1]) {
+        phone.database(slot).writeAsStringSync('not a database ' * 400);
+      }
+      for (final digits in [ownPin, otherPin]) {
+        final answer = await app.session.unlockWithPin(pin(digits));
+        expect((answer as UnlockFailed).problem, SessionProblem.damaged);
+      }
+      await expectClosed();
+    });
+
+    test('by a lock during the unlock', () async {
+      app.session.lock();
+      phone.crypto.duringStretch = app.session.lock;
+      await app.session.unlockWithPin(pin(ownPin));
+      await expectClosed();
+    });
+
+    test('by a lock during an erasure', () async {
+      final done = app.session.eraseData();
+      app.session.lock();
+      expect(phone.crypto.alive, isEmpty);
+      await done;
+      await expectClosed();
+    });
+
+    test('by an erasure that fails', () async {
+      final folder = '${phone.root.path}/diary';
+      final done = app.session.eraseData();
+      Process.runSync('chmod', ['500', folder]);
+      addTearDown(() => Process.runSync('chmod', ['700', folder]));
+      expect(await done, isFalse);
+      expect(app.state, isA<SessionFailed>());
+      await expectClosed();
+
+      // The erasure was decided, so trying again ends it.
+      Process.runSync('chmod', ['700', folder]);
+      await app.session.retry();
+      expect(app.state, isA<SessionLocked>());
+      final own = await dump(await app.unlock(ownPin));
+      expect(own['day_logs'], isEmpty);
+    });
+  });
+
   group('delete all data', () {
+    test('has its own state and says how it ended', () async {
+      final app = await phone.launchWithTwoPins();
+      await app.unlock(ownPin);
+      expect((app.state as SessionOpen).afterErasing, isFalse);
+      final done = app.session.eraseData();
+      expect(app.state, isA<SessionErasing>());
+      // Neither a PIN nor a face is asked for or tried meanwhile.
+      final stretches = phone.crypto.stretches;
+      expect(
+        await app.session.unlockWithPin(pin(ownPin)),
+        isA<UnlockInterrupted>(),
+      );
+      expect(phone.crypto.stretches, stretches);
+      expect(await done, isTrue);
+      expect((app.state as SessionOpen).afterErasing, isTrue);
+      app.session.lock();
+      await app.unlock(ownPin);
+      expect((app.state as SessionOpen).afterErasing, isFalse);
+    });
+
     test('from the other diary touches nothing else', () async {
       final app = await phone.launchWithTwoPins();
       await writeEverything(await app.unlock(ownPin), 'first');
@@ -331,7 +545,7 @@ void main() {
 
     test('from the first diary empties both, PINs and delay stay', () async {
       final app = await phone.launchWithTwoPins();
-      await app.session.selectTimeout(app, LockTimeout.oneMinute);
+      await app.selectTimeout(LockTimeout.oneMinute);
       await writeEverything(await app.unlock(otherPin), 'second');
       app.session.lock();
       await writeEverything(await app.unlock(ownPin), 'first');
@@ -403,11 +617,4 @@ Future<List<String>> openFiles(TestPhone phone) async {
     for (final line in '${result.stdout}'.split('\n'))
       if (line.contains(phone.root.path.split('/').last)) line,
   ];
-}
-
-extension on SessionController {
-  Future<void> selectTimeout(RunningApp app, LockTimeout delay) async => expect(
-    await app.container.read(lockTimeoutProvider.notifier).select(delay),
-    isTrue,
-  );
 }

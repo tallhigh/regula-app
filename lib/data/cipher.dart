@@ -26,9 +26,12 @@ void requireCipher(CommonDatabase database) {
 }
 
 /// Runs right after the file is opened, before anything is read or written.
+///
+/// Clears [key], also on failure. The isolate of the database runs this with
+/// its own copy, which nobody else could clear.
 void unlock(CommonDatabase database, DatabaseKey key) {
-  requireCipher(database);
   try {
+    requireCipher(database);
     database
       ..execute('PRAGMA key = ${key.toSqlLiteral()}')
       // The key is only checked when the first page is read.
@@ -42,5 +45,7 @@ void unlock(CommonDatabase database, DatabaseKey key) {
           : DatabaseFailureKind.operation,
       resultCode: e.extendedResultCode,
     );
+  } finally {
+    key.clear();
   }
 }

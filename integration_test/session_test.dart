@@ -10,6 +10,7 @@ import 'package:regula/services/key_vault/key_vault.dart';
 import 'package:regula/services/key_vault/secure_store.dart';
 import 'package:regula/services/key_vault/vault_crypto.dart';
 import 'package:regula/services/session/session.dart';
+import 'package:regula/services/session/session_controller.dart';
 
 import '../test/data/month_read_benchmark_test.dart' show fillTenYears;
 import '../test/services/key_vault/support.dart' show pin;
@@ -48,7 +49,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final session = container.read(sessionProvider.notifier);
+    final session = container.read(sessionControllerProvider.notifier);
     while (container.read(sessionProvider) is SessionStarting) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
@@ -79,6 +80,6 @@ void main() {
   });
 
   test('arka plana hiç geçilmediyse süre yoktur', () async {
-    expect(await timeSinceBackground(), isNull);
+    expect(await takeBackgroundTime(), isNull);
   });
 }
