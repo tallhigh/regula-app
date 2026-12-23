@@ -75,6 +75,9 @@ class RegulaTextField extends StatelessWidget {
               obscureText: obscureText,
               autocorrect: !obscureText,
               enableSuggestions: !obscureText,
+              // Keeps notes about health out of the keyboard's dictionary.
+              // Android only, iOS has no such setting.
+              enableIMEPersonalizedLearning: false,
               minLines: multiline ? 2 : null,
               maxLines: multiline ? null : 1,
               style: style.copyWith(color: colors.ink),
