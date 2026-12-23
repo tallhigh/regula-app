@@ -54,7 +54,8 @@ void main() {
     expect(result.usedCycles.map((c) => c.length), _example);
     expect(result.unansweredLongCycles, isEmpty);
     // The widget in the design says "in 6 to 13 days".
-    expect((result.status as RangeAhead).daysUntilStart, 6);
+    final status = result.status as RangeAhead;
+    expect((status.daysUntilStart, status.daysUntilEnd), (6, 13));
     expect(cycleDay(periodsFrom([last]), today), 29);
   });
 
@@ -231,7 +232,9 @@ void main() {
 
     test('before the range', () {
       expect((on(last) as RangeAhead).daysUntilStart, 34);
+      expect((on(last) as RangeAhead).daysUntilEnd, 41);
       expect((on(Day(2026, 12, 27)) as RangeAhead).daysUntilStart, 1);
+      expect((on(Day(2026, 12, 27)) as RangeAhead).daysUntilEnd, 8);
     });
 
     test('first and last day are inside', () {

@@ -20,6 +20,9 @@ const _end = '<!-- olcum:bitti -->';
 const _people = 40;
 const _cyclesPerPerson = 25;
 
+/// Bundan çok gün süren "aralık bitti" durumu ayrıca sayılır.
+const _longEndedDays = 7;
+
 /// Tohumlu üreteç (Park-Miller). `dart:math` içindeki `Random` dizisinin Dart
 /// sürümleri arasında aynı kalacağı söz verilmediği için kullanılmaz.
 class _Numbers {
@@ -101,6 +104,12 @@ class BacktestResult {
   int after = 0;
   int rangeDays = 0;
 
+  /// "Aralık bitti" durumunun en az bir gün görüldüğü döngüler, görüldüğü
+  /// günler ve [_longEndedDays] günden uzun süren döngüler.
+  int ended = 0;
+  int endedDays = 0;
+  int endedLong = 0;
+
   int get withRange => steps - withoutRange;
 }
 
@@ -116,17 +125,15 @@ BacktestResult backtest(
     for (final length in lengths) {
       final today = periods.last.start;
       final next = today.addDays(length);
-      final prediction = predict(
-        periods: periods,
-        today: today,
-        longCycleAnswers: {
-          if (longCycles != null)
-            for (final cycle in completedCycles(periods))
-              if (cycle.length > longCycleDays) cycle: longCycles,
-        },
-      );
+      final answers = {
+        if (longCycles != null)
+          for (final cycle in completedCycles(periods))
+            if (cycle.length > longCycleDays) cycle: longCycles,
+      };
+      Prediction on(Day day) =>
+          predict(periods: periods, today: day, longCycleAnswers: answers);
       result.steps++;
-      switch (prediction) {
+      switch (on(today)) {
         case NotEnoughCycles():
           result.withoutRange++;
         case ExpectedRange(:final range):
@@ -137,6 +144,14 @@ BacktestResult backtest(
             result.after++;
           } else {
             result.inside++;
+          }
+          // Sonraki regl başlamadan önceki gün ekranda duran durum.
+          if (on(next.addDays(-1)) case ExpectedRange(
+            status: RangeEnded(:final daysSinceEnd),
+          )) {
+            result.ended++;
+            result.endedDays += daysSinceEnd;
+            if (daysSinceEnd > _longEndedDays) result.endedLong++;
           }
       }
       periods.add(_period(next));
@@ -176,6 +191,7 @@ String backtestSection() {
       'Aralık verilemeyen adım |',
     )
     ..writeln('| --- | --- | --- | --- | --- | --- | --- | --- |');
+  final ended = StringBuffer();
   for (final p in profiles) {
     final people = p.generate();
     final long = people.expand((l) => l).where((l) => l > longCycleDays).length;
@@ -187,6 +203,12 @@ String backtestSection() {
         '${share(r.after)} | ${_decimal(r.rangeDays / r.withRange)} gün | '
         '${r.withRange} | ${r.withoutRange} |',
       );
+      final seen = r.ended;
+      ended.writeln(
+        '| ${p.name} | $longText | ${share(seen)} | '
+        '${seen == 0 ? '-' : '${_decimal(r.endedDays / seen)} gün'} | '
+        '${seen == 0 ? '-' : '%${_decimal(100 * r.endedLong / seen)}'} |',
+      );
     }
 
     if (long == 0) {
@@ -197,6 +219,16 @@ String backtestSection() {
     }
   }
   out
+    ..writeln()
+    ..writeln('"Aralık bitti" durumu:')
+    ..writeln()
+    ..writeln(
+      '| Profil | 90 günü aşan döngüler | Durumun görüldüğü döngüler | '
+      'Görülünce ortalama süre | Görülenlerde $_longEndedDays günden uzun '
+      'süren |',
+    )
+    ..writeln('| --- | --- | --- | --- | --- |')
+    ..write(ended)
     ..writeln()
     ..write(_end);
   return out.toString();

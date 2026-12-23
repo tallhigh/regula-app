@@ -81,10 +81,14 @@ sealed class RangeStatus {
 
 /// The range has not begun.
 class RangeAhead extends RangeStatus {
-  const RangeAhead(this.daysUntilStart);
+  const RangeAhead({required this.daysUntilStart, required this.daysUntilEnd});
 
-  /// 1 on the day before the first day of the range.
+  /// 1 on the day before the first day of the range. A screen always shows it
+  /// together with [daysUntilEnd]. Alone it reads like a single expected day.
   final int daysUntilStart;
+
+  /// Days until the last day of the range.
+  final int daysUntilEnd;
 }
 
 /// Today is in the range, first and last day included.
@@ -118,7 +122,8 @@ Prediction? predictIfEnabled({
     ? engine(periods: periods, today: today, longCycleAnswers: longCycleAnswers)
     : null;
 
-/// The engine. Screens use [predictIfEnabled], which respects the setting.
+/// The engine. Only [predictIfEnabled] calls it, because that respects the
+/// setting. A test finds other uses in `lib`.
 ///
 /// [periods] can be in any order. Those that start after [today] are ignored.
 /// A long cycle that is not in [longCycleAnswers] has no answer yet.
@@ -162,7 +167,12 @@ Prediction predict({
 }
 
 RangeStatus _statusOn(int elapsed, int min, int max) {
-  if (elapsed < min) return RangeAhead(min - elapsed);
+  if (elapsed < min) {
+    return RangeAhead(
+      daysUntilStart: min - elapsed,
+      daysUntilEnd: max - elapsed,
+    );
+  }
   if (elapsed > max) return RangeEnded(elapsed - max);
   return const RangeOpen();
 }

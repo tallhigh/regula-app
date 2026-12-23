@@ -19,7 +19,7 @@ class Cycle {
   /// First day of the next period. It is not part of this cycle.
   final Day nextStart;
 
-  /// True if the period at either end is marked. Both decide the length.
+  /// Follows from the marks on the periods at both ends.
   final bool excludedFromPrediction;
 
   /// Days from [start] to [nextStart].
@@ -42,12 +42,16 @@ List<Cycle> completedCycles(List<Period> periods) {
       Cycle(
         start: sorted[i - 1].start,
         nextStart: sorted[i].start,
-        excludedFromPrediction:
-            sorted[i - 1].excludedFromPrediction ||
-            sorted[i].excludedFromPrediction,
+        excludedFromPrediction: _isExcluded(sorted[i - 1], sorted[i]),
       ),
   ];
 }
+
+/// Whether the cycle from [first] to [next] is excluded. This is the only place
+/// that decides it. Whether one mark takes out one cycle or two is still open,
+/// see docs/prediction.md.
+bool _isExcluded(Period first, Period next) =>
+    first.excludedFromPrediction || next.excludedFromPrediction;
 
 /// First day of the last period that has started by [today], or `null`.
 Day? lastPeriodStart(List<Period> periods, Day today) {

@@ -18,6 +18,8 @@ Kod `lib/domain/cycle.dart` ve `lib/domain/prediction.dart` içindedir. Saf işl
 
 **`Tahmine katma`.** İşaret regldedir. İşaretli regl ile biten döngü de onunla başlayan döngü de çıkar. İki uzunluk da o reglin gününe bağlıdır. Doğumdan sonraki ilk reglde alışılmadık olan önceki döngüdür, bir ilaçtan sonra sonraki de olabilir. Hangisi olduğu işaretten anlaşılmaz. Son regl işaretliyse aralık yine onun ilk gününden sayılır, çünkü o gün gerçekten başlamıştır.
 
+> Karar bekliyor: tasarım metni "alışılmadık bir döngüyse" diyor, yani tek döngüden söz ediyor. Tek döngü okuması seçilirse hangisinin çıkacağı (işaretli reglle biten mi, başlayan mı) sorulacak. Davranış yalnızca `cycle.dart` içindeki `_isExcluded` işlevindedir.
+
 **Son 12.** İşaretli ve katılmayan döngüler çıktıktan sonra sayılır. Böylece bir işaret, hesaptaki döngü sayısını azaltmaz. Bedeli: çok işaret varsa daha eski döngüler hesaba girer.
 
 **90 günü aşan döngü.** 90 gün aşmış sayılmaz, 91 gün sayılır. Yanıt yoksa döngü hesaba katılmaz ve `unansweredLongCycles` içinde döner. Unutulmuş bir kayıt da böyle görünür ve aralığı çok genişletebilir. Yanıt `kat` ise döngü öbürleri gibi sayılır.
@@ -29,13 +31,17 @@ Kod `lib/domain/cycle.dart` ve `lib/domain/prediction.dart` içindedir. Saf işl
 
 **Gelecek tarihli regl.** Bugünden sonra başlayan regl yok sayılır. Henüz olmamış bir başlangıç ne uzunluk verir ne de aralığın başı olur. Kaydın kendisi değişmez.
 
-**Durum.** Aralık başlamadı (kaç gün var), bugün aralığın içinde, ya da aralık kaç gün önce bitti. Aralığın ilk ve son günü içeridedir. Bittikten sonraki ilk gün 1 sayılır.
+**Durum.** Aralık başlamadı (ilk ve son gününe kaç gün var), bugün aralığın içinde, ya da aralık kaç gün önce bitti. Aralığın ilk ve son günü içeridedir. Bittikten sonraki ilk gün 1 sayılır.
 
-**Tahmin kapalı.** Ekranlar `predictIfEnabled` işlevini kullanır. Ayar kapalıyken motor çağrılmaz, sonuç `null` olur. Döngü günü (`cycleDay`) tahmin değildir ve kapalıyken de görünür.
+Aralık başlamadıysa ekran iki sayıyı birlikte gösterir, tek sayı göstermez: "6 ile 13 gün sonra". Yalnızca "6 gün kaldı" tek bir tarih gibi okunur.
+
+**Tahmin kapalı.** Ekranlar `predictIfEnabled` işlevini kullanır. `lib/` içinde motoru doğrudan çağıran kodu bir test bulur. Ayar kapalıyken motor çağrılmaz, sonuç `null` olur. Döngü günü (`cycleDay`) tahmin değildir ve kapalıyken de görünür.
 
 ## Geriye dönük ölçüm
 
 Veri gerçek kişilerden gelmez. Üç profil tohumlu bir üreteçle üretilir. Her reglin ilk gününde yalnızca o güne kadarki regllerle aralık kurulur, sonra sonraki reglin gerçek başlangıcına bakılır. Oranlar aralık verilen adımlara göredir. Genişlik ilk ve son gün dahil gün sayısıdır.
+
+"Aralık bitti" durumu, aralığın son gününden sonra yeni regl başlamadan geçen tam günlerle sayılır. Regl aralık bittikten hemen sonraki gün başlarsa durum görülmemiş sayılır. Bu yüzden oranı "aralıktan sonra" oranından küçük olabilir.
 
 Aşağıdaki bölümü `dart tool/prediction_backtest.dart` yazar. Elle değiştirilmez, `test/domain/prediction_backtest_test.dart` belgeyi çıktıyla karşılaştırır.
 
@@ -56,6 +62,15 @@ Her profil 40 kişi, kişi başına 25 döngü, toplam 1000 adım.
 | Düzensiz | 58 döngü, yanıt "kat" | %52,3 | %23,1 | %24,7 | 19,6 gün | 880 | 120 |
 | Uzayan | yok | %14,0 | %0,1 | %85,9 | 8,2 gün | 880 | 120 |
 
+"Aralık bitti" durumu:
+
+| Profil | 90 günü aşan döngüler | Durumun görüldüğü döngüler | Görülünce ortalama süre | Görülenlerde 7 günden uzun süren |
+| --- | --- | --- | --- | --- |
+| Düzenli | yok | %3,1 | 1,1 gün | %0,0 |
+| Düzensiz | 58 döngü, yanıtsız | %26,4 | 23,5 gün | %63,6 |
+| Düzensiz | 58 döngü, yanıt "kat" | %22,7 | 23,4 gün | %63,5 |
+| Uzayan | yok | %74,2 | 3,0 gün | %0,8 |
+
 <!-- olcum:bitti -->
 
 ## Sonuç nasıl okunur
@@ -64,4 +79,5 @@ Her profil 40 kişi, kişi başına 25 döngü, toplam 1000 adım.
 - Düzenli profilde oranı yuvarlama ve en az 3 gün kuralı yükseltir.
 - Düzensiz profilde aralık geniştir ve yine de döngülerin önemli bir bölümü dışarıda kalır. Uzun döngüleri katmak aralığı genişletir, oranı az değiştirir.
 - Uzayan profilde aralık geriden gelir: son 12 döngünün çoğu bugünkünden kısadır. Sonraki regl çoğu zaman aralık bittikten sonra başlar. Kural bu eğilimi hesaba katmaz.
+- Düzensiz profilde "aralık bitti" durumu haftalarca sürebilir. Uzayan profilde kısa sürer ama döngülerin çoğunda görülür. Bu durum olağan bir ekrandır, hata ya da uyarı ekranı değildir. Metin kaç gün önce bittiğini söyler, suçlamaz, korkutmaz ve neden aramaz. Geçen gün sayısı arttıkça ton değişmez.
 - Oranlar bu üretilmiş profiller içindir. Gerçek kullanıcılar için ölçülmüş bir oran değildir ve uygulamada gösterilmez.

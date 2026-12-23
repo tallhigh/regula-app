@@ -25,6 +25,27 @@ void main() {
     expect(result.rangeDays, 9);
   });
 
+  test('counts the days on which the range is over', () {
+    // Every range is 29 to 31 days. The next period starts on the last day of
+    // the range, one, two, eight and nine days after it.
+    for (final (length, seen, shown, long) in [
+      (31, 0, 0, 0),
+      (32, 0, 0, 0),
+      (33, 1, 1, 0),
+      (39, 1, 7, 0),
+      (40, 1, 8, 1),
+    ]) {
+      final result = backtest([
+        [30, 30, 30, length],
+      ], longCycles: null);
+      expect(
+        (result.ended, result.endedDays, result.endedLong),
+        (seen, shown, long),
+        reason: '$length',
+      );
+    }
+  });
+
   test('the profiles differ as intended', () {
     final [regular, irregular, growing] = [
       for (final p in profiles) p.generate(),
