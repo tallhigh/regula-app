@@ -3,7 +3,7 @@ import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-enum _Kind { primary, secondary, text, delete, deleteText, link }
+enum _Kind { primary, secondary, text, delete, deleteText, link, smallLink }
 
 /// The text buttons of the design. As wide as its label unless the parent
 /// stretches it. A null [onPressed] disables it.
@@ -47,6 +47,13 @@ class RegulaButton extends StatelessWidget {
     super.key,
   }) : _kind = _Kind.link;
 
+  /// Underlined text in a row of links, for example at the end of `Paywall`.
+  const RegulaButton.smallLink({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  }) : _kind = _Kind.smallLink;
+
   final String label;
   final VoidCallback? onPressed;
   final _Kind _kind;
@@ -61,12 +68,16 @@ class RegulaButton extends StatelessWidget {
       _Kind.primary => (colors.btn, colors.onBtn),
       _Kind.delete => (colors.blood, colors.onBlood),
       _Kind.deleteText => (null, colors.blood),
-      _Kind.secondary || _Kind.text || _Kind.link => (null, colors.ink),
+      _Kind.secondary ||
+      _Kind.text ||
+      _Kind.link ||
+      _Kind.smallLink => (null, colors.ink),
     };
     final outlined = _kind == _Kind.secondary;
     final link = _kind == _Kind.link;
+    final smallLink = _kind == _Kind.smallLink;
     // No taller than a touch target in the design.
-    final compact = link || _kind == _Kind.deleteText;
+    final compact = link || smallLink || _kind == _Kind.deleteText;
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
@@ -74,12 +85,17 @@ class RegulaButton extends StatelessWidget {
         foregroundColor: foreground,
         disabledBackgroundColor: background == null ? null : colors.line,
         disabledForegroundColor: colors.sub,
-        textStyle: link
-            ? RegulaText.bodySmall.copyWith(
-                fontWeight: FontWeight.w600,
-                decoration: TextDecoration.underline,
-              )
-            : RegulaText.button,
+        textStyle: switch (_kind) {
+          _Kind.link => RegulaText.bodySmall.copyWith(
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+          ),
+          _Kind.smallLink => RegulaText.note.copyWith(
+            fontWeight: FontWeight.w500,
+            decoration: TextDecoration.underline,
+          ),
+          _ => RegulaText.button,
+        },
         minimumSize: compact
             ? Size.square(RegulaSpace.touchTarget)
             : const Size(0, height),
@@ -87,7 +103,11 @@ class RegulaButton extends StatelessWidget {
         alignment: link ? AlignmentDirectional.centerEnd : null,
         padding: EdgeInsets.symmetric(
           // The border takes room in the design.
-          horizontal: link ? 0 : RegulaSpace.x20 + (outlined ? _border : 0),
+          horizontal: switch (_kind) {
+            _Kind.link => 0,
+            _Kind.smallLink => RegulaSpace.x8,
+            _ => RegulaSpace.x20 + (outlined ? _border : 0),
+          },
           vertical: compact ? RegulaSpace.x8 : RegulaSpace.x12,
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

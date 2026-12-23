@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/l10n/generated/app_localizations.dart';
+import 'package:regula/ui/components/flow_bar.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
@@ -7,14 +9,45 @@ import 'package:regula/ui/theme/regula_text.dart';
 
 /// Rows on one card, with an optional heading above it.
 class RegulaListGroup extends StatelessWidget {
-  const RegulaListGroup({required this.children, this.title, super.key});
+  const RegulaListGroup({required this.children, this.title, super.key})
+    : _inCard = false;
+
+  /// Rows in a `RegulaSectionCard`, which brings the color, the heading and
+  /// the room at the sides.
+  const RegulaListGroup.inCard({required this.children, super.key})
+    : title = null,
+      _inCard = true;
 
   final String? title;
   final List<Widget> children;
+  final bool _inCard;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final inset = _inCard ? 0.0 : RegulaSpace.x16;
+    final rows = _RowInset(
+      inset: inset,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: inset,
+                endIndent: inset,
+                color: colors.line,
+              ),
+            if (i > 0 && _inCard) const SizedBox(height: RegulaSpace.x12),
+            child,
+          ],
+        ],
+      ),
+    );
+    if (_inCard) return rows;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -37,29 +70,29 @@ class RegulaListGroup extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: RegulaSpace.x4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (i, child) in children.indexed) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: RegulaSpace.x16,
-                      endIndent: RegulaSpace.x16,
-                      color: colors.line,
-                    ),
-                  child,
-                ],
-              ],
-            ),
+            child: rows,
           ),
         ),
       ],
     );
   }
 }
+
+/// The room at the sides of the rows below.
+class _RowInset extends InheritedWidget {
+  const _RowInset({required this.inset, required super.child});
+
+  final double inset;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_RowInset>()?.inset ??
+      RegulaSpace.x16;
+
+  @override
+  bool updateShouldNotify(_RowInset old) => old.inset != inset;
+}
+
+enum _RowKind { plain, delete, flow }
 
 /// A row of a [RegulaListGroup]. Read as one item, as a button with [onTap].
 class RegulaListRow extends StatelessWidget {
@@ -71,7 +104,33 @@ class RegulaListRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     super.key,
-  });
+  }) : flow = null,
+       _kind = _RowKind.plain;
+
+  /// Opens the way to delete data, in red.
+  const RegulaListRow.delete({
+    required this.title,
+    required this.onTap,
+    super.key,
+  }) : icon = RegulaGlyph.trash,
+       subtitle = null,
+       value = null,
+       trailing = const RegulaIcon.chevron(),
+       flow = null,
+       _kind = _RowKind.delete;
+
+  /// A day and its bleeding, as in `Period-Edit`.
+  const RegulaListRow.flow({
+    required this.title,
+    required this.flow,
+    required this.onTap,
+    super.key,
+  }) : assert(flow == null || (flow >= 0 && flow <= 4)),
+       icon = null,
+       subtitle = null,
+       value = null,
+       trailing = const RegulaIcon.chevron(),
+       _kind = _RowKind.flow;
 
   final String title;
 
@@ -87,11 +146,16 @@ class RegulaListRow extends StatelessWidget {
   /// An icon or a switch after the text.
   final Widget? trailing;
 
+  /// The bleeding from 0 to 4, see `FlowPicker`. Null when nothing is recorded.
+  final int? flow;
+
   final VoidCallback? onTap;
+  final _RowKind _kind;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final color = _kind == _RowKind.delete ? colors.blood : colors.ink;
     return MergeSemantics(
       child: Semantics(
         button: onTap != null,
@@ -100,15 +164,15 @@ class RegulaListRow extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: RegulaSpace.x16,
+              padding: EdgeInsets.symmetric(
+                horizontal: _RowInset.of(context),
                 vertical: RegulaSpace.x8,
               ),
               child: Row(
-                spacing: 14,
+                spacing: _kind == _RowKind.flow ? RegulaSpace.x8 : 14,
                 children: [
                   if (icon case final icon?)
-                    RegulaIcon(icon, semanticLabel: null),
+                    RegulaIcon(icon, semanticLabel: null, color: color),
                   Expanded(
                     child: Wrap(
                       alignment: WrapAlignment.spaceBetween,
@@ -125,7 +189,7 @@ class RegulaListRow extends StatelessWidget {
                               title,
                               style: RegulaText.body.copyWith(
                                 fontWeight: FontWeight.w500,
-                                color: colors.ink,
+                                color: color,
                               ),
                             ),
                             if (subtitle case final subtitle?)
@@ -144,6 +208,7 @@ class RegulaListRow extends StatelessWidget {
                               color: colors.sub,
                             ),
                           ),
+                        if (_kind == _RowKind.flow) _FlowValue(flow),
                       ],
                     ),
                   ),
@@ -154,6 +219,34 @@ class RegulaListRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FlowValue extends StatelessWidget {
+  const _FlowValue(this.flow);
+
+  final int? flow;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final flow = this.flow;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: RegulaSpace.x8,
+      children: [
+        if (flow != null) FlowBar(flow, size: 24),
+        Flexible(
+          child: Text(
+            flow == null ? l10n.flowNotRecorded : flowLabels(l10n)[flow],
+            style: RegulaText.bodySmall.copyWith(
+              fontWeight: FontWeight.w500,
+              color: context.colors.ink,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

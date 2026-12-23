@@ -4,15 +4,17 @@ import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
 /// A card with a heading, an optional action beside it and the content below.
+///
+/// Without a [title] when the content names itself, like the note in `Log`.
 class RegulaSectionCard extends StatelessWidget {
   const RegulaSectionCard({
-    required this.title,
     required this.child,
+    this.title,
     this.action,
     super.key,
-  });
+  }) : assert(title != null || action == null);
 
-  final String title;
+  final String? title;
 
   /// Usually a `RegulaButton.link`. Moves below the title when both do not
   /// fit.
@@ -33,21 +35,22 @@ class RegulaSectionCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: RegulaSpace.x12,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: RegulaSpace.x12,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: RegulaText.button.copyWith(color: colors.ink),
+            if (title case final title?)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: RegulaSpace.x12,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: RegulaText.button.copyWith(color: colors.ink),
+                    ),
                   ),
-                ),
-                ?action,
-              ],
-            ),
+                  ?action,
+                ],
+              ),
             child,
           ],
         ),

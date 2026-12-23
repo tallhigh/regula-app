@@ -16,6 +16,7 @@
   "flowLight": "Hafif",
   "flowMedium": "Orta",
   "flowHeavy": "Yoğun",
+  "flowNotRecorded": "Kayıt yok",
   "painLabel": "Ağrı",
   "painLevel": "Ağrı, 5 üzerinden {level}",
   "painNone": "Yok",

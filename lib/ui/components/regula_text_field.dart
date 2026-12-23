@@ -56,8 +56,8 @@ class RegulaTextField extends StatelessWidget {
         multiline ? RegulaRadius.option : RegulaRadius.button,
       ),
       borderSide: BorderSide(color: color, width: width),
-      // The gap is added to the content padding.
-      gapPadding: _search ? 0 : 4,
+      // The gap would be added to the content padding.
+      gapPadding: 0,
     );
     final hintStyle = RegulaText.body.copyWith(color: colors.sub);
     final style = multiline || _search
@@ -77,10 +77,15 @@ class RegulaTextField extends StatelessWidget {
           ExcludeSemantics(
             child: Text(
               label,
-              style: RegulaText.body.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colors.ink,
-              ),
+              // The note names its card in `Log`, so it is as large as a card
+              // heading.
+              style:
+                  (multiline
+                          ? RegulaText.button
+                          : RegulaText.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ))
+                      .copyWith(color: colors.ink),
             ),
           ),
         MergeSemantics(
@@ -115,13 +120,14 @@ class RegulaTextField extends StatelessWidget {
                 constraints: multiline
                     ? null
                     : BoxConstraints(minHeight: _search ? 50 : 54),
-                contentPadding: multiline
-                    ? const EdgeInsets.all(RegulaSpace.x12)
-                    : EdgeInsets.symmetric(
-                        // The border takes room in the design.
-                        horizontal: RegulaSpace.x16 + (_search ? 1.5 : 0),
-                        vertical: _search ? 13.8 : 14.4,
-                      ),
+                contentPadding: EdgeInsets.symmetric(
+                  // The border takes room in the design.
+                  horizontal:
+                      (multiline ? RegulaSpace.x12 : RegulaSpace.x16) + 1.5,
+                  vertical: multiline
+                      ? RegulaSpace.x12
+                      : (_search ? 13.8 : 14.4),
+                ),
                 enabledBorder: hasError
                     ? border(colors.blood, 2)
                     : border(colors.line, 1.5),

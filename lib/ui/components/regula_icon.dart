@@ -14,7 +14,13 @@ enum RegulaGlyph {
   warning,
   lock,
   face,
-  hidden;
+  hidden,
+  calendar,
+  clock,
+  export,
+  import,
+  document,
+  trash;
 
   const RegulaGlyph({this.mirrored = false});
 
@@ -130,6 +136,33 @@ class _GlyphPainter extends CustomPainter {
           ..cubicTo(6.5, 18, 3, 12, 3, 12)
           ..close();
         line([(4, 4), (20, 20)]);
+      case RegulaGlyph.calendar:
+        path.addRRect(
+          RRect.fromLTRBR(3.5, 5, 20.5, 20, const Radius.circular(2)),
+        );
+        line([(3.5, 10), (20.5, 10)]);
+        line([(8, 3), (8, 7)]);
+        line([(16, 3), (16, 7)]);
+      case RegulaGlyph.clock:
+        path.addOval(const Rect.fromLTRB(4, 4, 20, 20));
+        line([(12, 8), (12, 12), (15, 14)]);
+      case RegulaGlyph.export:
+        line([(12, 15), (12, 4)]);
+        line([(8, 8), (12, 4), (16, 8)]);
+        line([(5, 14), (5, 19), (19, 19), (19, 14)]);
+      case RegulaGlyph.import:
+        line([(12, 4), (12, 15)]);
+        line([(8, 11), (12, 15), (16, 11)]);
+        line([(5, 14), (5, 19), (19, 19), (19, 14)]);
+      case RegulaGlyph.document:
+        line([(7, 3), (14, 3), (18, 7), (18, 21), (7, 21)], close: true);
+        line([(14, 3), (14, 7), (18, 7)]);
+        line([(10, 12), (15, 12)]);
+        line([(10, 16), (15, 16)]);
+      case RegulaGlyph.trash:
+        line([(5, 7), (19, 7)]);
+        line([(10, 7), (10, 4), (14, 4), (14, 7)]);
+        line([(7, 7), (8, 20), (16, 20), (17, 7)]);
     }
     canvas.drawPath(
       path,
