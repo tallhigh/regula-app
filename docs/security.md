@@ -14,15 +14,17 @@
 - Android 8.1 ve öncesinde biyometri yoktur, PIN kullanılır.
 - Keychain erişim grubu yoktur. Widget ve bildirim uzantısı hiçbir kaydı okuyamaz.
 - Android yedeği ve cihaz aktarımı kapalıdır (`allowBackup=false`, `data_extraction_rules.xml`).
-- Eklenen izin: `USE_BIOMETRIC` (normal izin, kullanıcıya sorulmaz).
+- Eklenen izinler: `USE_BIOMETRIC` ve `RECEIVE_BOOT_COMPLETED` (normal izin, sorulmaz), `POST_NOTIFICATIONS` (hatırlatma açılırken sorulur).
 
 ## Dosyalar
 
 | Dosya | iOS | Android |
 | --- | --- | --- |
 | `diary/*.db` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
-| `settings/lock_timeout`, `settings/diaries_made` | Aynı | Aynı |
+| `settings/lock_timeout`, `settings/diaries_made`, `settings/reminder` | Aynı | Aynı |
+| `reminders` | Yok, planı sistem tutar | `noBackupFilesDir`, sistem yedeklemez |
 
-- Kilit süresi sağlık verisi değildir, şifresiz durur.
+- Kilit süresi ve hatırlatma saati sağlık verisi değildir, şifresiz durur. Hatırlatma planının ne söylediği: `docs/notifications.md`.
+- Bildirim alıcısı (`ReminderReceiver`) Flutter'ı başlatmaz, Keystore'a ve veritabanına erişmez, dışa açık değildir.
 - Android penceresi `FLAG_SECURE` taşır, iOS'ta örtü penceresi vardır. Ayrıntı: `docs/session.md`.
 - Günlük anahtarı kilitlenince sıfırlanır. Veritabanı açılırken oluşan onaltılık metin sıfırlanamaz, isolate ile birlikte gider. `Tüm verileri sil` anahtarı değiştirmez, bu yüzden kriptografik silme değildir. İkisi de `docs/session.md` içindedir.

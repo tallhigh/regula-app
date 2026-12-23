@@ -79,6 +79,28 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 1. Son uygulamaları aç. Beklenen: boş önizleme. Hareketle ve üç düğmeyle gezinmede dene, bir Samsung ve bir Pixel cihazda.
 2. Ekran görüntüsü al. Beklenen: sistem engeller.
 
+## Bildirimler, iki platform
+
+1. `fvm flutter test integration_test/notifications_test.dart -d <cihaz>`. Cihazdaki günlüğü siler, PIN kurulu olmamalı. `ADIM: izin ver` satırında izin sorusunu onayla. Beklenen: geçer.
+2. `fvm flutter run -d <cihaz> -t integration_test/notifications_test.dart --dart-define=LEAVE=true`, izni ver, test bitince uygulamayı kapat ve telefonu kilitle. Beklenen: `Beklenen:` satırındaki saatte kilit ekranında `Regula` ve `Günlüğün hazır.`, başka hiçbir şey. Android'de bir saate kadar gecikebilir. Gecikmeyi yaz.
+3. Bildirime kilitliyken ve uygulama açıkken dokun. Beklenen: kilitliyse kilit ekranı, açıksa kaldığı yer.
+
+Aşağıdaki adımlar hatırlatma ekranı eklendikten sonra yapılır.
+
+4. Uygulamayı ilk kez kur ve aç. Beklenen: izin sorusu yok. Hatırlatmayı aç. Beklenen: soru gelir.
+5. Reddet. iOS'ta yeniden aç. Beklenen: soru gelmez, ayarlara yönlendirme. Android'de yeniden aç. Beklenen: soru bir kez daha gelir, ikinci retten sonra yönlendirme.
+6. İzni ver, sonra sistem ayarından kapat ve uygulamaya dön. Beklenen: ekran iznin kapalı olduğunu gösterir. Geri aç ve dön. Beklenen: düzelir. Android'de yalnızca `Hatırlatmalar` kanalını kapatarak da yap.
+7. Saat 21.00'i uygulama kapalı ve telefon kilitliyken bekle. Beklenen: bildirim gelir.
+8. Saatten önce telefonu yeniden başlat, kilidini aç, uygulamayı açma. Beklenen: bildirim gelir.
+9. Saat dilimini elle iki saat ileri al, uygulamayı açma. Beklenen: bildirim yeni yerel saatte gelir. **iOS'ta özellikle bak**, Apple belgesi bunu açıkça yazmaz.
+10. iOS'ta bölge takvimini Budist yap, uygulamayı bir kez aç, saati bekle. Beklenen: bildirim gelir.
+11. İki günlükte de `Tüm verileri sil`. Beklenen: hatırlatma kapalı, o akşam ve ertesi akşam bildirim gelmez, bildirim merkezindeki eski bildirim kalkar.
+12. Android'de bir Samsung ya da Xiaomi cihazda 7. adımı üç gün uygulamayı açmadan yap. Beklenen: üç bildirim. Üretici pil ayarları alarmı engelleyebilir, sonucu yaz.
+
+Kayıt ekranı (RG-17) eklendikten sonra yapılır.
+
+13. Bugüne kayıt yap, saati bekle. Beklenen: bugün gelmez, ertesi gün gelir. İki günlükte de yap.
+
 ## Abonelik, mağaza hazırlığı
 
 Kişisel hesap gerektirir, geliştirici makinesinde yapılamaz. Kurallar `docs/entitlement.md` dosyasındadır.

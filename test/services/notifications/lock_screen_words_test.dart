@@ -49,16 +49,16 @@ Set<String> findBanned(String text, Locale locale) {
 }
 
 void main() {
+  final name = RegExp(r'app_(\w+)\.arb$');
   final messages = {
     for (final file in Directory('lib/l10n').listSync().whereType<File>())
-      ?RegExp(r'app_(\w+)\.arb$').firstMatch(file.path)
-          ? [1]
-          : {
-              for (final MapEntry(:key, :value) in (jsonDecode(
-                file.readAsStringSync(),
-              ) as Map<String, dynamic>).entries)
-                if (key.startsWith(_prefix)) key: value as String,
-            },
+      if (name.hasMatch(file.path))
+        name.firstMatch(file.path)![1]!: {
+          for (final MapEntry(:key, :value) in (jsonDecode(
+            file.readAsStringSync(),
+          ) as Map<String, dynamic>).entries)
+            if (key.startsWith(_prefix)) key: value as String,
+        },
   };
   final keys = messages['en']!.keys.toSet();
 
