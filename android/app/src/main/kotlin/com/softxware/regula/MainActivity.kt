@@ -26,5 +26,20 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         KeyVaultStore.register(this, flutterEngine.dartExecutor.binaryMessenger)
         AppShell.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        LocalNotifications.register(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        LocalNotifications.release()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        LocalNotifications.onPermissionAnswer(this, requestCode, grantResults)
     }
 }

@@ -14,6 +14,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     KeyVaultStore.register(with: engineBridge.applicationRegistrar.messenger())
     AppShell.register(with: engineBridge.applicationRegistrar.messenger())
+    LocalNotifications.register(with: engineBridge.applicationRegistrar.messenger())
     FlutterMethodChannel(
       name: "regula/file_protection",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

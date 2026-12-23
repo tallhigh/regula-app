@@ -11,6 +11,7 @@ import 'package:regula/services/app_shell.dart' as app_shell;
 import 'package:regula/services/key_vault/key_vault.dart';
 import 'package:regula/services/key_vault/secure_store.dart';
 import 'package:regula/services/key_vault/vault_failure.dart';
+import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/session/diary_files.dart';
 import 'package:regula/services/session/lock_timeout.dart';
 import 'package:regula/services/session/session_types.dart';
@@ -103,6 +104,9 @@ class SessionController extends Notifier<SessionState>
       files.erasing.forEach(files.delete);
       if (!ref.mounted) return;
       ref.read(lockTimeoutProvider.notifier).load(root);
+      ref.read(remindersProvider.notifier).load(root);
+      if (files.erasingReminders) await _clearReminders();
+      if (!ref.mounted) return;
 
       final vault = _vault = await _device.openVault();
       final prepared = await vault.prepare(appDataExists: appDataExists);
@@ -419,6 +423,20 @@ class SessionController extends Notifier<SessionState>
     ifLocked: null,
   );
 
+  /// The same in both diaries, the reminders belong to the device. A failure
+  /// does not hold up the diary: the mark stays until the reminders are cleared,
+  /// by a later call to them or by the next start.
+  Future<void> _clearReminders() async {
+    try {
+      await ref
+          .read(remindersProvider.notifier)
+          .clear(onDone: _files!.finishErasingReminders)
+          .timeout(const Duration(seconds: 5));
+    } on Object {
+      // See above.
+    }
+  }
+
   /// Erases the open diary. From the first diary also the other one, whose key
   /// it holds. The other way round nothing outside the open diary is touched.
   @override
@@ -442,6 +460,7 @@ class SessionController extends Notifier<SessionState>
 
     return _inOrder(() async {
       await _close(open.diary);
+      await _clearReminders();
       // Side by side, so both diaries take about the same time.
       final otherDone = other == null
           ? Future<void>.value()

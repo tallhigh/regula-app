@@ -46,6 +46,10 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | `play-services-base`, `play-services-basement`, `play-services-tasks` | Play hizmetlerinin ortak parçaları | Aynı izinler, ayrıca reklam kimliği izni (`AD_ID`) denetlenir |
 | `play-services-location`, `play-services-places-placereport` | Konum. Billing'in paket tanımı ister. | Uygulamada konum izni yoktur, `check_release_manifest.dart` üç konum iznini denetler |
 
+## Bildirim için paket yok
+
+`flutter_local_notifications` 23.2.0 dolaylı olarak `http` (`timezone` üzerinden) ve `dbus` getirir. `timezone` da bu yüzden eklenmedi. Yerine `LocalNotifications.swift` ve `LocalNotifications.kt` sistem API'lerini doğrudan kullanır.
+
 ## `sodium` derleme kancası
 
 - Ne derlenir: paketin içindeki `3rdparty/libsodium-1.0.22-stable.tar.gz` kaynağı, hedef platform için makinede derlenir. Hazır ikili yoktur.

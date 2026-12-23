@@ -49,11 +49,11 @@ Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama de
 
 ## Bildirim ve widget bağlantısı
 
-- Kilitliyken gelen bağlantı kilit ekranında kalır ve unutulur. Kilit açılınca Bugün gelir.
-- Uygulamayı başlatan bağlantı da kullanılmaz, uygulama her zaman Bugün ile açılır.
-- Günlük açıkken gelen bağlantı hedefe gider. Örten ekranın altında Bugün olur.
-- Bağlantı günlük bilgisi taşımaz.
-- Sistemden gelen bağlantıyı ve geri tuşunu `takeSystemNavigation` alır, `main.dart` içinde bir kez çağrılır. Flutter bağlantıyı bütün gözlemcilere dağıtır ve bozuk kodlamada çoğu hata fırlatır. Geri tuşu Flutter'ın kendi işlevine geçer. Flutter sürümü yükselince `flutter/navigation` kanalının yöntemlerine yeniden bakılır.
+- Derin bağlantı iki platformda da kapalıdır (`docs/notifications.md`). Dışarıdan hiçbir uygulama açık günlüğü bir ekrana götüremez.
+- Bildirime dokunmak uygulamayı yalnızca açar, yol taşımaz. Kilitliyse kilit ekranı, açıksa kaldığı yer gelir. Widget da aynı kurala uyar.
+- Uygulama her zaman Bugün ile açılır.
+- Yönlendirici yine de sistemden gelen bir yola dayanıklıdır, testler bunu sınar: kilitliyken kilit ekranında kalır ve unutulur, günlük açıkken hedefe gider.
+- Sistemden gelebilecek yolu ve geri tuşunu `takeSystemNavigation` alır, `main.dart` içinde bir kez çağrılır. Flutter yolu bütün gözlemcilere dağıtır ve bozuk kodlamada çoğu hata fırlatır. Geri tuşu Flutter'ın kendi işlevine geçer. Flutter sürümü yükselince `flutter/navigation` kanalının yöntemlerine yeniden bakılır.
 
 ## Geri
 

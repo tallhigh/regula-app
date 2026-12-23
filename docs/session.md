@@ -26,7 +26,7 @@ Hiçbir şey. `SessionScope`, `MaterialApp`'in üstündedir. Her açılışta ve
 `test/app/carry_over_test.dart` her birini gerçek oturumla sınar. Güvence şu koşullara bağlıdır:
 
 - `MaterialApp`'in üstüne günlük verisi gösterebilecek bir şey konmaz. Bugün orada yalnızca örtü vardır.
-- Günlük verisi genel (`static` ya da en üst düzey) değişkende ve kök sağlayıcıda tutulmaz. Bunu test yakalayamaz, incelemede bakılır.
+- Günlük verisi genel (`static` ya da en üst düzey) değişkende ve kök sağlayıcıda tutulmaz. Tek istisna hatırlatmadır: "bugün kayıt yapıldı" bilgisi süreç belleğinde durur ve iki günlükte ortaktır (`docs/notifications.md`). Bunu test yakalayamaz, incelemede bakılır.
 - Günlük yalnızca `diaryProvider` ile okunur. Onu izleyen her sağlayıcı `dependencies: [diaryProvider]` yazar. Yazmayan ilk okumada hata verir.
 - `await` sonrasında çalışmaya devam eden kod eski günlüğü tutuyorsa her işlemi hata verir, çünkü veritabanı kapalıdır.
 
@@ -82,8 +82,9 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 
 - `eraseData()` açık günlüğü siler ve boş olarak yeniden açar. İkinci günlükte başka hiçbir dosyaya ve kasaya dokunmaz.
 - Asıl günlükte iki günlük de silinir. Onay ekranındaki sayılar yalnızca açık günlüğü sayar. İki günlüğün toplamı ya da ikinci günlükten söz eden bir metin gösterilmez.
-- Kilit süresi ve yetki kalır.
-- Silme `erasing` dosyasına yazılınca kesinleşir. Uygulama yarıda kapanırsa sonraki açılış dosyaları siler, ilgili günlük açılınca boş hâli kurulur.
+- Kilit süresi ve yetki kalır. Hatırlatma iki günlükte de kapanır, bekleyen bildirim kalmaz (`docs/notifications.md`).
+- Silme `erasing` dosyasına yazılınca kesinleşir. Uygulama yarıda kapanırsa sonraki açılış dosyaları siler ve bildirimleri iptal eder, ilgili günlük açılınca boş hâli kurulur.
+- `erasing` içeriği tanınmıyorsa (boş dosya dahil) açılış `damaged` hatası verir. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Kurtarma yolu, kaybolan günlükle aynı karara bağlıdır.
 - Adı yuva numarasıyla başlayan her dosya (`-journal`, `-wal`, `-shm`) silinir.
 
 ### Karar bekliyor: PIN ve anahtar
@@ -116,7 +117,7 @@ Uygulama panoya bir şey yazmaz. Kullanıcının metin alanından kendi kopyalad
 
 ## Bildirim ve widget için kural
 
-Bu özellikler henüz yok. Eklendiklerinde:
+Bildirim: `docs/notifications.md`. Widget henüz yok, eklendiğinde bu kurallar onun için de geçerlidir.
 
 - Veritabanını, anahtarı ve oturumu okumazlar. Bildirim metni sabittir ve günlük bilgisi taşımaz.
 - Widget'a bilgiyi yalnızca açık asıl günlük yazabilir. İkinci günlük açıkken widget değişmez, silinmez ve yenilenmez, çünkü her fark iki günlüğü bağlar.
@@ -128,7 +129,7 @@ Bu özellikler henüz yok. Eklendiklerinde:
 
 - Dosya boyu ve değişme tarihi: dolu günlük büyüktür. Dosyalara erişebilen biri görür.
 - İkinci PIN kaldırılıp yeniden kurulursa ikinci günlük eski içeriğiyle açılır.
-- Kilit süresi ve yetki ortaktır, ikinci günlükten değiştirilen süre asıl günlükte de geçerlidir.
+- Kilit süresi, hatırlatma ve yetki ortaktır, ikinci günlükten değiştirilen süre asıl günlükte de geçerlidir.
 - Uygulama güncellemesinden sonraki ilk açılışta yeni etiketler yazılır, o açılış biraz uzun sürer. İki günlükte aynıdır.
 - Kaybolan dosya: dosyalara erişebilen biri birini silerse o PIN'in hatası, PIN'in bir günlüğe ait olduğunu gösterir. PIN'i zaten bilmesi gerekir.
 

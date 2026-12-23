@@ -79,6 +79,49 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 1. Son uygulamaları aç. Beklenen: boş önizleme. Hareketle ve üç düğmeyle gezinmede dene, bir Samsung ve bir Pixel cihazda.
 2. Ekran görüntüsü al. Beklenen: sistem engeller.
 
+## Bildirimler, iki platform
+
+1. `fvm flutter test integration_test/notifications_test.dart -d <cihaz>`. Cihazdaki günlüğü siler, PIN kurulu olmamalı. `ADIM: izin ver` satırında izin sorusunu onayla. Beklenen: geçer.
+2. `fvm flutter run -d <cihaz> -t integration_test/notifications_test.dart --dart-define=LEAVE=true`, izni ver, test bitince uygulamayı kapat ve telefonu kilitle. Beklenen: `Beklenen:` satırındaki saatte kilit ekranında `Regula` ve `Günlüğün hazır.`, başka hiçbir şey. Android'de bir saate kadar gecikebilir. Gecikmeyi yaz.
+3. Bildirime kilitliyken ve uygulama açıkken dokun. Beklenen: kilitliyse kilit ekranı, açıksa kaldığı yer.
+
+### Simülatör ve emülatör sonuçları, 23 Aralık 2026
+
+Simülatör derlemesinde `--no-codesign` kullanma: anahtar zinciri çalışmaz ve günlük açılmaz.
+
+| Deneme | iOS 26.4 simülatörü | Android 16 emülatörü |
+| --- | --- | --- |
+| `notifications_test` | 2/2: 30 bekleyen, kayıttan sonra yarından başlar, silmeden sonra 0 | 2/2, aynı |
+| Uygulama kapalıyken gelen bildirim | Tam dakikasında, `Regula` ve `Günlüğün hazır.` | 1 dakika içinde, kilit ekranında aynı metin |
+| İzin | Soru göründü, dokunulamadı. İzin ve ret simülatörün ayar dosyasıyla verildi: `granted`, `refused` | Soru: ver, reddet (`denied`), ikinci ret sonrası `deniedForGood` ve soru yok |
+| Budist takvim | Geldi | - |
+| Saat dilimi, uygulama kapalı | Denenmedi, simülatör bilgisayarın dilimini kullanır | New York'ta alarmlar yeni yerel 21.00'e kuruldu |
+| Yeniden başlatma, uygulama açılmadan | Denenmedi | Kilit açılınca alarmların hepsi geri geldi |
+| Dokunma | Denenmedi | Takvim sekmesi olduğu gibi durdu |
+| Başka uygulamadan bağlantı | Denenmedi, kayıtlı adres yok | Bağlantı açıkken Ayarlar'a gitti, kapalıyken Bugün'de kaldı |
+| Saati geçmiş, henüz gelmemiş bildirim | Böyle bir durum yok: istek saatinden en çok 7 ms sonra bekleyenlerden çıktı | 17.41'e kurulan alarm çalmadan uygulama öne geldi, alarm yerinde kaldı. Bildirim 17.42'de geldi, sonraki açılış onu geri getirmedi |
+| İzin sorusu açıkken ekranın yeniden kurulması | - | `denied` yanıtı geldi, uygulama kapanmadı |
+| Astronomik İslami takvim | `notifications_test` geçti, uygulama kapalıyken bildirim tam dakikasında geldi | - |
+
+Aşağıdaki adımlar hatırlatma ekranı eklendikten sonra yapılır.
+
+4. Uygulamayı ilk kez kur ve aç. Beklenen: izin sorusu yok. Hatırlatmayı aç. Beklenen: soru gelir.
+5. Reddet. iOS'ta yeniden aç. Beklenen: soru gelmez, ayarlara yönlendirme. Android'de yeniden aç. Beklenen: soru bir kez daha gelir, ikinci retten sonra yönlendirme.
+6. İzni ver, sonra sistem ayarından kapat ve uygulamaya dön. Beklenen: ekran iznin kapalı olduğunu gösterir. Geri aç ve dön. Beklenen: düzelir. Android'de yalnızca `Hatırlatmalar` kanalını kapatarak da yap.
+7. Saat 21.00'i uygulama kapalı ve telefon kilitliyken bekle. Beklenen: bildirim gelir.
+8. Saatten önce telefonu yeniden başlat, kilidini aç, uygulamayı açma. Beklenen: bildirim gelir.
+9. Saat dilimini elle iki saat ileri al, uygulamayı açma. Beklenen: bildirim yeni yerel saatte gelir. **iOS'ta özellikle bak**, Apple belgesi bunu açıkça yazmaz.
+10. iOS'ta bölge takvimini Budist yap, uygulamayı bir kez aç, saati bekle. Beklenen: bildirim gelir.
+11. İki günlükte de `Tüm verileri sil`. Beklenen: hatırlatma kapalı, o akşam ve ertesi akşam bildirim gelmez, bildirim merkezindeki eski bildirim kalkar.
+12. Android'de bir Samsung ya da Xiaomi cihazda 7. adımı üç gün uygulamayı açmadan yap. Beklenen: üç bildirim. Üretici pil ayarları alarmı engelleyebilir, sonucu yaz.
+13. Android'de saat geçince, bildirim gelmeden uygulamayı aç ve kapat. Beklenen: bildirim yine gelir, bir kez.
+14. iOS'ta saat geçtikten hemen sonra uygulamayı aç. Beklenen: bildirim merkezindeki bildirim durur, ikincisi gelmez.
+15. iOS'ta hatırlatma açıkken telefonu yeniden başlat, kilidini açmadan 5 dakika bekle, aç ve uygulamaya gir. Beklenen: hatırlatma hâlâ açık. Kilitliyken okunamayan ayar dosyasının silinmediğini gösterir, simülatörde dosya koruması yoktur.
+
+Kayıt ekranı (RG-17) eklendikten sonra yapılır.
+
+16. Bugüne kayıt yap, saati bekle. Beklenen: bugün gelmez, ertesi gün gelir. İki günlükte de yap.
+
 ## Abonelik, mağaza hazırlığı
 
 Kişisel hesap gerektirir, geliştirici makinesinde yapılamaz. Kurallar `docs/entitlement.md` dosyasındadır.

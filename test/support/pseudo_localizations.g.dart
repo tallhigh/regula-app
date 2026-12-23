@@ -404,4 +404,16 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get screenWelcomeLock => pseudo(super.screenWelcomeLock);
+
+  @override
+  String get notificationTitle => pseudo(super.notificationTitle);
+
+  @override
+  String get notificationChannelName => pseudo(super.notificationChannelName);
+
+  @override
+  String get notificationDailyBody => pseudo(super.notificationDailyBody);
+
+  @override
+  String get notificationSubscriptionBody => pseudo(super.notificationSubscriptionBody);
 }

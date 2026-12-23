@@ -18,6 +18,11 @@ void main() {
     files.finishErasing(0);
     expect(files.erasing, {1});
     files.finishErasing(1);
+    // The reminders are still to be cleared.
+    expect(files.erasing, isEmpty);
+    expect(files.erasingReminders, isTrue);
+    files.finishErasingReminders();
+    expect(files.erasingReminders, isFalse);
     expect(files.hasData(), isFalse);
   });
 
