@@ -10,6 +10,7 @@ import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
+import 'package:regula/ui/components/regula_tab_bar.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/regula_top_bar.dart';
 import 'package:regula/ui/components/section_card.dart';
@@ -44,6 +45,7 @@ class ComponentGallery extends StatelessWidget {
     'privacy_rows': _PrivacyRows(),
     'log_cards': _LogCards(),
     'small_links': _SmallLinks(),
+    'tab_bar': _TabBar(),
   };
 
   @override
@@ -641,5 +643,30 @@ class _SmallLinks extends StatelessWidget {
       RegulaButton.smallLink(label: 'Koşullar', onPressed: _nothing),
       RegulaButton.smallLink(label: 'Gizlilik', onPressed: _nothing),
     ],
+  );
+}
+
+class _TabBar extends StatefulWidget {
+  const _TabBar();
+
+  @override
+  State<_TabBar> createState() => _TabBarState();
+}
+
+class _TabBarState extends State<_TabBar> {
+  int _selected = 0;
+
+  @override
+  Widget build(BuildContext context) => RegulaTabBar(
+    semanticLabel: 'Ana gezinme',
+    tabs: const [
+      RegulaTab(RegulaGlyph.today, 'Bugün'),
+      RegulaTab(RegulaGlyph.calendar, 'Takvim'),
+      RegulaTab(RegulaGlyph.patterns, 'Örüntüler'),
+      RegulaTab(RegulaGlyph.guides, 'Rehber'),
+      RegulaTab(RegulaGlyph.settings, 'Ayarlar'),
+    ],
+    selected: _selected,
+    onSelected: (index) => setState(() => _selected = index),
   );
 }

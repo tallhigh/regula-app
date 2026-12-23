@@ -20,7 +20,11 @@ enum RegulaGlyph {
   export,
   import,
   document,
-  trash;
+  trash,
+  today,
+  patterns,
+  guides,
+  settings;
 
   const RegulaGlyph({this.mirrored = false});
 
@@ -34,6 +38,7 @@ class RegulaIcon extends StatelessWidget {
     required this.semanticLabel,
     this.size = 22,
     this.color,
+    this.bold = false,
     super.key,
   });
 
@@ -42,7 +47,8 @@ class RegulaIcon extends StatelessWidget {
     : glyph = RegulaGlyph.forward,
       semanticLabel = null,
       size = 18,
-      color = null;
+      color = null,
+      bold = false;
 
   final RegulaGlyph glyph;
 
@@ -54,6 +60,9 @@ class RegulaIcon extends StatelessWidget {
   /// Defaults to `ink`, for the chevron to `sub`.
   final Color? color;
 
+  /// Thicker lines, for the selected tab.
+  final bool bold;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -63,6 +72,7 @@ class RegulaIcon extends StatelessWidget {
       painter: _GlyphPainter(
         glyph,
         color ?? fallback,
+        strokeWidth: bold ? 2.4 : 1.8,
         mirror:
             glyph.mirrored && Directionality.of(context) == TextDirection.rtl,
       ),
@@ -73,10 +83,16 @@ class RegulaIcon extends StatelessWidget {
 }
 
 class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(this.glyph, this.color, {required this.mirror});
+  const _GlyphPainter(
+    this.glyph,
+    this.color, {
+    required this.strokeWidth,
+    required this.mirror,
+  });
 
   final RegulaGlyph glyph;
   final Color color;
+  final double strokeWidth;
   final bool mirror;
 
   @override
@@ -163,13 +179,43 @@ class _GlyphPainter extends CustomPainter {
         line([(5, 7), (19, 7)]);
         line([(10, 7), (10, 4), (14, 4), (14, 7)]);
         line([(7, 7), (8, 20), (16, 20), (17, 7)]);
+      case RegulaGlyph.today:
+        line([(4, 20), (4, 11)]);
+        line([(9, 20), (9, 5)]);
+        line([(14, 20), (14, 11)]);
+        line([(19, 20), (19, 8)]);
+      case RegulaGlyph.patterns:
+        line([(4, 6), (16, 6)]);
+        line([(4, 12), (20, 12)]);
+        line([(4, 18), (13, 18)]);
+      case RegulaGlyph.guides:
+        const corner = Radius.circular(3);
+        path
+          ..moveTo(5, 4)
+          ..lineTo(16, 4)
+          ..arcToPoint(const Offset(19, 7), radius: corner)
+          ..lineTo(19, 20)
+          ..lineTo(8, 20)
+          ..arcToPoint(const Offset(5, 17), radius: corner)
+          ..close()
+          ..moveTo(5, 17)
+          ..arcToPoint(const Offset(8, 14), radius: corner)
+          ..lineTo(19, 14);
+      case RegulaGlyph.settings:
+        line([(4, 7), (13, 7)]);
+        line([(17, 7), (20, 7)]);
+        line([(4, 17), (7, 17)]);
+        line([(11, 17), (20, 17)]);
+        path
+          ..addOval(const Rect.fromLTRB(13, 5, 17, 9))
+          ..addOval(const Rect.fromLTRB(7, 15, 11, 19));
     }
     canvas.drawPath(
       path,
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
@@ -177,5 +223,8 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlyphPainter old) =>
-      old.glyph != glyph || old.color != color || old.mirror != mirror;
+      old.glyph != glyph ||
+      old.color != color ||
+      old.strokeWidth != strokeWidth ||
+      old.mirror != mirror;
 }
