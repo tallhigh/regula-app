@@ -2,6 +2,8 @@
 
 Eklenen her paket buraya nedeniyle yazılır. Reklam, atıf, analitik, uzaktan hata izleme ve abonelik aracısı SDK'ları eklenmez. `google_fonts` da eklenmez, çünkü yazı tipini çalışma anında indirir.
 
+Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler `docs/ci.md` dosyasında anlatılır.
+
 "Ağa çıkar mı" sütunu, kilitli sürümün `lib` klasöründe `dart:io`, `HttpClient`, `Socket` ve `package:http` aranarak dolduruldu.
 
 ## Uygulama
