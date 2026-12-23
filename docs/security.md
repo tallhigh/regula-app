@@ -3,10 +3,13 @@
 | Kayıt | iOS Keychain | Android Keystore |
 | --- | --- | --- |
 | `vault`, `attempts` | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, eşitleme kapalı | AES-256-GCM anahtarı, varsa StrongBox, yoksa TEE. Şifreli dosya `noBackupFilesDir/kv` içinde. Android 15 ve üstünde `setUnlockedDeviceRequired(true)`. |
-| `bio` | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` ve `.biometryCurrentSet` | Ayrı anahtar: `setUserAuthenticationRequired(true)`, her kullanımda yalnızca `AUTH_BIOMETRIC_STRONG`, `setInvalidatedByBiometricEnrollment(true)`. |
+| `bio`, `bio2` | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` ve `.biometryCurrentSet` | Ayrı anahtar: `setUserAuthenticationRequired(true)`, her kullanımda yalnızca `AUTH_BIOMETRIC_STRONG`, `setInvalidatedByBiometricEnrollment(true)`. |
 
 - `setUnlockedDeviceRequired` Android 12-14'te kullanılmaz. Google belgesi bu sürümlerde ekran kilidi kaldırılınca anahtarın silindiğini yazar. Bu, günlüğün kaybı demektir.
 - Android'de dosya yazımı geri okunarak doğrulanır, çünkü `AtomicFile.finishWrite` hatayı bildirmez.
+- Biyometri kaydı yenilenirken ikinci bir ad ve Android'de ikinci bir anahtar kullanılır (`bio2`, `regula.vault.bio2`). Erişim sınıfı aynıdır. Eski kayıt, yenisi yazılıp doğrulanınca silinir.
+- Android biyometri penceresi en çok 60 saniye açık kalır, sonra `cancelled` döner. Kasa bu sürede başka işlem yapmaz, PIN de denemez.
+- Kotlin'deki düz baytlar kullanılınca sıfırlanır. Yöntem kanalının arabelleği ve iOS `Data` kopyaları sıfırlanamaz (`docs/key-vault.md`, Korunmayanlar).
 - Cihaz parolasına düşme yoktur.
 - Android 8.1 ve öncesinde biyometri yoktur, PIN kullanılır.
 - Keychain erişim grubu yoktur. Widget ve bildirim uzantısı hiçbir kaydı okuyamaz.

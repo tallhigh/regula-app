@@ -8,7 +8,9 @@ Kod: `lib/services/key_vault`. Yerel katman: `ios/Runner/KeyVaultStore.swift`, `
 | --- | --- | --- |
 | `vault` | PIN var mı, 32 baytlık cihaz sırrı, iki yuva | Sabit |
 | `attempts` | Yanlış deneme sayısı ve son denemenin zamanı | Sabit |
-| `bio` | Yalnızca biyometri açıksa: asıl yuvanın içeriği | Sabit |
+| `bio` ya da `bio2` | Yalnızca biyometri açıksa: asıl yuvanın içeriği | Sabit |
+
+Biyometri kaydı yenilenirken yeni kayıt boş olan ada yazılır, eskisi ancak yazma bitince silinir. Vazgeçme ya da hata eskisini bozmaz. Android'de her adın kendi Keystore anahtarı vardır. Eskisi silinemezse iki kayıt kalır, ikisi de aynı kasayı açar ve birlikte silinir.
 
 Yuva: sürüm, Argon2id alanları (sürüm, paralellik, tur, bellek), tuz, nonce, sarılı içerik, not. İçerik: rol, günlük anahtarı (32 bayt) ve 32 bayt daha. Bu son alan asıl günlükte öteki günlüğün anahtarı, ötekinde rastgele bayttır. Not, yuvanın kendi günlük anahtarıyla mühürlüdür: ikinci PIN durumu, oturum damgası, tuz ve doğrulayıcı. Ayrıntılı düzen `vault_record.dart` içindedir.
 
@@ -36,7 +38,20 @@ PIN kurma, değiştirme ve kaldırma aynı içeriği yeniden sarar. Veritabanı 
 
 5. yanlıştan sonra 30 sn, sonra 1, 5 ve 15 dk. Kilit ekranı ve PIN değiştirme işlemleri aynı sayacı kullanır. Sayaç, PIN sınanmadan önce yazılır. Süre duvar saatiyle değil, cihaz açılışından beri geçen süreyle ölçülür, saati değiştirmek etkisizdir. Cihaz yeniden başladıysa yalnızca açılıştan beri geçen süre sayılır, yani bekleme kısalmaz ama uzayabilir. Uygulama uzun süre sonra, uptime eski değere yeniden ulaştığı anda açılırsa bitmiş bir bekleme bir kez daha görünebilir.
 
-PIN değiştirirken sınanan her yeni PIN sayılır, değişiklik başarılı olsa da. Yalnızca reddedilen sayılsaydı, ikinci günlüğün PIN'ini bilen biri başarılı değişikliklerle beklemeden arama yapardı. Sayacı yalnızca kilit ekranındaki doğru PIN sıfırlar. Bu yüzden arada kilit açmadan art arda beş PIN değişikliği 30 saniye bekletir.
+PIN değiştirirken sınanan her yeni PIN sayılır: değişiklik başarılı olsa da, kasa yazılamasa da, işlem sürerken oturum kapansa da. Yalnızca reddedilen sayılsaydı, ikinci günlüğün PIN'ini bilen biri başarılı değişikliklerle beklemeden arama yapardı. Yarıda kalan işlem de tahminin doğru olup olmadığını belli eder. Yalnızca PIN'in hiç sınanamadığı hata (türetme çalışmadı) sayılmaz.
+
+Sayacı yalnızca kilit ekranındaki doğru PIN sıfırlar. **Biyometriyle açmak sıfırlamaz**, sayaca bakmaz da: bekleme sürerken de açar. Zaman geçmesi de sıfırlamaz. Bu yüzden hep biyometriyle açan kullanıcıda PIN değişiklikleri birikir: arada aylar olsa da 5. değişiklikten sonra 30 saniye, sonra 1, 5 ve 15 dakika bekler. Bekleme yalnızca sonraki PIN işlemini etkiler. Bir kez PIN ile açmak sayacı sıfırlar.
+
+**Karar bekliyor:** bu birikimi azaltmak.
+
+| Seçenek | Kullanıcı | Saldırgan |
+| --- | --- | --- |
+| Bugünkü davranış | Seyrek de olsa bekler | Kazanmaz |
+| Biyometri sıfırlar | Birikim biter | Parmağı ya da yüzü kayıtlı ikinci bir kişi, ya da zorlanan kullanıcının yanındaki, her açışta 4 PIN'i beklemesiz dener. Günlüğü zaten görür, ama PIN'i de öğrenirse biyometri kapatılsa da girebilir. |
+| Başarılı değişiklik sıfırlar | Birikim biter | İkinci günlüğün PIN'ini bilen biri asıl PIN'i beklemesiz arar. Kabul edilemez. |
+| Son denemeden 24 saat sonra sıfırlanır | Seyrek değişiklikte birikim biter, sık yanılan da kazanır | Kazanmaz. 24 saat bekleyen en çok 7-8 hızlı deneme alır, 15 dakikalık beklemeyle aynı sürede 96 deneme yapabilirdi. |
+
+Öneri: 24 saat. Kayıt biçimi değişmez, son denemenin zamanı zaten yazılıdır. Süre uptime ile ölçüldüğü için cihaz yeniden başlayınca sıfırlanma gecikir, hiç erkene gelmez.
 
 Sayaç kaydı bozuksa ya da kasa varken yoksa en uzun bekleme (15 dk) şimdi başlamış sayılır ve kayıt yeniden yazılır. Sıfır saymak beklemeyi atlatırdı, hata vermek günlüğü kalıcı kilitlerdi.
 
@@ -54,19 +69,21 @@ Bir kasa kurulduğu ayarı korur. Tek yuvayı yükseltmek iki kaydı birbirinden
 
 Keychain, uygulama silinince kalabilir. Kasa kaydı yalnızca şu üçü birlikteyken silinir: kayıt okunabildi (cihaz kilitli değil), kurulum işareti kesin olarak yok, `appDataExists` `false`. İşaret kasadan önce yazılır ve dosya koruması yoktur. Okunamayan işaret hata verir, "yok" sayılmaz.
 
+**Bilinen sınır:** kurulum işareti ve bütün günlük dosyaları birlikte kaybolursa kasa için durum yeniden kurulumla aynıdır. Kasa silinir, uygulama PIN'siz ve boş açılır. Kasa bunu ayırt edemez. Silmeseydi, uygulamayı silip yeniden kuran kullanıcıdan eski PIN'i istenirdi ve unuttuysa uygulama bir daha açılmazdı. Kaybolan günlükler o anda zaten yoktur. `önceki kurulumdan kalan kasa, sayaç ve biyometri silinir` testi bu davranışı sabitler. Oturumun `diaries_made` işareti kaldıysa ayırt etmek mümkündür: `docs/session.md`.
+
 ## Korunmayanlar
 
 - Kilidi açık ve ele geçirilmiş (root, jailbreak) cihazda kayıtlar okunabilir. O zaman kısa PIN deneme yanılmayla bulunur. Argon2id bunu yavaşlatır, engellemez.
 - Bu saldırgan ikinci günlüğün PIN'ini bilirse, o yuvanın asıl olmadığını içerikten anlar.
 - Biyometri kaydının varlığı görünür. İkinci PIN hakkında bir şey söylemez.
-- Anahtarlar libsodium belleğinde sıfırlanır. Dart çöp toplayıcısının taşıdığı kopyalara, yöntem kanalının ve Swift/Kotlin'in ara kopyalarına ulaşılamaz.
+- Anahtarlar libsodium belleğinde sıfırlanır. Android'de Kotlin'in düz bayt dizileri de sıfırlanır: yazarken iş bitince, okurken Flutter'a gönderilince. Şunlara ulaşılamaz: Dart çöp toplayıcısının taşıdığı kopyalar, yöntem kanalının kendi arabelleği, Android `Cipher` içindeki kopyalar ve iOS'ta Keychain'in verdiği değişmez `Data`.
 - Veritabanı dosyalarının boyu ve tarihi bu kasanın dışındadır.
 
 ## Kalan sınırlar: ikinci günlük
 
 İkinci günlükte uygulama kodu ile tek günlüklü kullanıcı arasında şu farklar kalır. `bilinen farklar: karar bekleyen davranışlar` testi ilk dördünü listeler.
 
-1. `setPin`: asıl günlüğün PIN'i kabul edilmez. Kabul edilseydi aynı PIN iki yuvayı açardı. Yanıt, öteki PIN'i doğru tahmin edene ipucu verir. Tahmin sayısını bekleme sınırlar.
+1. `setPin` ve `setOtherPin`: asıl günlüğün PIN'i kabul edilmez. `setOtherPin` ilk kurmada şimdiki PIN'i istemeden de reddeder. Sonuç `ChangeNotAccepted` olur ve sayılır. Kabul edilseydi aynı PIN iki yuvayı açardı. Yanıt, öteki PIN'i doğru tahmin edene ipucu verir. Tahmin sayısını bekleme sınırlar.
 2. `removePin`: `ChangeNotAccepted` döner. Kaldırılsaydı uygulama hep ikinci günlüğü açar, asıl günlüğe ulaşılamazdı.
 3. `enableBiometrics`: `unavailable` döner. Biyometri asıl günlüğü açmalıdır, tek biyometri kaydı vardır.
 4. `disableBiometrics`: sessizce bir şey yapmaz. Kapatsaydı asıl günlüğün ayarını değiştirirdi. `biometricState` iki günlükte de cihazın gerçek durumunu verir.

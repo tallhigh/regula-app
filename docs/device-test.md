@@ -11,20 +11,39 @@ Testler cihazdaki kasayı siler. Kişisel veri olan kurulumda çalıştırılmaz
 1. `fvm flutter test integration_test/key_vault_test.dart -d <cihaz>`. Beklenen: geçer. `64 MiB, 3 tur` satırındaki "ikisi birlikte" süresini yaz, hedef yaklaşık 300 ms.
 2. `fvm flutter test integration_test/key_vault_restart_test.dart -d <cihaz>` komutunu iki kez çalıştır. Beklenen: önce `ADIM 1`, sonra `ADIM 3`.
 3. `fvm flutter run -d <cihaz> -t integration_test/key_vault_restart_test.dart`. Beklenen: `ADIM 1`.
-4. Telefonu yeniden başlat, kilidini aç, 3. adımı yinele. Beklenen: `ADIM 2`.
+4. Telefonu yeniden başlat, kilidini aç, 3. adımı yinele. Beklenen: `ADIM 2`, `Sayaç: 5`.
 5. Face ID kayıtlıyken `fvm flutter run -d <cihaz> -t integration_test/key_vault_biometric_test.dart`. Beklenen: izin metni telefonun dilinde, pencerede parola düğmesi yok, `Açma: done`.
 6. Aynı komutta yüzü iki kez tanıtma. Beklenen: parola sorulmaz, sonuç `cancelled`, `lockedOut` ya da `unavailable`.
 7. Ayarlar'dan Face ID'yi sıfırla, yüzü yeniden kaydet, 5. adımı yinele. Beklenen: `Açma: invalidated`, `Sonraki durum: available`.
+8. Face ID kayıtlıyken `fvm flutter test integration_test/key_vault_biometric_replace_test.dart -d <cihaz>`. Her `İSTE: dokun` satırında yüzü tanıt. Beklenen: üç pencere açılır, test geçer. Simülatör pencere açmaz, orada yalnızca kayıt değişimi denenir.
+9. 5. adımda pencere açılınca yüzü gösterme ve hiçbir şeye dokunma, süreyi yaz. Yinele, bu kez ana ekrana git. Beklenen: ikisinde de pencere kendiliğinden kapanır ve bir sonuç yazılır. iOS'ta üst sınır koda yazılmadı. Pencere bir dakikadan uzun kalırsa yöneticiye bildir: o sürede PIN girişi de bekler.
 
 ## Anahtar kasası, Android
 
 1. iOS 1. adımı yap. Süreyi ve modeli yaz.
-2. `fvm flutter run -d <cihaz> -t integration_test/key_vault_restart_test.dart`. Beklenen: `ADIM 1`. Telefonu yeniden başlat, yinele. Beklenen: `ADIM 2`.
+2. `fvm flutter run -d <cihaz> -t integration_test/key_vault_restart_test.dart`. Beklenen: `ADIM 1`. Telefonu yeniden başlat, yinele. Beklenen: `ADIM 2`, `Sayaç: 5`.
 3. Uygulamayı sil, yinele. Beklenen: `ADIM 1`.
 4. Parmak kayıtlıyken `fvm flutter run -d <cihaz> -t integration_test/key_vault_biometric_test.dart`. Beklenen: `Kurma: done`, `Açma: done`, pencerede cihaz PIN'i seçeneği yok.
 5. Yeni bir parmak ekle, yinele. Beklenen: `Açma: invalidated`.
 6. StrongBox olan bir cihazda (örneğin Pixel) 1. adımı yinele. Beklenen: geçer.
 7. Android 9-14 arası bir cihazda ekran kilidini kaldır, 2. adımı yinele. Beklenen: `ADIM 2`.
+8. Parmak kayıtlıyken `fvm flutter test integration_test/key_vault_biometric_replace_test.dart -d <cihaz>`. `İSTE:` satırlarını uygula: `dokun`, `vazgeç` (İptal düğmesi), `bekle` (dokunma), `ana ekrana git`. Beklenen: geçer. `Yanıtsız pencere` satırlarındaki süreleri yaz, en çok 60 sn.
+
+## Simülatör ve emülatör sonuçları, 23 Aralık 2026
+
+Gerçek cihaz denemesinin yerine geçmez. Donanım anahtarı, StrongBox, gerçek sensör ve telefon hızı burada yoktur.
+
+| Test | iPhone 17 Pro simülatörü, iOS 26.4 | `sdk_gphone64_arm64` emülatörü, Android 16 (API 36) |
+| --- | --- | --- |
+| `key_vault_test` | 4/4 | 4/4, parmak kayıtlıyken ve değilken |
+| Argon2id 64 MiB, 3 tur: tek, ikisi birlikte | 131 ms, 163 ms | 89 ms, 102 ms |
+| `key_vault_restart_test` | `ADIM 1`, `2`, `3`. Yeniden başlatınca sayaç 5 | `ADIM 1`, `2`. Yeniden başlatınca sayaç 5 |
+| `session_test` | 2/2, fark 0 ms | 2/2, fark 8 ms |
+| `encrypted_database_test` | 1/1 | 1/1 |
+| `key_vault_biometric_replace_test` | 1/1, pencere açılmadı | 1/1, sanal parmakla. Yanıtsız pencere 60 sn, ana ekranda 2 sn |
+| `key_vault_biometric_test` | Denenmedi | 1/1, sanal parmakla |
+
+İki platformda da sistem günlüğünde PIN, tuz ve anahtar arandı, bulunmadı. Yeniden başlatma 30 saniyeden uzun sürdüğü için süren bir beklemenin kalan süresi görülmedi, sayacın değeri görüldü.
 
 ## Günlük oturumu, iki platform
 
