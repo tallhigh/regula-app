@@ -49,6 +49,19 @@ void main() {
     );
   }
 
+  test('the session loads the step at the start, before any PIN', () async {
+    var app = await phone.launch();
+    expect(
+      app.container.read(onboardingProvider),
+      OnboardingProgress.unstarted,
+    );
+    app.container.dispose();
+    File('${phone.root.path}/settings/onboarding')
+        .writeAsStringSync(OnboardingProgress.topics.name);
+    app = await phone.launch();
+    expect(app.container.read(onboardingProvider), OnboardingProgress.topics);
+  });
+
   testWidgets('from the first start to Today, without a PIN', (tester) async {
     final app = await WelcomeApp.start(tester, phone);
     await app.expectScreen(WelcomeScreen);

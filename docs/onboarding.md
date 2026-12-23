@@ -34,4 +34,4 @@ Yazma sırası: önce günlük, sonra adım. Arada kapanan uygulama aynı adım�
 
 ## Yükleme
 
-Depoyu `load(uygulama klasörü)` yükler. Bunu oturum açılışta, PIN'den önce çağırır. Çağrılmadan depo `unread` kalır ve karşılama görünmez.
+Oturum açılışta, PIN'den önce `load(uygulama klasörü)` çağırır. O ana kadar depo `unread` kalır ve karşılama görünmez.

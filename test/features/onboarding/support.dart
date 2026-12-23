@@ -71,10 +71,6 @@ class WelcomeApp {
       while (container.read(sessionProvider) is SessionStarting) {
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }
-      // Until the session does it at the start.
-      if (container.read(onboardingProvider) == OnboardingProgress.unread) {
-        container.read(onboardingProvider.notifier).load(phone.root);
-      }
     });
     tester.platformDispatcher.localesTestValue = const [Locale('tr', 'TR')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
