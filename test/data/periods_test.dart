@@ -675,6 +675,9 @@ void main() {
 
   group('random diaries', () {
     const days = 24;
+    // Hundreds of diaries, thousands of writes, each through the database
+    // isolate. On the CI runner this needs more than the default 30 s.
+    const slow = Timeout(Duration(minutes: 3));
 
     /// The periods the rules give for all stored day records together.
     Future<List<(Day, Day)>> expected() async => [
@@ -726,7 +729,7 @@ void main() {
         expect(results[1], results[0], reason: 'seed $seed');
         expect(results[2], results[0], reason: 'seed $seed');
       }
-    });
+    }, timeout: slow);
 
     test('writing and undoing a level changes nothing', () async {
       for (var seed = 0; seed < 40; seed++) {
@@ -747,7 +750,7 @@ void main() {
           expect(await stored(), before, reason: 'seed $seed, step $step');
         }
       }
-    });
+    }, timeout: slow);
 
     test('no call without a yes loses a note or an exclusion', () async {
       var questions = 0;
@@ -795,7 +798,7 @@ void main() {
         }
       }
       expect(questions, greaterThan(50));
-    });
+    }, timeout: slow);
 
     test('clearing every "none" never brings a removed period back, and '
         'other entries stay as they were', () async {
@@ -992,6 +995,6 @@ void main() {
       expect(withHidden, greaterThan(100));
       expect(withoutMark, greaterThan(100));
       expect(withOthers, greaterThan(100));
-    });
+    }, timeout: slow);
   });
 }

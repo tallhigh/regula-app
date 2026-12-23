@@ -4,9 +4,20 @@
 
 | İş | Yaptığı |
 | --- | --- |
-| `checks` (macOS) | Biçim, `flutter analyze`, `flutter test`, ağ kullanımı, yasak paket ve sabit metin denetimi. |
+| `checks` (macOS 27) | Biçim, `flutter analyze`, `flutter test`, ağ kullanımı, yasak paket ve sabit metin denetimi. Son üçü test düşse de koşar. |
 | `android` (Linux) | Release APK, birleşmiş manifest denetimi, Gradle bağımlılık ağacında yasak paket. |
 | `ios` (macOS) | İmzasız release derlemesi, `Podfile.lock` ve `Package.resolved` içinde yasak paket. |
+
+## Eylemler
+
+Her eylem commit SHA ile sabitlenir.
+
+| Eylem | Sürüm | Ne için |
+| --- | --- | --- |
+| `actions/checkout` | v7.0.1 | Depoyu almak. |
+| `subosito/flutter-action` | v2.24.0 | Flutter kurmak. |
+| `actions/setup-java` | v6.3.0 | Android derlemesi. |
+| `actions/upload-artifact` | v7.0.2 | Düşen altın görüntüleri saklamak. |
 
 ## Yerelde
 
@@ -40,3 +51,11 @@ await expectLater(captureScreen(tester), matchesGoldenFile('goldens/x.png'));
 ```
 
 Yeni görüntü: `fvm flutter test --update-goldens <dosya>`.
+
+### macOS sürümü
+
+Karşılaştırma piksel pikseldir, tolerans yoktur. Testler yazıyı macOS'un CoreText kütüphanesiyle çizer. Görüntüler macOS 27'de üretildi. `macos-26` koşucusunda 60 görüntünün hepsi %0,00 ile %0,15 arasında farklı çıktı. Bu yüzden `checks` işi `xcode-27` etiketinde (macOS 27 imajı) koşar.
+
+- Görüntüleri macOS 27'de üretin. macOS ana sürümünü yükseltirken koşucuyu ve görüntüleri birlikte değiştirin.
+- Yüzde toleransı eklemeyin. Kart köşesinde 1 px, bir harf değişikliği gibi gerçek farklar %0,15'in altında kalır.
+- CI'da görüntü testi düşerse `golden-failures` dosyasını iş akışı sayfasından indirin. İçinde beklenen görüntü, yeni görüntü ve fark vardır. Veriler uydurmadır.
