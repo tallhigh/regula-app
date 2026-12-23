@@ -49,6 +49,7 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 3. Süre `1 dakika` iken dolu bir ekranda arka plana geç, 2 dakika bekle, dön ve ekranı 240 fps kaydeden ikinci bir telefonla izle. Beklenen: örtüden doğrudan kilit ekranına geçilir, arada günlük karesi yok. Süre dolmadan da yap: örtü kısa sürede kalkar, takılı kalmaz.
 4. Denetim merkezini on kez hızla açıp kapat, uygulama değiştiriciye yarım girip çık. Beklenen: örtü her seferinde gelir ve kalkar.
 5. Bir satın alma penceresini açıp kapat. Beklenen: örtü kalkar.
+6. Yedek ve CSV ekranları gelince: süre `1 dakika` iken dosya seçiciyi aç, ana ekrana git, 5 sn sonra dön. Beklenen: örtü kalkar, seçici görünür ve kapatılabilir. Aynısını paylaşım sayfasıyla ve 2 dakika bekleyerek yap. 2 dakika sonunda beklenen: seçici kapanınca kilit ekranı. Örtü takılı kalırsa o görevde düzeltilir.
 
 ## Önizleme, Android
 

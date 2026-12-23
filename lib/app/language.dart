@@ -7,8 +7,9 @@ import 'package:regula/core/regional_format.dart';
 /// means "follow the system".
 ///
 /// This is the single connection point for storage. To persist the choice,
-/// override [languageStoreProvider] with a store backed by the settings table.
-/// Nothing else has to change.
+/// override [languageStoreProvider] with a store that keeps it once for
+/// the whole device. It must not go into a diary: two diaries could then be told
+/// apart by their language. Whether it is kept this way still waits for a decision.
 abstract interface class LanguageStore {
   String? read();
 

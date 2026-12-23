@@ -36,7 +36,7 @@ Kilitliyken günlük ekranları yol tablosunda yoktur.
 
 Oturum bunu söylemez. Ekranlar `lib/services/session` içinden yalnızca `session.dart` dosyasını içe aktarır. Kasa, dosyalar ve denetleyici `session_controller.dart` içinde kalır. Gizlilik ve ayar ekranları `privacyControlsProvider` kullanır, örneğin `hasOtherPin()` ikinci günlükte `false` döner ve satır `Kapalı` yazar.
 
-`role_access_test.dart` izin listesidir: ekranların içe aktarabileceği dosyalar, `session.dart`'ın sunduğu adlar ve arayüzlerin açık üyeleri sabittir. Yeni bir üye testi düşürür. Listeye eklemeden önce iki günlükte aynı tür yanıtı verdiğine bakılır.
+`role_access_test.dart` izin listesidir: `lib` altında her dosyanın içe aktarabileceği oturum dosyaları, `session.dart`'ın sunduğu bütün adlar ve her açık türün üyeleri sabittir. Oturum dosyalarını başka bir dosya dışa aktaramaz, oturum klasöründe `mixin`, `with` ve `extension` kullanılmaz, ekran klasörlerinde `dynamic` yazılmaz. Yeni bir ad ya da üye testi düşürür. Test kazara eklemeyi yakalar, bilerek dolanmayı inceleme yakalar. Bilinen yollar testin başındadır. Listeye eklemeden önce iki günlükte aynı tür yanıtı verdiğine bakılır.
 
 ## Kilitlenme
 
@@ -61,6 +61,7 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 - Android: `FLAG_SECURE` hep açıktır. Son uygulamalarda boş görünüm verir, ekran görüntüsünü ve yansıtmayı da engeller. **Karar bekliyor:** `setRecentsScreenshotEnabled(false)` yalnızca önizlemeyi gizler ve ekran görüntüsüne izin verir, ama Android 13 (API 33) ister. Eski sürümlerde `FLAG_SECURE` yine gerekir.
 - İki platformda da Flutter örtüsü, dönüşte oturum karar verene kadar kalır.
 - iOS penceresi kendiliğinden kalkmaz. Flutter'a sorar (`regula/native_cover`, `mayUncover`), Flutter kararı verip o kareyi ve iki kare daha çizdikten sonra `true` der. Başka yanıtta 0,1 sn, yanıt gelmezse 2 sn sonra yeniden sorar. Bu sürede örtü kalır.
+- **Yedek ve CSV görevi için, denenmedi:** iOS'ta dosya seçici ya da paylaşım sayfası Flutter'ın üstünde açıkken arka plana gidip dönülünce örtü takılabilir. Flutter o sırada `resumed` olmaz ya da kare çizmezse `mayUncover` `true` demez ve iOS penceresi kalkmaz. Kod okunarak bulundu (`privacy_cover.dart`, `_mayUncover`). Adımlar `docs/device-test.md` içindedir.
 - Örtü her günlükte aynıdır ve metin taşımaz.
 
 ## Dosyalar
@@ -70,6 +71,8 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 - İki dosya da ilk açılışta oluşur, ikinci PIN kurulmasa da. Dosya sayısı herkeste aynıdır.
 - İki dosya da oluşunca `settings/diaries_made` işareti yazılır. İşaret cihaz düzeyindedir, herkeste vardır ve ikinci PIN hakkında bir şey söylemez. Günlük klasörü kaybolsa da kalsın diye onun dışındadır.
 - İşaretten sonra eksik ya da boş (0 bayt) dosya yeniden oluşturulmaz. O günlüğün PIN'i `damaged` hatası verir, iki günlükte de aynı biçimde. Öteki günlük açılmaya devam eder ve kayıptan söz etmez. Silme bu kurala takılmaz, `erasing` işareti önce gelir.
+- **Bilinen sınır:** `diaries_made` işareti günlük dosyalarıyla birlikte kaybolursa (işaret ve dosya, ya da `settings` ve `diary` klasörleri) hata çıkmaz, sessizce boş günlük kurulur. Bunun için iki ayrı kayıp gerekir. İşaret olmadan bu durum ilk kurulumdan ayırt edilemez.
+- **Bilinen sınır, iOS:** `diary` klasörü ve kasanın kurulum işareti birlikte kaybolursa `KeyVault.prepare` kasayı önceki kurulumdan kalma sayar, siler ve yenisini kurar. Uygulama PIN'siz ve boş açılır. `prepare`, `diaries_made` işaretine bakmaz. Kasa görevi (RG-56) `prepare`'in bu durumu ele almasını değerlendirecek.
 - **Karar bekliyor:** kaybolan günlük için kurtarma yolu. Bugün yalnızca hata ve yeniden deneme vardır. "Baştan başla" seçeneği ekran görevinin işidir.
 - `appDataExists`: `diary` klasöründe herhangi bir şey varsa `true`. Klasör listelenerek bakılır, çünkü `existsSync` okuma hatasında da "yok" der ve iOS'ta kasa silinebilirdi. Listeleme hatası açılışı durdurur.
 - İkinci günlük konu seçilmemiş varsayılan etiketlerle kurulur. Asıl günlüğün konuları kopyalanmaz, bu bilgi sızdırırdı. Karşılama da gösterilmez, PIN'den hemen sonra gelen karşılama ikinci günlüğü belli ederdi.

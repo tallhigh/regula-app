@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 /// Where the appearance choice is kept.
 ///
 /// This is the single connection point for storage. To persist the choice,
-/// override [appearanceStoreProvider] with a store backed by the settings
-/// table. Nothing else has to change.
+/// override [appearanceStoreProvider] with a store that keeps it once for
+/// the whole device. It must not go into a diary: two diaries could then be told
+/// apart by their look. Whether it is kept this way still waits for a decision.
 abstract interface class AppearanceStore {
   ThemeMode read();
 
