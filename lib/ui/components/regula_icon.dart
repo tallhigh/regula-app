@@ -1,3 +1,5 @@
+import 'dart:math' show pi;
+
 import 'package:flutter/widgets.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 
@@ -9,7 +11,10 @@ enum RegulaGlyph {
   minus,
   plus,
   check,
-  warning;
+  warning,
+  lock,
+  face,
+  hidden;
 
   const RegulaGlyph({this.mirrored = false});
 
@@ -99,6 +104,32 @@ class _GlyphPainter extends CustomPainter {
         line([(12, 4), (21, 20), (3, 20)], close: true);
         line([(12, 10), (12, 14)]);
         line([(12, 17), (12, 17.5)]);
+      case RegulaGlyph.lock:
+        path
+          ..addRRect(RRect.fromLTRBR(5, 11, 19, 20, const Radius.circular(2)))
+          ..moveTo(8, 11)
+          ..lineTo(8, 8)
+          ..arcTo(const Rect.fromLTRB(8, 4, 16, 12), pi, pi, false)
+          ..lineTo(16, 11);
+      case RegulaGlyph.face:
+        line([(4, 8), (4, 5), (7, 5)]);
+        line([(17, 5), (20, 5), (20, 8)]);
+        line([(20, 16), (20, 19), (17, 19)]);
+        line([(7, 19), (4, 19), (4, 16)]);
+        line([(9, 10), (9, 11)]);
+        line([(15, 10), (15, 11)]);
+        path
+          ..moveTo(9, 15)
+          ..relativeCubicTo(2, 1.4, 4, 1.4, 6, 0);
+      case RegulaGlyph.hidden:
+        path
+          ..moveTo(3, 12)
+          ..cubicTo(3, 12, 6.5, 6, 12, 6)
+          ..cubicTo(17.5, 6, 21, 12, 21, 12)
+          ..cubicTo(21, 12, 17.5, 18, 12, 18)
+          ..cubicTo(6.5, 18, 3, 12, 3, 12)
+          ..close();
+        line([(4, 4), (20, 20)]);
     }
     canvas.drawPath(
       path,

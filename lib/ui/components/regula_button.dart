@@ -3,9 +3,9 @@ import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-enum _Kind { primary, secondary, text, delete }
+enum _Kind { primary, secondary, text, delete, deleteText, link }
 
-/// The four buttons of the design. As wide as its label unless the parent
+/// The text buttons of the design. As wide as its label unless the parent
 /// stretches it. A null [onPressed] disables it.
 class RegulaButton extends StatelessWidget {
   const RegulaButton.primary({
@@ -33,6 +33,20 @@ class RegulaButton extends StatelessWidget {
     super.key,
   }) : _kind = _Kind.delete;
 
+  /// Red text without a fill. Only for actions that delete data.
+  const RegulaButton.deleteText({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  }) : _kind = _Kind.deleteText;
+
+  /// Underlined text at the end of a row, for example beside a card heading.
+  const RegulaButton.link({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  }) : _kind = _Kind.link;
+
   final String label;
   final VoidCallback? onPressed;
   final _Kind _kind;
@@ -46,9 +60,13 @@ class RegulaButton extends StatelessWidget {
     final (background, foreground) = switch (_kind) {
       _Kind.primary => (colors.btn, colors.onBtn),
       _Kind.delete => (colors.blood, colors.onBlood),
-      _Kind.secondary || _Kind.text => (null, colors.ink),
+      _Kind.deleteText => (null, colors.blood),
+      _Kind.secondary || _Kind.text || _Kind.link => (null, colors.ink),
     };
     final outlined = _kind == _Kind.secondary;
+    final link = _kind == _Kind.link;
+    // No taller than a touch target in the design.
+    final compact = link || _kind == _Kind.deleteText;
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
@@ -56,12 +74,21 @@ class RegulaButton extends StatelessWidget {
         foregroundColor: foreground,
         disabledBackgroundColor: background == null ? null : colors.line,
         disabledForegroundColor: colors.sub,
-        textStyle: RegulaText.button,
-        minimumSize: const Size(0, height),
+        textStyle: link
+            ? RegulaText.bodySmall.copyWith(
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+              )
+            : RegulaText.button,
+        minimumSize: compact
+            ? Size.square(RegulaSpace.touchTarget)
+            : const Size(0, height),
+        // Keeps a word narrower than the touch target at the edge.
+        alignment: link ? AlignmentDirectional.centerEnd : null,
         padding: EdgeInsets.symmetric(
           // The border takes room in the design.
-          horizontal: RegulaSpace.x20 + (outlined ? _border : 0),
-          vertical: RegulaSpace.x12,
+          horizontal: link ? 0 : RegulaSpace.x20 + (outlined ? _border : 0),
+          vertical: compact ? RegulaSpace.x8 : RegulaSpace.x12,
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,

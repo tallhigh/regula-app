@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -64,6 +65,7 @@ class RegulaListGroup extends StatelessWidget {
 class RegulaListRow extends StatelessWidget {
   const RegulaListRow({
     required this.title,
+    this.icon,
     this.subtitle,
     this.value,
     this.trailing,
@@ -72,6 +74,10 @@ class RegulaListRow extends StatelessWidget {
   });
 
   final String title;
+
+  /// Before the text. A decoration, the title says what the row is.
+  final RegulaGlyph? icon;
+
   final String? subtitle;
 
   /// The current setting, at the end of the row. Moves below the title when
@@ -101,6 +107,8 @@ class RegulaListRow extends StatelessWidget {
               child: Row(
                 spacing: 14,
                 children: [
+                  if (icon case final icon?)
+                    RegulaIcon(icon, semanticLabel: null),
                   Expanded(
                     child: Wrap(
                       alignment: WrapAlignment.spaceBetween,
@@ -156,11 +164,16 @@ class RegulaSwitchRow extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onChanged,
+    this.icon,
     this.subtitle,
     super.key,
   });
 
   final String title;
+
+  /// See [RegulaListRow.icon].
+  final RegulaGlyph? icon;
+
   final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
@@ -169,6 +182,7 @@ class RegulaSwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return RegulaListRow(
       title: title,
+      icon: icon,
       subtitle: subtitle,
       trailing: RegulaSwitch(
         semanticLabel: null,
