@@ -5,7 +5,7 @@ import '../../support/golden.dart';
 import '../../support/overflow.dart';
 import 'support.dart';
 
-/// Apart from the other goldens, because RG-67 changes the first question.
+/// The two questions of the bleeding card.
 void main() {
   setUpAll(loadAppFonts);
 

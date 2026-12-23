@@ -723,7 +723,7 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get todayNewPeriodNo => pseudo(super.todayNewPeriodNo);
 
   @override
-  String get todayNewPeriodNoDetail => pseudo(super.todayNewPeriodNoDetail);
+  String get todayInBetweenDetail => pseudo(super.todayInBetweenDetail);
 
   @override
   String get todayPeriodChangeTitle => pseudo(super.todayPeriodChangeTitle);

@@ -230,7 +230,7 @@
   "todayNewPeriodTitle": "Yeni bir regl mi başladı?",
   "todayNewPeriodYes": "Evet, yeni regl",
   "todayNewPeriodNo": "Hayır, ara kanama",
-  "todayNewPeriodNoDetail": "Ara kanama Leke olarak kaydedilir. Regl başlatmaz.",
+  "todayInBetweenDetail": "Ara kanama düzeyiyle kaydedilir, regl başlatmaz.",
   "todayPeriodChangeTitle": "Bu değişiklik regl kayıtlarını etkiler",
   "todayPeriodRemoved": "Bir regl, notu ve ayarlarıyla birlikte silinir.",
   "todayPeriodMerged": "Regller tek regl olur. Notları kalır.",

@@ -175,6 +175,8 @@ Future<CycleRulerData?> _readRuler(
     for (final marked in records.markedDays) {
       put(marked, RulerBleeding.spotting);
     }
+    // The ruler shows all bleeding, so this is not `periodLevel`. Which days are
+    // a period only [periods] say.
     for (final log in records.dayLogs) {
       if (log.bleeding case final level?) {
         put(log.day, RulerBleeding.values[level.index]);

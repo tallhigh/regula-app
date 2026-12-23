@@ -15,7 +15,7 @@ Future<BleedingMeaning?> askBleedingMeaning(BuildContext context) {
   return _ask(
     context,
     title: l10n.todayNewPeriodTitle,
-    body: l10n.todayNewPeriodNoDetail,
+    body: l10n.todayInBetweenDetail,
     answers: [
       (l10n.todayNewPeriodYes, BleedingMeaning.newPeriod),
       (l10n.todayNewPeriodNo, BleedingMeaning.inBetween),

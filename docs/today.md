@@ -8,7 +8,7 @@ Kod: `lib/features/today`. Tasarım: `Main`, `First-Use`, `Predictions-Off` ve k
 | `today_data.dart` | Günlükten okunan her şey ve cetvelin verisi |
 | `today_view.dart` | Görünüm. Bir şey saklamaz ve yazmaz. |
 | `today_texts.dart` | Aralık cümleleri ve tarih metni |
-| `today_changes.dart` | Kanama kaydı, ara kanama dikişi |
+| `today_changes.dart` | Ara kanama kaydı |
 | `today_questions.dart` | İki soru penceresi |
 
 ## Haller
@@ -40,9 +40,11 @@ Dokunmak hemen kaydeder. Seçili düzeye yeniden dokunmak kaydı kaldırır (`nu
 
 `Hafif`, `Orta` ya da `Yoğun` seçilince gün var olan bir regle bağlanmıyorsa sorulur: yeni regl mi, ara kanama mı. Bağlanma ölçüsü `periodReach` ile aynıdır, arada en çok bir boş gün olabilir. `Leke` sormaz ve regl başlatmaz. Vazgeçilirse bir şey yazılmaz.
 
-**Geçici, RG-67'ye kadar:** ara kanama `Leke` olarak yazılır, seçilen düzey kaybolur. Pencere bunu seçimden önce söyler. RG-67 birleşince `saveBleedingInBetween` gerçek yönteme bağlanır, `todayNewPeriodNoDetail` metni kaldırılır.
+Ara kanama seçilen düzeyiyle ve `notPeriod` işaretiyle yazılır (`saveBleedingInBetween`). İşaretli günde başka bir düzeye dokunulursa yeniden sorulmaz, işaret kalır. `Yok` seçilince ya da kayıt kaldırılınca işaret de düşer, sonraki kanamada yeniden sorulur.
 
-Bir reglin notu ya da işareti kaybolacaksa veritabanı `ConfirmationNeeded` döndürür, ekran ikinci bir soru sorar.
+`saveDayLog` günün bütün kaydını değiştirir. Her yazma saklanan kayıttan `copyWith` ile başlar. Hızlı etiketler gün kaydına dokunmaz.
+
+Bir reglin notu ya da işareti kaybolacaksa veritabanı `ConfirmationNeeded` döndürür, ekran ikinci bir soru sorar. `clearedDays` ve `unflaggedDays` bu ekranda hep boştur, çünkü yalnızca regl girilirken ya da taşınırken dolar.
 
 ## Hızlı etiketler
 
@@ -59,6 +61,7 @@ Her dokunuş görünümü hemen değiştirir, yazmalar sırayla yapılır. Ekran
 - Aralık yoksa cetvel en az 42 gündür. Bu yalnızca çizim ölçüsüdür, döngü uzunluğu varsayımı değildir.
 - 182 günden uzun cetvel çizilmez, çizgiler birbirine girerdi. Büyük sayı ve metin kalır.
 - Elle girilen regl gününün düzeyi yoktur. En alçak çubukla gösterilir, ekran okuyucu onu kanama günü sayar.
+- Ara kanama kendi düzeyinde kanama çubuğu olarak çizilir, ekran okuyucu onu kanama günü sayar. Döngü gününü ve `regl sürüyor` halini etkilemez, ikisi yalnızca regllerden hesaplanır.
 - Belirti noktası yoktur, çünkü `Main` tasarımında belirti kayıtlıyken de çizilmemiştir.
 
 ## Kilit düğmesi

@@ -192,12 +192,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   Future<bool> _saveBleeding(Day day, Bleeding? level) async {
     final diary = _diary;
-    // Read now, so that nothing else of the day can be lost.
+    // Saving replaces the whole day, so it starts from what is stored now.
     final log = await readDayLog(diary, day);
-    var save = ({required bool confirmed}) =>
-        diary.saveDayLog(withBleeding(log, level), confirmed: confirmed);
+    var save = ({required bool confirmed}) => diary.saveDayLog(
+      log.copyWith(bleeding: () => level),
+      confirmed: confirmed,
+    );
     if (level != null &&
         level.index > Bleeding.spotting.index &&
+        // Answered before. The answer goes when the bleeding does.
+        !log.notPeriod &&
         !joinsPeriod(await diary.readPeriods(), day)) {
       if (!mounted) return false;
       switch (await askBleedingMeaning(context)) {

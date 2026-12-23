@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
+import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/domain/reminder_schedule.dart';
 import 'package:regula/domain/ruler/ruler_data.dart';
@@ -134,17 +135,122 @@ void main() {
       });
     }
 
-    // RG-67 changes what is stored here.
-    testWidgets('outside a period: in between, kept as spotting', (
+    testWidgets('outside a period: in between keeps its level', (tester) async {
+      final app = await pumpToday(
+        tester,
+        prepare: (diary) async {
+          await addExample(diary);
+          await diary.saveDayLog(
+            DayLog(day: designDay, pain: 2, mood: 3, note: 'note'),
+          );
+        },
+      );
+      await app.press(tr.flowHeavy);
+      expect(find.text(tr.todayInBetweenDetail), findsOneWidget);
+      await app.press(tr.todayNewPeriodNo);
+      final log = (await app.log(designDay))!;
+      expect((log.bleeding, log.notPeriod), (Bleeding.heavy, true));
+      expect((log.pain, log.mood, log.note), (2, 3, 'note'));
+      expect(_shownLevel(tester), Bleeding.heavy.index);
+
+      // No period, the same cycle day, the same range.
+      expect(await app.diary.readPeriods(), hasLength(7));
+      expect(find.text('29'), findsOneWidget);
+      expect(find.text('Son regl 24-28 Kasım'), findsOneWidget);
+      expect(find.text(tr.todayPeriodDay(1)), findsNothing);
+      expect(
+        find.text('28 Aralık ile 4 Ocak arasında başlayabilir'),
+        findsOneWidget,
+      );
+      // A bar on the ruler all the same.
+      final ruler = tester.widget<CycleRuler>(find.byType(CycleRuler)).data;
+      expect(ruler.bleedingOn(29), RulerBleeding.heavy);
+      expect(ruler.today, 29);
+      expect(ruler.summary.bleedingDays, 6);
+    });
+
+    Future<void> addInBetween(RegulaDatabase diary) async {
+      await addExample(diary);
+      await diary.saveDayLog(
+        DayLog(
+          day: designDay,
+          bleeding: Bleeding.light,
+          notPeriod: true,
+          pain: 2,
+          note: 'note',
+        ),
+      );
+    }
+
+    testWidgets('in between: another level keeps the answer', (tester) async {
+      final app = await pumpToday(tester, prepare: addInBetween);
+      for (final (text, level) in [
+        (tr.flowHeavy, Bleeding.heavy),
+        (tr.flowSpotting, Bleeding.spotting),
+        (tr.flowMedium, Bleeding.medium),
+      ]) {
+        await app.press(text);
+        await app.wait();
+        expect(find.text(tr.todayNewPeriodTitle), findsNothing);
+        final log = (await app.log(designDay))!;
+        expect((log.bleeding, log.notPeriod), (level, true));
+        expect((log.pain, log.note), (2, 'note'));
+        expect(await app.diary.readPeriods(), hasLength(7));
+      }
+    });
+
+    for (final (how, text) in [
+      ('"none"', tr.flowNone),
+      ('the same level', tr.flowLight),
+    ]) {
+      testWidgets('in between: $how ends it, then it is asked again', (
+        tester,
+      ) async {
+        final app = await pumpToday(tester, prepare: addInBetween);
+        await app.press(text);
+        await app.wait();
+        final log = (await app.log(designDay))!;
+        expect(log.notPeriod, isFalse);
+        expect(log.bleeding, text == tr.flowNone ? Bleeding.none : null);
+        expect((log.pain, log.note), (2, 'note'));
+        await app.press(tr.flowMedium);
+        expect(find.text(tr.todayNewPeriodTitle), findsOneWidget);
+        await app.press(tr.todayNewPeriodYes);
+        final after = (await app.log(designDay))!;
+        expect((after.bleeding, after.notPeriod), (Bleeding.medium, false));
+        expect(await app.diary.readPeriods(), hasLength(8));
+      });
+    }
+
+    testWidgets('in between: a label leaves the day record alone', (
       tester,
     ) async {
-      final app = await pumpToday(tester, prepare: addExample);
-      await app.press(tr.flowHeavy);
-      expect(find.text(tr.todayNewPeriodNoDetail), findsOneWidget);
-      await app.press(tr.todayNewPeriodNo);
-      expect((await app.log(designDay))!.bleeding, Bleeding.spotting);
-      expect(await app.diary.readPeriods(), hasLength(7));
-      expect(_shownLevel(tester), Bleeding.spotting.index);
+      final app = await pumpToday(tester, prepare: addInBetween);
+      await app.press(tr.labelCramps);
+      expect(app.diary.logs, isEmpty);
+      expect((await app.log(designDay))!.notPeriod, isTrue);
+    });
+
+    test('a changed day never asks about unflagged or cleared days', () async {
+      // Only entering or moving a period can do that, see `_changePeriods`.
+      final diary = TestDiary();
+      addTearDown(diary.close);
+      await addPeriodWithNote(diary);
+      await diary.saveDayLog(
+        DayLog(
+          day: designDay.addDays(-2),
+          bleeding: Bleeding.heavy,
+          notPeriod: true,
+        ),
+      );
+      final log = await readDayLog(diary, designDay);
+      final result = await diary.saveDayLog(
+        log.copyWith(bleeding: () => Bleeding.none),
+      );
+      final needed = result as ConfirmationNeeded;
+      expect(needed.removed, isNotEmpty);
+      expect(needed.unflaggedDays, isEmpty);
+      expect(needed.clearedDays, isEmpty);
     });
 
     testWidgets('outside a period: leaving the question writes nothing', (

@@ -1137,9 +1137,9 @@
   "@todayNewPeriodNo": {
     "description": "Answer to todayNewPeriodTitle."
   },
-  "todayNewPeriodNoDetail": "Bleeding in between is recorded as spotting. It does not start a period.",
-  "@todayNewPeriodNoDetail": {
-    "description": "Below the answers, so that the user knows it before choosing. Uses the word of flowSpotting."
+  "todayInBetweenDetail": "Bleeding in between keeps its level and starts no period.",
+  "@todayInBetweenDetail": {
+    "description": "Below the answers, so that the user knows it before choosing."
   },
   "todayPeriodChangeTitle": "This changes your recorded periods",
   "@todayPeriodChangeTitle": {
