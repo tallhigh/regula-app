@@ -16,6 +16,8 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | `intl` | Tarih, sayı ve çoğul biçimleri. `gen_l10n` çıktısı kullanır. | Hayır |
 | `material_ui` | `ThemeData` ve `ThemeExtension` ile açık ve karanlık tema. Flutter ekibinin paketi, Flutter 3.50 ile SDK'dan ayrıldı. | Hayır |
 | `sodium` | Anahtar kasası: Argon2id, HKDF-SHA256, XChaCha20-Poly1305 ve güvenli rastgele bayt (libsodium). | Uygulamada hayır. `InternetAddress` kullanmadığımız IP şifreleme işlevinin türüdür. `HttpClient` yalnızca `lib/src/js/update_web/js_library_loader.dart` içinde geçer. Bu, web için elle çalıştırılan güncelleme aracıdır (`bin/update_web.dart` çağırır), uygulama kodu onu içe aktarmaz. |
+| `drift` | Tablolar, sorgular ve şema geçişi. | Hayır. `Socket` yalnızca bir belge yorumunda geçer. |
+| `sqlite3` | Şifreli SQLite (SQLite3 Multiple Ciphers). | Çalışırken hayır. Derlerken evet, aşağıya bak. |
 
 ## Yalnızca geliştirme
 
@@ -23,7 +25,9 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | --- | --- | --- |
 | `flutter_test` | Birim ve widget testleri. Flutter SDK ile gelir. | Hayır |
 | `flutter_lints` | `analysis_options.yaml` için temel kural kümesi. | Hayır |
-| `integration_test` | Anahtar kasasını gerçek Keychain ve Keystore ile dener. Flutter SDK ile gelir. | Hayır |
+| `integration_test` | Anahtar kasasını gerçek Keychain ve Keystore ile, şifreli veritabanını simülatör ve cihazda dener. Flutter SDK ile gelir. | Hayır |
+| `drift_dev` | Drift kodunu, şema dökümünü ve geçiş testi yardımcılarını üretir. | Hayır |
+| `build_runner` | `drift_dev` üreticisini çalıştırır. | Yalnızca geliştirme makinesinde yerel sunucu açabilir |
 
 ## `sodium` derleme kancası
 
@@ -35,6 +39,16 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 - Boyut: Android arm64 yayın derlemesinde 341 KB (`libsodium.so`), iOS arm64 yayın derlemesinde 517 KB (`sodium.framework`). İkisi de sıkıştırılmamış.
 - Lisans: paket BSD-3-Clause, libsodium ISC.
 - Keychain, Keystore ve biyometri için paket yoktur. `KeyVaultStore.swift` ve `KeyVaultStore.kt` sistem API'lerini doğrudan kullanır.
+
+## `sqlite3` derleme kancası
+
+`pubspec.yaml` içindeki `source: sqlite3mc` ayarı hazır derlenmiş SQLite3 Multiple Ciphers kütüphanesini seçer.
+
+- Ne iner: hedef platform ve mimari için tek kütüphane dosyası, örneğin `libsqlite3mc.arm64.ios_sim.dylib`.
+- Nereden: `https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-<sürüm>/`. Sürüm, `pubspec.lock` içindeki `sqlite3` sürümüdür.
+- Doğrulama: beklenen SHA-256 özetleri paketin içindedir (`lib/src/hook/asset_hashes.dart`). Özet tutmazsa derleme durur. Paketin kendi özeti `pubspec.lock` dosyasındadır.
+- Ne zaman: yalnızca derlerken ve testten önce. Dosya `.dart_tool` altında saklanır. Uygulama çalışırken indirme yapmaz.
+- `sqlcipher_flutter_libs` gerekmez ve kullanılmaz.
 
 ## Dolaylı gelenler
 
