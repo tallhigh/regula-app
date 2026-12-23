@@ -37,9 +37,10 @@ class RegulaTabBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   static const double _labelPadding = 2;
-  static final _selectedStyle = RegulaText.tab.copyWith(
-    fontWeight: FontWeight.w600,
-  );
+
+  /// The design leaves the line height of these labels to the font.
+  static final _style = RegulaText.tab.copyWith(height: 1.2);
+  static final _selectedStyle = _style.copyWith(fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
@@ -110,18 +111,20 @@ class RegulaTabBar extends StatelessWidget {
     );
   }
 
-  Widget _tab(int index) => _TabButton(
+  Widget _tab(int index) => RegulaTabButton(
     tab: tabs[index],
     selected: index == selected,
     onTap: () => onSelected(index),
   );
 }
 
-class _TabButton extends StatelessWidget {
-  const _TabButton({
+/// One tab of a [RegulaTabBar].
+class RegulaTabButton extends StatelessWidget {
+  const RegulaTabButton({
     required this.tab,
     required this.selected,
     required this.onTap,
+    super.key,
   });
 
   final RegulaTab tab;
@@ -162,7 +165,9 @@ class _TabButton extends StatelessWidget {
                   tab.label,
                   textAlign: TextAlign.center,
                   style:
-                      (selected ? RegulaTabBar._selectedStyle : RegulaText.tab)
+                      (selected
+                              ? RegulaTabBar._selectedStyle
+                              : RegulaTabBar._style)
                           .copyWith(color: color),
                 ),
               ],

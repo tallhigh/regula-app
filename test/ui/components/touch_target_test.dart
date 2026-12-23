@@ -34,6 +34,7 @@ const _parts = {
   'privacy_rows': 5,
   'log_cards': 2,
   'small_links': 3,
+  'tab_bar': 5,
 };
 
 void _tap() {}

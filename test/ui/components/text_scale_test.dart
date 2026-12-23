@@ -11,6 +11,7 @@ import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
+import 'package:regula/ui/components/regula_tab_bar.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/regula_top_bar.dart';
 import 'package:regula/ui/components/section_card.dart';
@@ -165,6 +166,21 @@ Map<String, Widget> _components(String Function(String) text) {
       subtitle: text('29. döngü günü'),
       leading: _icon,
       trailing: _icon,
+    ),
+    'tab bar': RegulaTabBar(
+      semanticLabel: '',
+      tabs: [
+        for (final (glyph, label) in const [
+          (RegulaGlyph.today, 'Bugün'),
+          (RegulaGlyph.calendar, 'Takvim'),
+          (RegulaGlyph.patterns, 'Örüntüler'),
+          (RegulaGlyph.guides, 'Rehber'),
+          (RegulaGlyph.settings, 'Ayarlar'),
+        ])
+          RegulaTab(glyph, text(label)),
+      ],
+      selected: 2,
+      onSelected: _ignore,
     ),
     'notice card': NoticeCard(
       title: text('PIN unutulursa kayıtlar açılamaz'),
