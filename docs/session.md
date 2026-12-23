@@ -115,10 +115,18 @@ Silme: işaret yazılır, veritabanı kapanır, bildirimler iptal edilir, `n.key
 
 | Elindeki | Sonuç |
 | --- | --- |
-| Eski `n.db` kopyası, telefon ve PIN | Açılmaz |
+| Eski `n.db` kopyası, telefon ve kasayı açan yol | Açılmaz |
 | Eski `n.db` kopyası, bugünkü `n.key` ve kasadaki anahtar | Açılmaz |
-| Eski `n.db` **ve** eski `n.key` kopyası, telefon ve PIN | **Açılır.** Kasadaki anahtar değişmedi. Bu kişi silmeden önce de açabilirdi. |
-| Yukarıdaki iki kopya, PIN ya da kasa yok | Açılmaz |
+| Eski `n.db` **ve** eski `n.key` kopyası, telefon ve kasayı açan yol | **Açılır.** Kasadaki anahtar değişmedi. Bu kişi silmeden önce de açabilirdi. |
+| Yukarıdaki iki kopya, telefon (kasa) yok | Açılmaz, PIN bilinse de |
+| Yukarıdaki iki kopya ve telefon, PIN kurulu ama kasayı açan yol yok | Uygulamadan açılmaz. Ele geçirilmiş cihazda kısa PIN denemeyle bulunabilir (`docs/key-vault.md`, Korunmayanlar). |
+
+Kasayı açan yol:
+
+- **PIN kurulu değilse yalnızca telefon yeter.** Kasa bir şey sormadan açılır.
+- PIN kuruluysa o günlüğün PIN'i.
+- Biyometri açıksa asıl günlük için biyometri de yeter. Silme biyometri kaydını ve kasadaki anahtarı değiştirmez.
+- Asıl günlüğün kasa içeriği iki günlüğün de anahtarını taşır. Onu açan, ikinci günlüğün eski iki kopyasını da çözebilir.
 
 **Bilinen sınır:** dosya silmek flash bellekteki eski sayfaları hemen yok etmez. Eskiden kalan her veritabanı sayfası kasadaki anahtarla çözülebilirdi. Şimdi önce eski `n.key` dosyasının da bulunması gerekir. Bu dosya tek bloktur ve ilk silinendir. Dosyanın üstüne yazılmaz: flash bellek yeni veriyi başka yere koyar, bu yüzden güvence vermezdi. Bu bir iyileşmedir, donanımın garanti ettiği bir silme değildir. Ekran metni "kurtarılamaz" gibi kesin söz vermemelidir.
 
@@ -163,6 +171,7 @@ Bildirim: `docs/notifications.md`. Widget henüz yok, eklendiğinde bu kurallar 
 
 - Dosya boyu ve değişme tarihi: dolu günlük büyüktür. Dosyalara erişebilen biri görür.
 - İkinci PIN kaldırılıp yeniden kurulursa ikinci günlük eski içeriğiyle açılır.
+- Silme süresi: asıl günlükten silme yaklaşık %45 uzun sürer (ortanca 15,5 ms ve 10,7 ms, bu makinede, zayıf Argon2id ayarıyla. Silmede türetme yoktur), çünkü iki günlüğü yeniden kurar. Anahtar yenilemeden önce de aynıydı. Telefonda ölçülmedi. Giderilmesi ayrı görevdir.
 - Kilit süresi, hatırlatma ve yetki ortaktır, ikinci günlükten değiştirilen süre asıl günlükte de geçerlidir.
 - Uygulama güncellemesinden sonraki ilk açılışta yeni etiketler yazılır, o açılış biraz uzun sürer. İki günlükte aynıdır.
 - Kaybolan dosya: dosyalara erişebilen biri birini silerse o PIN'in hatası, PIN'in bir günlüğe ait olduğunu gösterir. PIN'i zaten bilmesi gerekir.

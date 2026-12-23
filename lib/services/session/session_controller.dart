@@ -473,7 +473,8 @@ class SessionController extends Notifier<SessionState>
     return _inOrder(() async {
       await _close(open.diary);
       await _clearReminders();
-      // Side by side, so both diaries take about the same time.
+      // Side by side, which keeps the times closer but not equal: erasing from
+      // the first diary takes about 45 % longer. See `docs/session.md`.
       final otherDone = other == null
           ? Future<void>.value()
           : _openSlot(other, skipWelcome: true).then(

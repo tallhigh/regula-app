@@ -94,9 +94,17 @@ class TestPhone {
       final path = entry.path.replaceFirst(phone.root.path, root.path);
       if (entry is Directory) Directory(path).createSync(recursive: true);
       if (entry is File) {
+        final Uint8List bytes;
+        try {
+          bytes = entry.readAsBytesSync();
+        } on PathNotFoundException {
+          // The isolate of the other database may just have deleted it.
+          if (path.endsWith('-journal')) continue;
+          rethrow;
+        }
         File(path)
           ..createSync(recursive: true)
-          ..writeAsBytesSync(entry.readAsBytesSync());
+          ..writeAsBytesSync(bytes);
       }
     }
     final store = FakeStore()
