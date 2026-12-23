@@ -12,3 +12,19 @@ key.properties
 *.p12
 *.mobileprovision
 .env*
+
+# Flutter
+.fvm/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+.swiftpm/
+.widget_preview/
+/coverage/
+*.log
+**/ios/Flutter/.last_build_id
+app.*.symbols
+app.*.map.json
+/android/app/debug
+/android/app/profile
+/android/app/release
