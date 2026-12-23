@@ -57,6 +57,10 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         private const val IV_LENGTH = 12
         private const val TAG_BITS = 128
 
+        /** `SlotContent.length` in Dart, and its sealed form: GCM adds no padding. */
+        private const val BIOMETRIC_LENGTH = 65
+        private const val SEALED_BIOMETRIC_LENGTH = IV_LENGTH + BIOMETRIC_LENGTH + TAG_BITS / 8
+
         /** Sensors stop after about 30 seconds, but not every device reports it. */
         private const val PROMPT_LIMIT_MS = 60_000L
 
@@ -287,26 +291,41 @@ class KeyVaultStore private constructor(private val activity: Activity) :
 
     private fun biometricAlias(item: String) = "regula.vault.$item"
 
-    /** Both exist only if deleting the old one failed. They open the same vault. */
+    /**
+     * False for the short file that is left if the app stops while writing. Up to
+     * Android 10 AtomicFile writes a new file in place, later ones rename it.
+     */
+    private fun isWhole(item: String) =
+        File(folder, item).let { it.isFile && it.length() == SEALED_BIOMETRIC_LENGTH.toLong() }
+
+    /**
+     * The newest whole item. Two are left if the app stopped before the old one
+     * was deleted, or deleting it failed. They open the same vault.
+     */
     private fun currentBiometricItem() =
-        BIOMETRIC_ITEMS.filter(::exists).maxByOrNull { File(folder, it).lastModified() }
+        BIOMETRIC_ITEMS.filter(::isWhole).maxByOrNull { File(folder, it).lastModified() }
 
-    private fun deleteBiometric() = BIOMETRIC_ITEMS.forEach(::deleteBiometric)
+    /** Tries both before it reports a failure. */
+    private fun deleteBiometric() =
+        BIOMETRIC_ITEMS.map { runCatching { deleteBiometric(it) } }.forEach { it.getOrThrow() }
 
-    private fun deleteBiometric(item: String) {
+    /** Without its key a file that cannot be deleted opens nothing. */
+    private fun deleteBiometric(item: String) = try {
         delete(item)
+    } finally {
         keyStore.deleteEntry(biometricAlias(item))
     }
 
     /**
      * Clears the plain bytes on every way out: done, cancelled, refused or failed.
-     * The old item is deleted only after the new one is stored and read back.
+     * The other item is deleted only after the new one is stored and read back.
      */
     private fun writeBiometric(call: MethodCall, reply: (Any?) -> Unit) {
         val bytes = call.argument<ByteArray>("bytes")!!
-        val old = currentBiometricItem()
-        val new = BIOMETRIC_ITEMS.first { it != old }
+        val new = BIOMETRIC_ITEMS.first { it != currentBiometricItem() }
         val cipher = try {
+            // Another length would never be read again.
+            check(bytes.size == BIOMETRIC_LENGTH)
             if (Build.VERSION.SDK_INT >= 28 && canUseBiometrics()) {
                 deleteBiometric(new)
                 newBiometricCipher(new)
@@ -325,7 +344,8 @@ class KeyVaultStore private constructor(private val activity: Activity) :
             try {
                 if (outcome == "done") {
                     seal(new, cipher, bytes)
-                    runCatching { old?.let(::deleteBiometric) }
+                    BIOMETRIC_ITEMS.filter { it != new }
+                        .forEach { runCatching { deleteBiometric(it) } }
                 } else {
                     runCatching { deleteBiometric(new) }
                 }
@@ -349,22 +369,32 @@ class KeyVaultStore private constructor(private val activity: Activity) :
             reply(mapOf("outcome" to outcome, "bytes" to bytes))
 
         if (Build.VERSION.SDK_INT < 28) return finish("unavailable")
-        val item = currentBiometricItem() ?: return finish("invalidated")
-        val cipher = try {
-            val key = key(biometricAlias(item)) ?: return finish("invalidated")
-            decryptCipher(key, item)
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            return finish("invalidated")
-        } catch (_: UnrecoverableKeyException) {
-            return finish("invalidated")
-        }
+        val (item, cipher) = openableBiometricItem() ?: return finish("invalidated")
         prompt(call, cipher) { outcome ->
-            val bytes = if (outcome == "done") {
+            if (outcome != "done") return@prompt finish(outcome)
+            val bytes = try {
                 open(item, cipher, file(item).readFully())
-            } else {
-                null
+            } catch (_: Failure) {
+                // Whole but damaged. The next try reads the other item, if any.
+                deleteBiometric(item)
+                val left = currentBiometricItem() != null
+                return@prompt finish(if (left) "unavailable" else "invalidated")
             }
             finish(outcome, bytes)
+        }
+    }
+
+    /** Deletes unfinished items and those whose key is gone, then takes the next. */
+    private fun openableBiometricItem(): Pair<String, Cipher>? {
+        BIOMETRIC_ITEMS.filterNot(::isWhole).forEach { runCatching { deleteBiometric(it) } }
+        while (true) {
+            val item = currentBiometricItem() ?: return null
+            try {
+                key(biometricAlias(item))?.let { return item to decryptCipher(it, item) }
+            } catch (_: KeyPermanentlyInvalidatedException) {
+            } catch (_: UnrecoverableKeyException) {
+            }
+            deleteBiometric(item)
         }
     }
 

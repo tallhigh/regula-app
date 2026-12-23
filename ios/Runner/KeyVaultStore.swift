@@ -148,23 +148,43 @@ enum KeyVaultStore {
       .deviceOwnerAuthenticationWithBiometrics, error: &error)
     guard ready || error?.code == LAError.biometryLockout.rawValue else { return "unavailable" }
 
-    return currentBiometricItem() == nil ? "available" : "enabled"
+    return storedBiometricItems().isEmpty ? "available" : "enabled"
   }
 
-  /// Looks without showing a prompt.
-  private static func currentBiometricItem() -> String? {
-    biometricItems.first { item in
-      let silent = LAContext()
-      silent.interactionNotAllowed = true
-      var query = query(item)
-      query[kSecUseAuthenticationContext] = silent
-      let status = SecItemCopyMatching(query as CFDictionary, nil)
-      return status == errSecSuccess || status == errSecInteractionNotAllowed
+  /// Newest first. Two are left if the app stopped between storing the new item
+  /// and deleting the old one.
+  private static func storedBiometricItems() -> [String] {
+    biometricItems
+      .compactMap { item in biometricDate(item).map { (item, $0) } }
+      .sorted { $0.1 > $1.1 }
+      .map { $0.0 }
+  }
+
+  /// Nil if there is no such item. Asks for attributes only, not for the secret,
+  /// and never shows a prompt. If the system wants one even for that, the item
+  /// is there but counts as the older one.
+  private static func biometricDate(_ item: String) -> Date? {
+    let silent = LAContext()
+    silent.interactionNotAllowed = true
+    var query = query(item)
+    query[kSecReturnAttributes] = true
+    query[kSecUseAuthenticationContext] = silent
+    var found: CFTypeRef?
+    switch SecItemCopyMatching(query as CFDictionary, &found) {
+    case errSecSuccess:
+      let attributes = found as? [CFString: Any]
+      return attributes?[kSecAttrModificationDate] as? Date ?? .distantPast
+    case errSecInteractionNotAllowed:
+      return .distantPast
+    default:
+      return nil
     }
   }
 
+  /// Tries both names before it reports a failure.
   private static func deleteBiometric() throws {
-    for item in biometricItems { try delete(item) }
+    let results = biometricItems.map { item in Result { try delete(item) } }
+    for result in results { try result.get() }
   }
 
   private static func writeBiometric(_ data: Data) throws -> String {
@@ -174,8 +194,8 @@ enum KeyVaultStore {
         nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, nil)
     else { return "unavailable" }
 
-    let old = currentBiometricItem()
-    let new = biometricItems.first { $0 != old }!
+    let newest = storedBiometricItems().first
+    let new = biometricItems.first { $0 != newest }!
     // May hold an item that a changed face or finger set made unreadable.
     try delete(new)
     var item = query(new)
@@ -183,9 +203,10 @@ enum KeyVaultStore {
     item[kSecAttrAccessControl] = access
     let status = SecItemAdd(item as CFDictionary, nil)
     guard status == errSecSuccess else { throw Failure(status) }
-    // If this fails the old item stays. It opens the same vault and is deleted
-    // with the new one.
-    if let old { try? delete(old) }
+    guard biometricDate(new) != nil else { throw Failure(errSecItemNotFound) }
+    // If this fails the other item stays. It opens the same vault, the newer one
+    // is read, and both are deleted together.
+    for item in biometricItems where item != new { try? delete(item) }
     return "done"
   }
 
@@ -202,10 +223,13 @@ enum KeyVaultStore {
       return ["outcome": "lockedOut"]
     }
 
-    // A missing item answers at once, without a prompt.
+    // Newest first. The others follow in case the silent look missed them: a
+    // missing item answers at once, without a prompt.
+    let stored = storedBiometricItems()
+    let order = stored + biometricItems.filter { !stored.contains($0) }
     var found: CFTypeRef?
     var status = errSecItemNotFound
-    for item in biometricItems where status == errSecItemNotFound {
+    for item in order where status == errSecItemNotFound {
       var query = query(item)
       query[kSecReturnData] = true
       query[kSecUseAuthenticationContext] = context

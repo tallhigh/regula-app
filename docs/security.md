@@ -7,7 +7,7 @@
 
 - `setUnlockedDeviceRequired` Android 12-14'te kullanılmaz. Google belgesi bu sürümlerde ekran kilidi kaldırılınca anahtarın silindiğini yazar. Bu, günlüğün kaybı demektir.
 - Android'de dosya yazımı geri okunarak doğrulanır, çünkü `AtomicFile.finishWrite` hatayı bildirmez.
-- Biyometri kaydı yenilenirken ikinci bir ad ve Android'de ikinci bir anahtar kullanılır (`bio2`, `regula.vault.bio2`). Erişim sınıfı aynıdır. Eski kayıt, yenisi yazılıp doğrulanınca silinir.
+- Biyometri kaydı yenilenirken ikinci bir ad ve Android'de ikinci bir anahtar kullanılır (`bio2`, `regula.vault.bio2`). Erişim sınıfı aynıdır. Öteki kayıt, yenisi yazılıp doğrulanınca silinir. Dosyası silinemeyen Android kaydının anahtarı yine silinir.
 - Android biyometri penceresi en çok 60 saniye açık kalır, sonra `cancelled` döner. Kasa bu sürede başka işlem yapmaz, PIN de denemez.
 - Kotlin'deki düz baytlar kullanılınca sıfırlanır. Yöntem kanalının arabelleği ve iOS `Data` kopyaları sıfırlanamaz (`docs/key-vault.md`, Korunmayanlar).
 - Cihaz parolasına düşme yoktur.

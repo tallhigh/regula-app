@@ -10,7 +10,11 @@ Kod: `lib/services/key_vault`. Yerel katman: `ios/Runner/KeyVaultStore.swift`, `
 | `attempts` | Yanlış deneme sayısı ve son denemenin zamanı | Sabit |
 | `bio` ya da `bio2` | Yalnızca biyometri açıksa: asıl yuvanın içeriği | Sabit |
 
-Biyometri kaydı yenilenirken yeni kayıt boş olan ada yazılır, eskisi ancak yazma bitince silinir. Vazgeçme ya da hata eskisini bozmaz. Android'de her adın kendi Keystore anahtarı vardır. Eskisi silinemezse iki kayıt kalır, ikisi de aynı kasayı açar ve birlikte silinir.
+Biyometri kaydı yenilenirken yeni kayıt boş olan ada yazılır, eskisi ancak yazma bitince silinir. Vazgeçme ya da hata eskisini bozmaz. Android'de her adın kendi Keystore anahtarı vardır.
+
+İki kayıt şu durumlarda kalır: eskisi silinemezse, ya da yeni kayıt yazıldıktan sonra eskisi silinmeden süreç ölürse. İkisi de aynı kasayı açar. En yenisi okunur. Sonraki yazma eski olanın yerine geçer ve ötekini siler. Silme iki adı da dener, hatayı sonra bildirir.
+
+Android'de yeni kayıt yazılırken süreç ölürse yarım dosya kalabilir. Android 7-10 (API 24-29) `AtomicFile`, önceki hâli olmayan dosyayı doğrudan asıl adına yazar. Android 11'den (API 30) başlayarak önce `.new` dosyasına yazar, sonra adını değiştirir (AOSP kaynağından okundu, bu sürümlerde cihazda denenmedi). Bu yüzden yalnızca boyu tam olan kayıt seçilir, yarım kalan bir sonraki okumada ya da yazmada silinir. Boyu tam ama içeriği bozuk olan, açılamadığı anda silinir. Varsa öteki kayıt sonraki denemede okunur.
 
 Yuva: sürüm, Argon2id alanları (sürüm, paralellik, tur, bellek), tuz, nonce, sarılı içerik, not. İçerik: rol, günlük anahtarı (32 bayt) ve 32 bayt daha. Bu son alan asıl günlükte öteki günlüğün anahtarı, ötekinde rastgele bayttır. Not, yuvanın kendi günlük anahtarıyla mühürlüdür: ikinci PIN durumu, oturum damgası, tuz ve doğrulayıcı. Ayrıntılı düzen `vault_record.dart` içindedir.
 
@@ -44,14 +48,19 @@ Sayacı yalnızca kilit ekranındaki doğru PIN sıfırlar. **Biyometriyle açma
 
 **Karar bekliyor:** bu birikimi azaltmak.
 
-| Seçenek | Kullanıcı | Saldırgan |
-| --- | --- | --- |
-| Bugünkü davranış | Seyrek de olsa bekler | Kazanmaz |
-| Biyometri sıfırlar | Birikim biter | Parmağı ya da yüzü kayıtlı ikinci bir kişi, ya da zorlanan kullanıcının yanındaki, her açışta 4 PIN'i beklemesiz dener. Günlüğü zaten görür, ama PIN'i de öğrenirse biyometri kapatılsa da girebilir. |
-| Başarılı değişiklik sıfırlar | Birikim biter | İkinci günlüğün PIN'ini bilen biri asıl PIN'i beklemesiz arar. Kabul edilemez. |
-| Son denemeden 24 saat sonra sıfırlanır | Seyrek değişiklikte birikim biter, sık yanılan da kazanır | Kazanmaz. 24 saat bekleyen en çok 7-8 hızlı deneme alır, 15 dakikalık beklemeyle aynı sürede 96 deneme yapabilirdi. |
+Çizelge: sıfırdan başlayan 5 deneme beklemesizdir, 6. deneme 30 sn, 7. 1,5 dk, 8. 6,5 dk, 9. 21,5 dk sonra yapılır. Birikmiş sayaçta (8 ve üstü) her denemeden sonra 15 dakika beklenir. Aşağıda iki saldırgan ayrılır: telefon hep elinde olan ve günde bir kez, 15 dakikadan kısa süre erişen. Süreler 10.000 olasılıklı 4 haneli PIN'i bulmanın ortalamasıdır.
 
-Öneri: 24 saat. Kayıt biçimi değişmez, son denemenin zamanı zaten yazılıdır. Süre uptime ile ölçüldüğü için cihaz yeniden başlayınca sıfırlanma gecikir, hiç erkene gelmez.
+| Seçenek | Hep biyometri kullanan kişi | Telefon hep elinde | Günde bir kısa erişim |
+| --- | --- | --- | --- |
+| Bugünkü davranış | 5. değişiklikten sonra bekler | Günde 96 deneme, yaklaşık 52 gün | Günde 1 deneme, yaklaşık 5000 gün |
+| 24 saat denemesiz geçince sıfırlanır | Seyrek değişiklikte beklemez | Değişmez, 24 saat beklemek 8 deneme için 96 denemeden vazgeçmektir | Beklemesiz 5 denemeyle yaklaşık 1000 gün, 6,5 dakikada 8 denemeyle yaklaşık 625 gün |
+| 7 gün denemesiz geçince sıfırlanır | Ayda bir değişiklikte beklemez, haftada birden sık değişiklikte birikir | Değişmez | Her gün deneyen sıfırlanma görmez, yaklaşık 5000 gün. Haftada bir 8 deneme yapan yaklaşık 4375 gün, 5 deneme yapan yaklaşık 7000 gün |
+| Biyometriyle açmak sıfırlar | Beklemez | Yalnızca parmağı ya da yüzü kayıtlı biri veya zorlanan kullanıcı üzerinden: her açışta beklemesiz 5 deneme. Günlüğü zaten görür, PIN'i öğrenirse biyometri kapatılınca da girer | Aynı |
+| Başarılı PIN değişikliği sıfırlar | Beklemez | İkinci günlüğün PIN'ini bilen biri asıl PIN'i beklemesiz arar | Aynı |
+
+- Süreyle sıfırlamanın bedeli kısa erişimde çıkar: 24 saatte arama 5 ile 8 kat, 7 günde en çok 1,14 kat hızlanır.
+- Bu bedel yalnızca hep biyometriyle açan kullanıcıda doğar. PIN ile açan kullanıcı sayacı her açışta zaten sıfırlar, kısa erişen kişi onda bugün de 5-8 deneme yapabilir.
+- Süreyle sıfırlama kayıt biçimini değiştirmez, son denemenin zamanı yazılıdır. Süre uptime ile ölçülür: cihaz yeniden başlayınca sıfırlanma gecikir, erkene gelmez.
 
 Sayaç kaydı bozuksa ya da kasa varken yoksa en uzun bekleme (15 dk) şimdi başlamış sayılır ve kayıt yeniden yazılır. Sıfır saymak beklemeyi atlatırdı, hata vermek günlüğü kalıcı kilitlerdi.
 
