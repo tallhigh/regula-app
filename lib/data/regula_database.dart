@@ -450,6 +450,7 @@ class RegulaDatabase extends _$RegulaDatabase {
       DayLogsCompanion.insert(
         day: log.day,
         bleeding: Value(log.bleeding),
+        notPeriod: Value(log.notPeriod),
         pain: Value(log.pain),
         mood: Value(log.mood),
         sleepMinutes: Value(log.sleepMinutes),
