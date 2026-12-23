@@ -29,6 +29,11 @@ class MainActivity : FlutterActivity() {
         LocalNotifications.register(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        LocalNotifications.release()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,

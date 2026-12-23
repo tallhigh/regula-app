@@ -424,14 +424,14 @@ class SessionController extends Notifier<SessionState>
   );
 
   /// The same in both diaries, the reminders belong to the device. A failure
-  /// does not hold up the diary: the mark stays and the next start tries again.
+  /// does not hold up the diary: the mark stays until the reminders are cleared,
+  /// by a later call to them or by the next start.
   Future<void> _clearReminders() async {
     try {
       await ref
           .read(remindersProvider.notifier)
-          .clear()
+          .clear(onDone: _files!.finishErasingReminders)
           .timeout(const Duration(seconds: 5));
-      _files!.finishErasingReminders();
     } on Object {
       // See above.
     }

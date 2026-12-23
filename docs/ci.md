@@ -5,7 +5,7 @@
 | İş | Yaptığı |
 | --- | --- |
 | `checks` (macOS 27) | Biçim, `flutter analyze`, `flutter test`, ağ kullanımı, yasak paket ve sabit metin denetimi. Son üçü test düşse de koşar. |
-| `android` (Linux) | Release APK, birleşmiş manifest denetimi, Gradle bağımlılık ağacında yasak paket. |
+| `android` (Linux) | Release APK, birleşmiş manifest denetimi (izinler ve başka uygulamalara açık parçalar), Gradle bağımlılık ağacında yasak paket. |
 | `ios` (macOS) | İmzasız release derlemesi, `Podfile.lock` ve `Package.resolved` içinde yasak paket. |
 
 ## Eylemler

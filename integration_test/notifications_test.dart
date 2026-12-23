@@ -83,6 +83,26 @@ void main() {
     debugPrint('Silmeden sonra bekleyen 0');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test(
+    'iOS saati geçen isteği bekleyenlerde tutmaz',
+    () async {
+      final soon = inMinutes(1);
+      await channel.plan(NotificationKind.daily, [soon], text);
+      while (LocalMoment.fromDateTime(DateTime.now()) != soon) {
+        expect(await channel.planned(NotificationKind.daily), [soon]);
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      final watch = Stopwatch()..start();
+      while ((await channel.planned(NotificationKind.daily)).isNotEmpty) {
+        expect(watch.elapsed.inSeconds, lessThan(5));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      debugPrint('Saatten sonra ${watch.elapsedMilliseconds} ms bekledi');
+    },
+    skip: !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test('yakın bir bildirim', () async {
     const leave = bool.fromEnvironment('LEAVE');
     final soon = inMinutes(2);

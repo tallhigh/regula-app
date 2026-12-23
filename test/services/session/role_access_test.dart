@@ -23,6 +23,8 @@ const _public = '${_session}session.dart';
 const _types = '${_session}session_types.dart';
 const _controller = '${_session}session_controller.dart';
 const _cover = 'lib/services/native_cover.dart';
+const _reminders = 'lib/services/notifications/reminders.dart';
+const _notifications = 'lib/services/notifications/notification_channel.dart';
 
 /// Screens and what is built around them.
 const _screens = ['lib/app/', 'lib/features/', 'lib/ui/'];
@@ -31,8 +33,8 @@ const _screens = ['lib/app/', 'lib/features/', 'lib/ui/'];
 const _forScreens = {
   ...{_public, _cover, 'lib/data/regula_database.dart'},
   // Belong to the device and know no diary.
-  'lib/services/notifications/notification_channel.dart',
-  'lib/services/notifications/reminders.dart',
+  _reminders,
+  _notifications,
 };
 
 /// Everything `session.dart` offers, its exports included: the file that
@@ -115,8 +117,39 @@ final _behind = <(String, String), Set<String>>{
 };
 const _coverSurface = {'answerNativeCover'};
 
+/// Everything in the two files about reminders. The same answers in both
+/// diaries: a diary is told about, never asked.
+const _reminderSurface = <String, Map<String, Set<String>>>{
+  _reminders: {
+    'DailyReminder': {'on', 'time', 'access'},
+    'ReminderChange': {
+      ...{'done', 'denied', 'deniedForGood', 'switchedOff', 'failed'},
+    },
+    'Reminders': {
+      ...{'build', 'load', 'useText', 'refresh', 'clear', 'noteLoggedToday'},
+      ...{'enableDailyReminder', 'disableDailyReminder', 'setReminderTime'},
+      'planTrialEndReminder',
+    },
+    'remindersProvider': {},
+    'localNowProvider': {},
+  },
+  _notifications: {
+    'NotificationAccess': {'granted', 'askable', 'refused', 'switchedOff'},
+    'NotificationKind': {'daily', 'subscription'},
+    'NotificationText': {
+      ...{'title', 'channel', 'daily', 'subscription', 'bodyOf'},
+    },
+    'NotificationChannel': _channelMembers,
+    'PlatformNotificationChannel': _channelMembers,
+    'notificationChannelProvider': {},
+  },
+};
+const _channelMembers = {
+  ...{'access', 'requestAccess', 'planned', 'plan', 'clear'},
+};
+
 /// What a type of the surface may build on, besides other listed types.
-const _supertypes = {'Exception', 'Notifier'};
+const _supertypes = {'Exception', 'Notifier', 'NotificationChannel'};
 
 /// Everything that is wrong with [lib], a map from the path to the source.
 List<String> findWaysToTheRole(Map<String, String> lib) => [
@@ -225,6 +258,14 @@ Iterable<String> _wrongSurface(Map<String, String> lib) sync* {
     yield* _strangeSupertypes(source(file)!, name);
   }
   yield* _difference(_cover, _topLevel(source(_cover)!), _coverSurface);
+  for (final MapEntry(key: file, value: types) in _reminderSurface.entries) {
+    yield* _difference(file, _topLevel(source(file)!), types.keys.toSet());
+    for (final MapEntry(key: name, value: members) in types.entries) {
+      if (name.endsWith('Provider')) continue;
+      yield* _difference(name, _membersOf(source(file)!, name), members);
+      yield* _strangeSupertypes(source(file)!, name);
+    }
+  }
 }
 
 Iterable<String> _difference(
@@ -497,6 +538,9 @@ void main() {
     ]) {
       finds('in session.dart: ${line.split('\n').first}', _public, add(line));
       finds('in the types: ${line.split('\n').first}', _types, add(line));
+      for (final path in _reminderSurface.keys) {
+        finds('in $path: ${line.split('\n').first}', path, add(line));
+      }
     }
 
     for (final line in [
@@ -513,7 +557,13 @@ void main() {
       'void second(\n    int a,\n  ) {}',
       '@override\n  bool get second => true;',
     ]) {
-      for (final MapEntry(key: type, value: (path, _)) in _surface.entries) {
+      for (final (type, path) in [
+        for (final MapEntry(key: type, value: (path, _)) in _surface.entries)
+          (type, path),
+        for (final MapEntry(key: path, value: types)
+            in _reminderSurface.entries)
+          for (final type in types.keys) (type, path),
+      ]) {
         // The vault has its own review, but what it exports is watched too.
         if (type.endsWith('Provider') || type == 'BiometricPromptText') {
           continue;

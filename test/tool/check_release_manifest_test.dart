@@ -49,10 +49,46 @@ void main() {
       findBannedPermissions(
         manifest([
           ...['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'VIBRATE'],
-          ...['WAKE_LOCK', 'FOREGROUND_SERVICE'],
+          ...['WAKE_LOCK', 'FOREGROUND_SERVICE', 'USE_FULL_SCREEN_INTENT'],
+          'FOREGROUND_SERVICE_DATA_SYNC',
         ]),
       ),
-      hasLength(5),
+      hasLength(7),
+    );
+  });
+
+  test('finds components that are open to other apps', () {
+    const launcher = '''
+      <intent-filter>
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>''';
+    expect(
+      findExportedComponents('''
+<activity android:name="a.Main" android:exported="true">$launcher</activity>
+<receiver android:name="a.Closed" android:exported="false">
+  <intent-filter><action android:name="x"/></intent-filter></receiver>
+<service android:name="a.Quiet" />
+<!-- <service android:name="a.Comment" android:exported="true" /> -->
+<activity android:name="a.Next" android:exported="false" />
+'''),
+      isEmpty,
+    );
+    expect(
+      findExportedComponents('''
+<receiver android:name="a.Receiver" android:exported="true" />
+<service
+    android:exported='true'
+    android:name="a.Service"><meta-data android:name="x"/></service>
+<provider android:name="a.Provider" android:label="a > b" android:exported="true"/>
+<activity android:name="a.Other" android:exported="true"/>
+<activity-alias android:name="a.Alias" android:exported="true">$launcher</activity-alias>
+<receiver android:name="a.Unsaid"><intent-filter/></receiver>
+<service android:name="a.Resource" android:exported="@bool/open"/>
+'''),
+      {
+        ...{'a.Receiver', 'a.Service', 'a.Provider', 'a.Other', 'a.Alias'},
+        ...{'a.Unsaid', 'a.Resource'},
+      },
     );
   });
 

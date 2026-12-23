@@ -61,24 +61,46 @@ final localNowProvider = Provider<LocalMoment Function()>(
 );
 
 class Reminders extends Notifier<DailyReminder> {
+  /// The phone answers at once. Without an answer the next call gets its turn.
+  static const _patience = Duration(seconds: 5);
+
   NotificationChannel get _channel => ref.read(notificationChannelProvider);
   LocalMoment get _now => ref.read(localNowProvider)();
+
+  /// EPERM, the answer of iOS for a protected file on a locked phone.
+  static const _notPermitted = 1;
 
   Directory? _folder;
   NotificationText? _text;
 
-  /// False while the stored choice is unknown. Plans are left alone then.
-  bool _loaded = false;
+  /// The day of the last known record for "today". Only in memory: a file would
+  /// be a trace of the record. Belongs to the device, not to a diary.
+  Day? _loggedOn;
+
+  /// Set while "Delete all data" has not cleared the reminders. Nothing is
+  /// planned before that is done. Called when it is.
+  void Function()? _clearing;
+
   Future<void> _last = Future.value();
 
-  File get _file => File('${_folder!.path}/reminder');
+  String get _path => '${_folder!.path}/reminder';
 
   @override
   DailyReminder build() => const DailyReminder();
 
-  /// Planning and clearing never overlap.
-  Future<T> _inOrder<T>(Future<T> Function() action) {
-    final result = _last.then((_) => action());
+  /// Planning and clearing never overlap. An open clearing comes first, and
+  /// nothing happens before the stored choice is known.
+  Future<T> _inOrder<T>(Future<T> Function() action, {required T ifNot}) {
+    final result = _last.then((_) async {
+      if (!ref.mounted || _folder == null) return ifNot;
+      try {
+        await _finishClearing();
+        return ref.mounted ? await action() : ifNot;
+      } on Exception {
+        // The next call tries again.
+        return ifNot;
+      }
+    });
     _last = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
@@ -89,13 +111,12 @@ class Reminders extends Notifier<DailyReminder> {
   void load(Directory appData) {
     _folder = Directory('${appData.path}/settings');
     try {
-      if (_file.existsSync()) {
-        final (:on, :time) = _parse(_file.readAsStringSync());
-        state = state._with(on: on, time: time);
-      }
-      _loaded = true;
+      final stored = _read();
+      state = state._with(on: stored?.on ?? false, time: stored?.time);
     } on FileSystemException {
-      // Try again at the next start.
+      // The phone is locked. The session fails too and calls again later.
+      _folder = null;
+      return;
     }
     unawaited(refresh());
   }
@@ -109,20 +130,18 @@ class Reminders extends Notifier<DailyReminder> {
   /// Plans the next 30 days again. Called whenever the app comes to the front.
   Future<void> refresh() => _inOrder(() async {
     final text = _text;
-    if (!ref.mounted || !_loaded || text == null) return;
-    try {
-      final access = await _channel.access();
-      if (!ref.mounted) return;
-      state = state._with(access: access);
-      await _planDaily(skipToday: state.on && await _isTodaySkipped());
-      // The language may be another one now.
-      const other = NotificationKind.subscription;
-      final planned = await _channel.planned(other);
-      if (planned.isNotEmpty) await _channel.plan(other, planned, text);
-    } on Exception {
-      // The next return to the app tries again.
-    }
-  });
+    if (text == null) return;
+    final access = await _channel.access().timeout(_patience);
+    if (!ref.mounted) return;
+    state = state._with(access: access);
+    final planned = await _planned(NotificationKind.daily);
+    _noticeSkipped(planned);
+    await _planDaily(planned);
+    // The language may be another one now.
+    const other = NotificationKind.subscription;
+    final trial = await _planned(other);
+    if (trial.isNotEmpty) await _plan(other, trial, text);
+  }, ifNot: null);
 
   // For the settings screen.
 
@@ -132,9 +151,9 @@ class Reminders extends Notifier<DailyReminder> {
     required bool loggedToday,
   }) async {
     try {
-      var access = await _channel.access();
-      // Not in order: the question can stay open for long, and "Delete all
-      // data" must not wait for it.
+      var access = await _channel.access().timeout(_patience);
+      // Not in order and without a limit: the question can stay open for long,
+      // and "Delete all data" must not wait for it.
       if (access != NotificationAccess.granted) {
         access = await _channel.requestAccess();
       }
@@ -153,30 +172,26 @@ class Reminders extends Notifier<DailyReminder> {
     } on Exception {
       return ReminderChange.failed;
     }
-    return await _choose(on: true, skipToday: loggedToday)
+    return await _choose(on: true, loggedToday: loggedToday)
         ? ReminderChange.done
         : ReminderChange.failed;
   }
 
   /// False if it failed. The reminder then stays on.
-  Future<bool> disableDailyReminder() => _choose(on: false, skipToday: false);
+  Future<bool> disableDailyReminder() => _choose(on: false);
 
   /// False if it failed. The old time then stays.
   Future<bool> setReminderTime(ClockTime time, {required bool loggedToday}) =>
-      _choose(time: time, skipToday: loggedToday);
+      _choose(time: time, loggedToday: loggedToday);
 
   // For the screens that store a record.
 
   /// Drops the reminder of today. To be called after every record for today,
-  /// in every diary alike.
+  /// and when the log screen opens on a day that has one. In every diary alike.
   Future<void> noteLoggedToday() => _inOrder(() async {
-    if (!ref.mounted || !state.on) return;
-    try {
-      await _planDaily(skipToday: true);
-    } on Exception {
-      // At worst one reminder too many.
-    }
-  });
+    _loggedOn = _now.day;
+    if (state.on) await _planDaily(const []);
+  }, ifNot: null);
 
   // For the store. Not used yet: nothing tells when a trial ends.
 
@@ -184,86 +199,133 @@ class Reminders extends Notifier<DailyReminder> {
   /// permission.
   Future<void> planTrialEndReminder(Day trialEnd) => _inOrder(() async {
     final text = _text;
-    if (!ref.mounted || text == null) return;
+    if (text == null) return;
     final moment = trialEndReminder(trialEnd: trialEnd, now: _now);
-    await _channel.plan(NotificationKind.subscription, [?moment], text);
-  });
+    await _plan(NotificationKind.subscription, [?moment], text);
+  }, ifNot: null);
 
   // For the session.
 
   /// Part of "Delete all data": switches the reminder off and drops all that is
-  /// planned or shown. Throws if that failed, the session then tries again.
-  Future<void> clear() => _inOrder(() async {
-    if (_file.existsSync()) _file.deleteSync();
-    if (ref.mounted) {
-      state = DailyReminder(access: state.access);
-      _loaded = true;
-    }
-    await _channel.clear();
-  });
+  /// planned or shown. Calls [onDone] when that is done. If it fails, every
+  /// later call here tries again before it does anything else.
+  Future<void> clear({void Function()? onDone}) {
+    _clearing = onDone ?? () {};
+    return _inOrder(() async {}, ifNot: null);
+  }
 
-  Future<bool> _choose({bool? on, ClockTime? time, required bool skipToday}) =>
+  Future<void> _finishClearing() async {
+    final done = _clearing;
+    if (done == null) return;
+    state = DailyReminder(access: state.access);
+    _loggedOn = null;
+    _remove();
+    await _channel.clear().timeout(_patience);
+    done();
+    _clearing = null;
+  }
+
+  Future<bool> _choose({bool? on, ClockTime? time, bool loggedToday = false}) =>
       _inOrder(() async {
-        if (!ref.mounted || !_loaded) return false;
         final before = state;
         final next = before._with(on: on, time: time);
         try {
-          // Before the new time is known: whether today was dropped can only be
-          // told with the old one.
-          final skip = skipToday || await _isTodaySkipped();
+          final planned = await _planned(NotificationKind.daily);
+          _noticeSkipped(planned);
+          if (loggedToday) _loggedOn = _now.day;
           await _store(next);
           if (!ref.mounted) return false;
           state = next;
-          await _planDaily(skipToday: skip);
+          await _planDaily(planned);
           return true;
         } on Exception {
           if (!ref.mounted) return false;
           state = before;
-          try {
-            await _store(before);
-          } on Exception {
-            // The start of the app reads what is there.
-          }
+          await _store(before);
           return false;
         }
-      });
+      }, ifNot: false);
 
-  Future<bool> _isTodaySkipped() async => isTodaySkipped(
-    planned: await _channel.planned(NotificationKind.daily),
-    now: _now,
-    time: state.time,
-  );
+  Future<List<LocalMoment>> _planned(NotificationKind kind) =>
+      _channel.planned(kind).timeout(_patience);
 
-  Future<void> _planDaily({required bool skipToday}) async {
+  Future<void> _plan(
+    NotificationKind kind,
+    List<LocalMoment> moments,
+    NotificationText text,
+  ) => _channel.plan(kind, moments, text).timeout(_patience);
+
+  /// A record noted by an earlier process shows only in its plan. Read before
+  /// the time changes, the plan was made for the old one.
+  void _noticeSkipped(List<LocalMoment> planned) {
+    if (state.on &&
+        isTodaySkipped(planned: planned, now: _now, time: state.time)) {
+      _loggedOn = _now.day;
+    }
+  }
+
+  Future<void> _planDaily(List<LocalMoment> planned) async {
     final text = _text;
     if (text == null) return;
-    await _channel.plan(NotificationKind.daily, [
+    final now = _now;
+    await _plan(NotificationKind.daily, [
       if (state.on)
-        ...dailyReminders(now: _now, time: state.time, skipToday: skipToday),
+        ...dailyReminders(
+          now: now,
+          time: state.time,
+          skipToday: _loggedOn == now.day,
+          planned: planned,
+        ),
     ], text);
   }
 
-  /// `on 21:00` or `off 21:00`.
+  // The file: `on 21:00` or `off 21:00`.
+
+  /// Null if there is none. One that cannot be read means off and is removed,
+  /// or the reminder could never be changed again. Throws only if iOS keeps the
+  /// file closed because the phone is locked.
+  ({bool on, ClockTime time})? _read() {
+    if (FileSystemEntity.typeSync(_path) == FileSystemEntityType.notFound) {
+      return null;
+    }
+    try {
+      final match = RegExp(r'^(on|off) ([01]\d|2[0-3]):([0-5]\d)$')
+          .firstMatch(File(_path).readAsStringSync());
+      if (match != null) {
+        return (
+          on: match[1] == 'on',
+          time: ClockTime(int.parse(match[2]!), int.parse(match[3]!)),
+        );
+      }
+    } on FileSystemException catch (error) {
+      if (Platform.isIOS && error.osError?.errorCode == _notPermitted) rethrow;
+      // Also thrown for bytes that are not UTF-8.
+    }
+    try {
+      _remove();
+    } on FileSystemException {
+      // The next choice tries again.
+    }
+    return null;
+  }
+
   Future<void> _store(DailyReminder reminder) async {
     final folder = _folder!;
     await folder.create(recursive: true);
     await protectDirectory(folder);
-    final draft = File('${_file.path}.new');
+    if (FileSystemEntity.isDirectorySync(_path)) _remove();
+    final draft = File('$_path.new');
     await draft.writeAsString(
       '${reminder.on ? 'on' : 'off'} ${reminder.time}',
       flush: true,
     );
-    await draft.rename(_file.path);
+    await draft.rename(_path);
   }
 
-  /// Off for anything that cannot be read.
-  static ({bool on, ClockTime? time}) _parse(String text) {
-    final match = RegExp(r'^(on|off) ([01]\d|2[0-3]):([0-5]\d)$')
-        .firstMatch(text);
-    if (match == null) return (on: false, time: null);
-    return (
-      on: match[1] == 'on',
-      time: ClockTime(int.parse(match[2]!), int.parse(match[3]!)),
-    );
+  void _remove() {
+    if (FileSystemEntity.typeSync(_path) == FileSystemEntityType.notFound) {
+      return;
+    }
+    File(_path).deleteSync(recursive: true);
   }
 }

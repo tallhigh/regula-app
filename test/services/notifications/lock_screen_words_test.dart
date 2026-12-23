@@ -23,6 +23,10 @@ const _banned = {
     ...{'ovulat', 'fertil', 'pregnan', 'migraine', 'pcos', 'pmdd'},
     ...{'endometri', 'pin', 'passcode', 'password', 'lock', 'unlock'},
     ...{'decoy', 'fake', 'hidden', 'secret', 'abnormal', 'trial'},
+    ...{'pms', 'hormon', 'sex', 'discharge', 'temperature', 'fever'},
+    ...{'contracept', 'birth control', 'libido', 'tampon', 'uter', 'vagin'},
+    ...{'ovar', 'cervi', 'menopaus', 'nausea', 'bloat', 'acne', 'headache'},
+    ...{'anxi', 'depress', 'diagnos', 'treatment', 'therap', 'clinic'},
   },
   'tr': {
     ...{'regl', 'adet', 'döngü', 'kanama', 'leke', 'kramp', 'ağrı'},
@@ -30,7 +34,10 @@ const _banned = {
     ...{'duygu', 'uyku', 'hasta', 'sağlık', 'ilaç', 'ilac', 'hap', 'doz'},
     ...{'doktor', 'hekim', 'yumurtla', 'doğurgan', 'hamile', 'gebe'},
     ...{'migren', 'pkos', 'şifre', 'parola', 'kilit', 'sahte', 'gizli'},
-    ...{'gecik', 'anormal', 'deneme'},
+    ...{'gecik', 'anormal', 'deneme', 'hormon', 'cinsel', 'seks', 'sancı'},
+    ...{'akıntı', 'sıcaklı', 'ateş', 'aybaşı', 'korunma', 'tampon', 'rahim'},
+    ...{'vajin', 'menopoz', 'bulantı', 'şişkin', 'akne', 'baş dön', 'kaygı'},
+    ...{'depres', 'teşhis', 'tedavi', 'klinik', 'muayene'},
   },
 };
 
@@ -150,6 +157,8 @@ void main() {
     expect(findBanned('İlacını al', tr), {'ilac'});
     expect(findBanned('PIN sor', tr), {'pin'});
     expect(findBanned('Kilitli', tr), {'kilit'});
+    expect(findBanned('Sancı ve AKINTI', tr), {'sancı', 'akıntı'});
+    expect(findBanned('PMS, hormones', const Locale('fr')), {'pms', 'hormon'});
     // Only beginnings of words count.
     expect(findBanned('Spinning', const Locale('en')), isEmpty);
   });

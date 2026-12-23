@@ -26,7 +26,7 @@ Hiçbir şey. `SessionScope`, `MaterialApp`'in üstündedir. Her açılışta ve
 `test/app/carry_over_test.dart` her birini gerçek oturumla sınar. Güvence şu koşullara bağlıdır:
 
 - `MaterialApp`'in üstüne günlük verisi gösterebilecek bir şey konmaz. Bugün orada yalnızca örtü vardır.
-- Günlük verisi genel (`static` ya da en üst düzey) değişkende ve kök sağlayıcıda tutulmaz. Bunu test yakalayamaz, incelemede bakılır.
+- Günlük verisi genel (`static` ya da en üst düzey) değişkende ve kök sağlayıcıda tutulmaz. Tek istisna hatırlatmadır: "bugün kayıt yapıldı" bilgisi süreç belleğinde durur ve iki günlükte ortaktır (`docs/notifications.md`). Bunu test yakalayamaz, incelemede bakılır.
 - Günlük yalnızca `diaryProvider` ile okunur. Onu izleyen her sağlayıcı `dependencies: [diaryProvider]` yazar. Yazmayan ilk okumada hata verir.
 - `await` sonrasında çalışmaya devam eden kod eski günlüğü tutuyorsa her işlemi hata verir, çünkü veritabanı kapalıdır.
 
@@ -84,6 +84,7 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 - Asıl günlükte iki günlük de silinir. Onay ekranındaki sayılar yalnızca açık günlüğü sayar. İki günlüğün toplamı ya da ikinci günlükten söz eden bir metin gösterilmez.
 - Kilit süresi ve yetki kalır. Hatırlatma iki günlükte de kapanır, bekleyen bildirim kalmaz (`docs/notifications.md`).
 - Silme `erasing` dosyasına yazılınca kesinleşir. Uygulama yarıda kapanırsa sonraki açılış dosyaları siler ve bildirimleri iptal eder, ilgili günlük açılınca boş hâli kurulur.
+- `erasing` içeriği tanınmıyorsa (boş dosya dahil) açılış `damaged` hatası verir. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Kurtarma yolu, kaybolan günlükle aynı karara bağlıdır.
 - Adı yuva numarasıyla başlayan her dosya (`-journal`, `-wal`, `-shm`) silinir.
 
 ### Karar bekliyor: PIN ve anahtar

@@ -263,6 +263,142 @@ void main() {
     });
   });
 
+  group('a record for today is remembered in this process', () {
+    test('when the time was over and then is to come again', () async {
+      now = at('2026-12-23T21:30');
+      await enable();
+      await reminders().noteLoggedToday();
+      await reminders().setReminderTime(
+        const ClockTime(23, 0),
+        loggedToday: false,
+      );
+      expect('${phone.daily.first}', '2026-12-24T23:00');
+    });
+
+    for (final (name, log) in [
+      ('noted', () => reminders().noteLoggedToday()),
+      ('told while turning it on', () => enable(loggedToday: true)),
+    ]) {
+      test('when it is turned off and on, $name', () async {
+        await enable();
+        await log();
+        await reminders().disableDailyReminder();
+        await enable();
+        expect('${phone.daily.first}', '2026-12-24T21:00');
+      });
+    }
+
+    test('when it was off at the time of the record', () async {
+      await reminders().noteLoggedToday();
+      await enable();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+
+    test('when the plan is lost', () async {
+      await enable();
+      await reminders().noteLoggedToday();
+      phone.plans.clear();
+      await reminders().refresh();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+
+    test('when an earlier process noted it', () async {
+      await enable();
+      await reminders().noteLoggedToday();
+      await launch();
+      await reminders().disableDailyReminder();
+      await enable();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+
+    test('until tomorrow, or until all data is deleted', () async {
+      await enable();
+      await reminders().noteLoggedToday();
+      now = at('2026-12-24T09:00');
+      await reminders().refresh();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+
+      await reminders().noteLoggedToday();
+      await reminders().clear();
+      await enable();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+  });
+
+  group('an alarm that is due but has not come yet', () {
+    setUp(() async {
+      await enable();
+      now = at('2026-12-23T21:20');
+    });
+
+    test('stays when the app comes to the front', () async {
+      await reminders().refresh();
+      expect('${phone.daily.first}', '2026-12-23T21:00');
+      expect(phone.daily, hasLength(30));
+    });
+
+    test('does not come back once it was shown', () async {
+      phone.plans[NotificationKind.daily] = phone.daily.sublist(1);
+      await reminders().refresh();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+
+    test('goes with a record for today', () async {
+      await reminders().noteLoggedToday();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+      await reminders().refresh();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+
+    test('goes tomorrow', () async {
+      now = at('2026-12-24T00:10');
+      await reminders().refresh();
+      expect('${phone.daily.first}', '2026-12-24T21:00');
+    });
+  });
+
+  group('a choice that cannot be read means off', () {
+    for (final (name, breakIt) in <(String, void Function())>[
+      ('not UTF-8', () => file().writeAsBytesSync([0xff, 0xfe, 0x80])),
+      ('no right to read', () => Process.runSync('chmod', ['0', file().path])),
+      (
+        'a folder in its place',
+        () {
+          file().deleteSync();
+          Directory(file().path).createSync();
+          File('${file().path}/inside').createSync();
+        },
+      ),
+      ('not a choice', () => file().writeAsStringSync('on 25:00')),
+    ]) {
+      test(name, () async {
+        await enable();
+        breakIt();
+        await launch();
+        expect(state().on, isFalse);
+        expect(phone.isEmpty, isTrue);
+        expect(
+          FileSystemEntity.typeSync(file().path),
+          FileSystemEntityType.notFound,
+        );
+        expect(await reminders().disableDailyReminder(), isTrue);
+        await enable();
+        expect(file().readAsStringSync(), 'on 21:00');
+      });
+    }
+  });
+
+  test('a call without an answer does not block the next ones', () async {
+    await enable();
+    phone.silent = true;
+    final watch = Stopwatch()..start();
+    expect(await reminders().disableDailyReminder(), isFalse);
+    expect(watch.elapsed.inSeconds, inInclusiveRange(4, 7));
+    phone.silent = false;
+    expect(await reminders().disableDailyReminder(), isTrue);
+    expect(phone.isEmpty, isTrue);
+  });
+
   test('another language plans both kinds again', () async {
     await enable();
     await reminders().planTrialEndReminder(Day(2027, 1, 1));

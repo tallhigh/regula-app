@@ -59,12 +59,19 @@ const reminderDays = 30;
 /// The next [reminderDays] moments of a daily reminder. It starts tomorrow if
 /// [time] is over today or [skipToday] is set. The number stays the same then,
 /// so the plan looks alike for both reasons.
+///
+/// [planned] is the plan so far. The platform takes out what it has shown. So
+/// if today is still in it after [time], the alarm is late and must stay.
 List<LocalMoment> dailyReminders({
   required LocalMoment now,
   required ClockTime time,
   required bool skipToday,
+  List<LocalMoment> planned = const [],
 }) {
-  final startsToday = !skipToday && now.time.compareTo(time) < 0;
+  final startsToday =
+      !skipToday &&
+      (now.time.compareTo(time) < 0 ||
+          planned.contains(LocalMoment(now.day, time)));
   final first = startsToday ? now.day : now.day.addDays(1);
   return [
     for (var i = 0; i < reminderDays; i++) LocalMoment(first.addDays(i), time),

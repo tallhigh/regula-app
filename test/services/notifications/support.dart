@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/domain/day.dart';
@@ -16,6 +18,9 @@ class FakeNotifications implements NotificationChannel {
   /// Every call fails while set.
   bool broken = false;
 
+  /// Calls are never answered while set.
+  bool silent = false;
+
   final plans = <NotificationKind, List<LocalMoment>>{};
   final bodies = <NotificationKind, String>{};
 
@@ -24,26 +29,27 @@ class FakeNotifications implements NotificationChannel {
       plans[NotificationKind.subscription] ?? const [];
   bool get isEmpty => daily.isEmpty && subscription.isEmpty;
 
-  void _check() {
+  Future<void> _check() async {
+    if (silent) await Completer<void>().future;
     if (broken) throw PlatformException(code: 'notifications');
   }
 
   @override
   Future<NotificationAccess> access() async {
-    _check();
+    await _check();
     return current;
   }
 
   @override
   Future<NotificationAccess> requestAccess() async {
-    _check();
+    await _check();
     questions++;
     return current = answer;
   }
 
   @override
   Future<List<LocalMoment>> planned(NotificationKind kind) async {
-    _check();
+    await _check();
     return [...?plans[kind]];
   }
 
@@ -53,7 +59,7 @@ class FakeNotifications implements NotificationChannel {
     List<LocalMoment> moments,
     NotificationText text,
   ) async {
-    _check();
+    await _check();
     plans[kind] = moments;
     bodies[kind] = text.bodyOf(kind);
   }
@@ -61,7 +67,7 @@ class FakeNotifications implements NotificationChannel {
   @override
   Future<void> clear() async {
     clears++;
-    _check();
+    await _check();
     plans.clear();
   }
 }

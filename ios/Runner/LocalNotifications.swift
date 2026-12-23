@@ -77,16 +77,14 @@ enum LocalNotifications {
       let lock = NSLock()
       var failed = false
       for moment in moments {
-        let components = dateComponents(moment)
         group.enter()
-        guard let components else {
+        guard let trigger = trigger(moment) else {
           lock.withLock { failed = true }
           group.leave()
           continue
         }
         let request = UNNotificationRequest(
-          identifier: kind + "." + moment, content: content,
-          trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
+          identifier: kind + "." + moment, content: content, trigger: trigger)
         center.add(request) { error in
           if error != nil { lock.withLock { failed = true } }
           group.leave()
@@ -100,18 +98,29 @@ enum LocalNotifications {
   /// `timeZone`. A calendar would pin the time zone of today, and without one
   /// the system reads the year in the user's calendar: 2026 never comes in the
   /// Buddhist one. Measured, see `docs/notifications.md`.
-  private static func dateComponents(_ moment: String) -> DateComponents? {
+  ///
+  /// The astronomical Islamic calendar does not find some of its own days again.
+  /// Those get the Gregorian calendar: they do not follow a new time zone until the
+  /// app is opened, but they come.
+  private static func trigger(_ moment: String) -> UNCalendarNotificationTrigger? {
     let parts = moment.split(whereSeparator: { "-T:".contains($0) }).compactMap { Int($0) }
-    guard parts.count == 5,
-      let noon = Calendar(identifier: .gregorian).date(
-        from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
-    else { return nil }
+    let gregorian = Calendar(identifier: .gregorian)
+    guard parts.count == 5 else { return nil }
+    var day = DateComponents(
+      calendar: gregorian, year: parts[0], month: parts[1], day: parts[2], hour: 12)
+    guard let noon = gregorian.date(from: day) else { return nil }
     let own = Calendar.current.dateComponents([.era, .year, .month, .day], from: noon)
     var components = DateComponents(
       era: own.era, year: own.year, month: own.month, day: own.day, hour: parts[3],
       minute: parts[4])
     if own.isLeapMonth == true { components.isLeapMonth = true }
-    return components
+    let floating = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+    if let next = floating.nextTriggerDate(), gregorian.isDate(next, inSameDayAs: noon) {
+      return floating
+    }
+    day.hour = parts[3]
+    day.minute = parts[4]
+    return UNCalendarNotificationTrigger(dateMatching: day, repeats: false)
   }
 
   private static func clear(_ reply: @escaping (Any?) -> Void) {

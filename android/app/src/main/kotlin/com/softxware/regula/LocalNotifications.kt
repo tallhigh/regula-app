@@ -44,10 +44,11 @@ object LocalNotifications {
     /** A phone that was off or asleep still shows a reminder that is this late. */
     private const val MAX_DELAY_MS = 3 * 60 * 60 * 1000L
 
-    private var asked: MethodChannel.Result? = null
+    /** Everyone who waits for the answer to the open permission question. */
+    private val asked = mutableListOf<MethodChannel.Result>()
 
     fun register(activity: Activity, messenger: BinaryMessenger) {
-        asked = null
+        release()
         MethodChannel(messenger, "regula/notifications").setMethodCallHandler { call, result ->
             try {
                 handle(activity, call, result)
@@ -95,18 +96,35 @@ object LocalNotifications {
             result.success(access(activity))
             return
         }
-        asked?.success("askable")
-        asked = result
-        activity.requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            PERMISSION_REQUEST,
-        )
+        asked += result
+        // The system shows one question at a time and drops a second one.
+        if (asked.size > 1) return
+        try {
+            activity.requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                PERMISSION_REQUEST,
+            )
+        } catch (_: Exception) {
+            release()
+        }
+    }
+
+    /**
+     * The activity goes away with its Flutter engine, the answer would reach the next
+     * one. That one reads the permission when it starts.
+     */
+    fun release() = answer("askable")
+
+    private fun answer(access: String) {
+        val waiting = asked.toList()
+        asked.clear()
+        waiting.forEach { it.success(access) }
     }
 
     /** Called by the activity with every answer to a permission question. */
     fun onPermissionAnswer(activity: Activity, requestCode: Int, grants: IntArray) {
         if (requestCode != PERMISSION_REQUEST || Build.VERSION.SDK_INT < 33) return
-        val answer = when {
+        answer(when {
             isPermitted(activity) -> access(activity)
             // Interrupted, the user has not answered.
             grants.isEmpty() -> "askable"
@@ -114,9 +132,7 @@ object LocalNotifications {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) -> "askable"
             else -> "refused"
-        }
-        asked?.success(answer)
-        asked = null
+        })
     }
 
     // The plan.
@@ -157,11 +173,12 @@ object LocalNotifications {
 
     private fun plan(context: Context, call: MethodCall) {
         val plan = read(context)
+        val before = KINDS.map { moments(plan, it) }
         plan.put("title", call.argument<String>("title"))
         plan.put("channel", call.argument<String>("channel"))
         put(plan, call.argument("kind")!!, call.argument("body")!!, call.argument("moments")!!)
         write(context, plan)
-        arm(context, plan)
+        arm(context, plan, before)
     }
 
     private fun put(plan: JSONObject, kind: String, body: String, moments: List<String>) {
@@ -176,8 +193,13 @@ object LocalNotifications {
         check(!file.baseFile.exists())
     }
 
-    /** Sets the alarms of [plan] and cancels all others. */
-    private fun arm(context: Context, plan: JSONObject) {
+    /**
+     * Sets the alarms of [plan] and cancels all others. An alarm may be due and come
+     * only later, it is inexact. If it was set for the same time [before], it is left
+     * alone.
+     */
+    private fun arm(context: Context, plan: JSONObject, before: List<List<String>>? = null) {
+        val now = System.currentTimeMillis()
         val alarms = context.getSystemService(AlarmManager::class.java)
         KINDS.forEachIndexed { index, kind ->
             val moments = moments(plan, kind)
@@ -190,6 +212,11 @@ object LocalNotifications {
                         it.cancel()
                     }
                 } else {
+                    val isLate = instant(moment) <= now &&
+                        before?.get(index)?.getOrNull(number) == moment
+                    if (isLate && alarm(context, code, PendingIntent.FLAG_NO_CREATE) != null) {
+                        continue
+                    }
                     alarms.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         instant(moment),
