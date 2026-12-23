@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/check_hardcoded_strings.dart';
@@ -79,5 +81,11 @@ void main() {
     expect(findBareCaseCalls('final a = b\n  .toLowerCase();').single.line, 2);
     expect(findBareCaseCalls('final a = b.toUpperCaseIn(l);'), isEmpty);
     expect(findBareCaseCalls('// b.toUpperCase()'), isEmpty);
+  });
+
+  test('only the component gallery may hold untranslated text', () {
+    expect(untranslatedFiles.keys, ['lib/ui/gallery/component_gallery.dart']);
+    final source = File(untranslatedFiles.keys.single).readAsStringSync();
+    expect(findHardcodedStrings(source), isNotEmpty);
   });
 }
