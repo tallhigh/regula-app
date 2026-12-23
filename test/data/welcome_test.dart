@@ -3,12 +3,13 @@ import 'dart:math';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/regula_database.dart';
-import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
 
+import '../services/session/support.dart' show dump;
 import 'support.dart';
 
 /// What the welcome screens store in a diary.
@@ -20,6 +21,19 @@ void main() {
     addTearDown(database.close);
     return database;
   }
+
+  Future<RegulaDatabase> openToWelcome() async {
+    final database = open();
+    await database.openToWelcome();
+    return database;
+  }
+
+  /// Every new setting fails from now on.
+  Future<void> failSettings(RegulaDatabase database) =>
+      database.customStatement(
+        'CREATE TRIGGER fail BEFORE INSERT ON settings '
+        "BEGIN SELECT RAISE(ABORT, 'fail'); END",
+      );
 
   Future<Set<String>> openKeys(RegulaDatabase database) async => {
     for (final label in await database.readLabels())
@@ -67,6 +81,21 @@ void main() {
           ('only pain', (d) => d.saveDayLog(DayLog(day: day, pain: 0))),
           ('only a note', (d) => d.saveDayLog(DayLog(day: day, note: 'x'))),
           ('only a period', (d) => d.addPeriod(day, day)),
+          (
+            'only a label of its own',
+            (d) => d.insertCustomLabel(
+              'x',
+              LabelKind.presence,
+              maxCustom: null,
+              reservedNames: const [],
+            ),
+          ),
+          (
+            'only a medication',
+            (d) => d.customStatement(
+              "INSERT INTO medications (name, kind) VALUES ('x', 'medication')",
+            ),
+          ),
           ('chosen topics', (d) => d.setUpLabels({TrackingTopic.pcos})),
           ('the choice of no topic', (d) => d.setUpLabels(const {})),
         ]) {
@@ -89,7 +118,7 @@ void main() {
     test('gives the labels of a new diary, whatever came before', () async {
       final random = Random(15);
       for (var run = 0; run < 25; run++) {
-        final database = open();
+        final database = await openToWelcome();
         var topics = <TrackingTopic>{};
         for (var step = 0; step <= random.nextInt(6); step++) {
           topics = {
@@ -111,42 +140,26 @@ void main() {
     });
 
     test('leaves labels alone that no topic opened', () async {
-      final database = open();
+      final database = await openToWelcome();
       await database.chooseWelcomeTopics({TrackingTopic.pcos});
       final travel = (await database.readLabels()).singleWhere(
         (label) => label.key == BuiltInLabel.travel.name,
       );
       await database.setLabelEnabled(travel.id, enabled: true);
-      final custom = await database.insertCustomLabel(
-        'x',
-        LabelKind.presence,
-        maxCustom: null,
-        reservedNames: const [],
-      );
-      expect(custom, isA<CustomLabelSaved>());
-
       await database.chooseWelcomeTopics({TrackingTopic.migraine});
       expect(await openKeys(database), {
         for (final label in labelsOpenAtStart({TrackingTopic.migraine}))
           label.name,
         BuiltInLabel.travel.name,
-        'x',
       });
     });
 
-    test('keeps a label closed by hand and every record', () async {
-      final database = open();
-      final day = Day(2026, 12, 1);
+    test('keeps a label closed by hand', () async {
+      final database = await openToWelcome();
       await database.chooseWelcomeTopics({TrackingTopic.pcos});
-      final labels = {
-        for (final label in await database.readLabels()) label.key: label,
-      };
-      final acne = labels[BuiltInLabel.acne.name]!;
-      final fatigue = labels[BuiltInLabel.fatigue.name]!;
-      await database.saveDayLabel(
-        DayLabel(day: day, labelId: acne.id, severity: 2),
+      final fatigue = (await database.readLabels()).singleWhere(
+        (label) => label.key == BuiltInLabel.fatigue.name,
       );
-      await database.saveDayLog(DayLog(day: day, pain: 3));
       await database.setLabelEnabled(fatigue.id, enabled: false);
 
       // Fatigue belongs to both choices, so it is not opened again.
@@ -154,8 +167,121 @@ void main() {
       final keys = await openKeys(database);
       expect(keys, isNot(contains(BuiltInLabel.fatigue.name)));
       expect(keys, isNot(contains(BuiltInLabel.acne.name)));
-      expect((await database.readDayLabels(day)).single.severity, 2);
-      expect((await database.readMonth(2026, 12)).dayLogs.single.pain, 3);
+    });
+
+    test('changes nothing at all if it fails on the way', () async {
+      for (final first in [
+        <TrackingTopic>{},
+        {TrackingTopic.pcos},
+      ]) {
+        final database = await openToWelcome();
+        if (first.isNotEmpty) await database.chooseWelcomeTopics(first);
+        // The topics are written last, after the labels.
+        await failSettings(database);
+        final before = await dump(database);
+        await expectLater(
+          database.chooseWelcomeTopics({TrackingTopic.migraine}),
+          throwsA(isA<DatabaseFailure>()),
+        );
+        expect(await dump(database), before);
+      }
+    });
+  });
+
+  group('the last period', () {
+    final day = Day(2026, 11, 3);
+
+    test('is replaced by the next answer', () async {
+      final database = await openToWelcome();
+      for (final start in [day, day.addDays(6), null, null, day]) {
+        expect(
+          await database.saveWelcomePeriod(start, showPredictions: true),
+          isTrue,
+        );
+        expect(
+          [for (final p in await database.readPeriods()) (p.start, p.end)],
+          [if (start != null) (start, start)],
+        );
+      }
+    });
+
+    test('changes nothing at all if it fails on the way', () async {
+      final database = await openToWelcome();
+      await database.saveWelcomePeriod(day, showPredictions: true);
+      await failSettings(database);
+      final before = await dump(database);
+      for (final start in [day.addDays(1), null]) {
+        await expectLater(
+          database.saveWelcomePeriod(start, showPredictions: false),
+          throwsA(isA<DatabaseFailure>()),
+        );
+        expect(await dump(database), before);
+      }
+    });
+  });
+
+  group('a diary that the welcome may not fill', () {
+    final day = Day(2026, 11, 3);
+    Future<void> period(RegulaDatabase d, {String? note, bool out = false}) =>
+        d.savePeriodDetails(1, note: note, excludedFromPrediction: out);
+
+    for (final (name, write)
+        in <(String, Future<void> Function(RegulaDatabase))>[
+          ('closed after the end', (d) => d.closeToWelcome()),
+          ('a longer period', (d) => d.addPeriod(day, day.addDays(4))),
+          ('two periods', (d) => d.addPeriod(day, day)),
+          ('a period with a note', (d) => period(d, note: 'x')),
+          ('an excluded period', (d) => period(d, out: true)),
+          ('a day', (d) => d.saveDayLog(DayLog(day: day, mood: 1))),
+          (
+            'an own label',
+            (d) => d.insertCustomLabel(
+              'x',
+              LabelKind.presence,
+              maxCustom: null,
+              reservedNames: const [],
+            ),
+          ),
+          (
+            'a medication',
+            (d) => d.customStatement(
+              "INSERT INTO medications (name, kind) VALUES ('x', 'medication')",
+            ),
+          ),
+        ]) {
+      test('$name: refused, nothing changes', () async {
+        final database = await openToWelcome();
+        await database.chooseWelcomeTopics({TrackingTopic.pcos});
+        await database.saveWelcomePeriod(
+          Day(2026, 6, 1),
+          showPredictions: true,
+        );
+        expect(await database.isWelcomeOpen(), isTrue);
+        await write(database);
+        final before = await dump(database);
+
+        expect(await database.isWelcomeOpen(), isFalse);
+        expect(await database.chooseWelcomeTopics(const {}), isFalse);
+        for (final start in [null, day]) {
+          expect(
+            await database.saveWelcomePeriod(start, showPredictions: false),
+            isFalse,
+          );
+        }
+        expect(await dump(database), before);
+      });
+    }
+
+    test('a new diary is closed until it is opened', () async {
+      final database = open();
+      expect(await database.isWelcomeOpen(), isFalse);
+      expect(await database.chooseWelcomeTopics(const {}), isFalse);
+      await database.openToWelcome();
+      expect(await database.isWelcomeOpen(), isTrue);
+      expect(await database.hasRecords(), isFalse);
+      await database.closeToWelcome();
+      // As if the welcome had never been there.
+      expect((await dump(database))['settings'], isEmpty);
     });
   });
 }

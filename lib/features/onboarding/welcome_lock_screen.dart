@@ -83,24 +83,34 @@ class _WelcomeLockScreenState extends WelcomeStepState<WelcomeLockScreen> {
     });
   }
 
-  void _delete() => setState(() => _entry[--_length] = 0);
+  // Two presses can come in one frame, before the buttons change. So this and
+  // the next steps look again.
+  void _delete() {
+    if (_length == 0) return;
+    setState(() => _entry[--_length] = 0);
+  }
 
   Uint8List get _pin => Uint8List.sublistView(_entry, 0, _length);
 
   void _firstDone() {
+    if (_stage != _Stage.first) return;
     if (isEasyPin(_pin)) return setState(() => _stage = _Stage.easy);
     _askAgain();
   }
 
-  void _askAgain() => setState(() {
-    _chosen.setAll(0, _entry);
-    _chosenLength = _length;
-    _entry.fillRange(0, maxPinLength, 0);
-    _length = 0;
-    _stage = _Stage.repeat;
-  });
+  void _askAgain() {
+    if (_stage == _Stage.repeat) return;
+    setState(() {
+      _chosen.setAll(0, _entry);
+      _chosenLength = _length;
+      _entry.fillRange(0, maxPinLength, 0);
+      _length = 0;
+      _stage = _Stage.repeat;
+    });
+  }
 
   Future<void> _repeatDone() => once(() async {
+    if (_stage != _Stage.repeat || !isValidPin(_pin)) return;
     if (_length != _chosenLength || !listEquals(_entry, _chosen)) {
       return _startOver(differed: true);
     }

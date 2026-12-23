@@ -61,16 +61,21 @@ abstract class WelcomeStepState<T extends ConsumerStatefulWidget>
     }
   }
 
-  /// Stores the answers in the diary with [save], then the step on the device. In the other
-  /// order a closed app would skip an answer that was never stored.
+  /// Stores the answers in the diary with [save], then the step on the device.
+  /// In the other order a closed app would skip an answer that was never stored.
+  ///
+  /// If [save] is refused, the diary is in use and the introduction ends.
   Future<void> goOn(OnboardingProgress next, Future<bool> Function() save) =>
       once(() async {
         setState(() => saveFailed = false);
         var saved = false;
         try {
-          saved =
-              await save() &&
-              await ref.read(onboardingProvider.notifier).moveTo(next);
+          final store = ref.read(onboardingProvider.notifier);
+          if (!await save()) {
+            await store.finish();
+            return;
+          }
+          saved = await store.moveTo(next);
         } on Exception {
           // The user is told below.
         }

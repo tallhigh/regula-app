@@ -14,6 +14,7 @@ import 'package:regula/services/onboarding/onboarding_store.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/regula_button.dart';
 
+import '../../services/session/support.dart' show dump;
 import '../../support/golden.dart';
 import '../../support/overflow.dart';
 import 'support.dart';
@@ -82,6 +83,27 @@ void main() {
       expect((await app.diary.readPeriods()).single.start, now.day);
     });
 
+    testWidgets('a future day is switched off in the calendar', (tester) async {
+      useScreen(tester);
+      await pumpStep(tester, OnboardingProgress.lastPeriod);
+      InkWell cell(String day) => tester.widget(
+        find.ancestor(of: find.text(day), matching: find.byType(InkWell)).first,
+      );
+      expect(cell('22').onTap, isNotNull);
+      for (var day = 23; day <= 31; day++) {
+        expect(cell('$day').onTap, isNull, reason: '$day');
+      }
+      await press(tester, '23');
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('23 Ara 2026'))
+            .flagsCollection
+            .isSelected
+            .name,
+        'isFalse',
+      );
+    });
+
     testWidgets('a clock set back does not let a future day through', (
       tester,
     ) async {
@@ -133,28 +155,87 @@ void main() {
       }
     });
 
-    testWidgets('a diary that cannot be read offers another try', (
-      tester,
-    ) async {
-      useScreen(tester);
-      Future<void> rename(String from, String to, StepApp app) =>
-          app.diary.customStatement('ALTER TABLE "$from" RENAME TO "$to"');
+    testWidgets('a failing diary keeps the stored step', (tester) async {
       for (final step in [
         OnboardingProgress.topics,
         OnboardingProgress.lastPeriod,
       ]) {
-        final app = await pumpStep(
-          tester,
-          step,
-          prepare: (diary) => diary.customStatement(
-            'ALTER TABLE settings RENAME TO settings_away',
-          ),
+        useScreen(tester);
+        final app = await pumpStep(tester, step);
+        await app.diary.customStatement(
+          'CREATE TRIGGER full BEFORE INSERT ON settings '
+          "BEGIN SELECT RAISE(ABORT, 'full'); END",
         );
+        if (step == OnboardingProgress.topics) {
+          await press(tester, tr.continueAction);
+        } else {
+          await toggle(tester, tr.showPredictions);
+          await press(tester, tr.welcomeLastPeriodUnknown);
+        }
+        expect(find.text(tr.saveFailed), findsOneWidget);
+        expect(app.store.moves, isEmpty);
+        expect(app.store.state, step);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a diary that cannot be read offers another try', (
+      tester,
+    ) async {
+      // The step before the one that is shown reads the diary again.
+      for (final (shown, title) in [
+        (OnboardingProgress.lastPeriod, tr.welcomeTopicsHeading),
+        (OnboardingProgress.lock, tr.welcomeLastPeriodHeading),
+      ]) {
+        useScreen(tester);
+        final app = await pumpStep(tester, shown);
+        await app.diary.customStatement('ALTER TABLE settings RENAME TO away');
+        await tester.tap(backButton);
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
         expect(find.text(tr.loadFailed), findsOneWidget);
         expect(enabled(tester, tr.continueAction), isFalse);
-        await rename('settings_away', 'settings', app);
+        await app.diary.customStatement('ALTER TABLE away RENAME TO settings');
         await press(tester, tr.tryAgain);
         expect(find.text(tr.loadFailed), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a diary in use ends the welcome and stays as it is', (
+      tester,
+    ) async {
+      final day = Day(2026, 11, 3);
+      for (final step in [
+        OnboardingProgress.topics,
+        OnboardingProgress.lastPeriod,
+      ]) {
+        useScreen(tester);
+        // In use before the step opens.
+        var app = await pumpStep(
+          tester,
+          step,
+          prepare: (diary) => diary.addPeriod(day, day.addDays(4)),
+        );
+        expect(find.byType(_steps[step]!), findsNothing);
+        expect(app.store.state, OnboardingProgress.done);
+        await tester.pumpWidget(const SizedBox());
+
+        // In use while the step is open.
+        app = await pumpStep(tester, step);
+        await app.diary.addPeriod(day, day.addDays(4));
+        final before = await dump(app.diary);
+        await press(
+          tester,
+          step == OnboardingProgress.topics
+              ? tr.continueAction
+              : tr.welcomeLastPeriodUnknown,
+        );
+        expect(app.store.state, OnboardingProgress.done);
+        expect(find.byType(_steps[step]!), findsNothing);
+        // Only the mark is gone.
+        before['settings']!.clear();
+        expect(await dump(app.diary), before);
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -241,6 +322,30 @@ void main() {
         expect(app.session.pins, [easy]);
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('two presses in one frame count once', (tester) async {
+      final app = await open(tester);
+      Future<void> twice(String text) async {
+        await tester.tap(find.text(text));
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      await tapDigits(tester, '1');
+      final delete = find.bySemanticsLabel(tr.pinDeleteDigit);
+      await tester.tap(delete);
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tapDigits(tester, '1234');
+      await twice(tr.continueAction);
+      await twice(tr.pinEasyKeep);
+      await tapDigits(tester, '1234');
+      await twice(tr.continueAction);
+      expect(find.text(tr.pinMismatch), findsNothing);
+      expect(app.session.pins, ['1234']);
     });
 
     testWidgets('no keyboard, no copying, no digit read aloud', (tester) async {

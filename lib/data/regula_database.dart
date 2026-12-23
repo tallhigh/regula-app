@@ -598,9 +598,16 @@ class RegulaDatabase extends _$RegulaDatabase {
   /// Closes and opens only labels in which the two choices differ. A label that
   /// no topic opened stays as it is, and so does every record. A label the user
   /// opened by hand cannot be told from one that its topic opened.
-  Future<void> chooseWelcomeTopics(Set<TrackingTopic> topics) => _run(() async {
+  ///
+  /// False if the diary is not the welcome's any more, see [isWelcomeOpen].
+  /// Nothing has changed then.
+  Future<bool> chooseWelcomeTopics(Set<TrackingTopic> topics) => _run(() async {
+    if (!await isWelcomeOpen()) return false;
     final old = await readTrackingTopics();
-    if (old == null) return setUpLabels(topics);
+    if (old == null) {
+      await setUpLabels(topics);
+      return true;
+    }
     await _syncCatalog(const {});
     final before = labelsOpenAtStart(old).toSet();
     final after = labelsOpenAtStart(topics).toSet();
@@ -613,7 +620,64 @@ class RegulaDatabase extends _$RegulaDatabase {
           .write(LabelsCompanion(enabled: Value(enabled)));
     }
     await _writeTrackingTopics(topics);
+    return true;
   });
+
+  /// Stores the answers about the last period. The day replaces the one of an
+  /// earlier answer, null takes it away.
+  ///
+  /// How long the period lasted is not known, so only its first day is entered.
+  /// False if the diary is not the welcome's any more, see [isWelcomeOpen].
+  /// Nothing has changed then.
+  Future<bool> saveWelcomePeriod(Day? start, {required bool showPredictions}) =>
+      _run(() async {
+        if (!await isWelcomeOpen()) return false;
+        final stored = (await readPeriods()).firstOrNull;
+        if (stored?.start != start) {
+          final result = start == null
+              ? await deletePeriod(stored!.id)
+              : stored == null
+              ? await addPeriod(start, start)
+              : await editPeriod(stored.id, start, start);
+          if (result is ConfirmationNeeded) {
+            throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+          }
+        }
+        await writeShowPredictions(showPredictions);
+        return true;
+      });
+
+  static const _welcomeKey = 'welcome';
+
+  /// Marks a new diary as one that the welcome may fill. The mark is gone after
+  /// the welcome, so all diaries in use look the same.
+  Future<void> openToWelcome() => writeSetting(_welcomeKey, 'open');
+
+  Future<void> closeToWelcome() => writeSetting(_welcomeKey, null);
+
+  /// Whether the welcome may still write: the diary has the mark, and nothing in
+  /// it that the welcome cannot have written. The mark alone would do, unless
+  /// taking it away failed.
+  Future<bool> isWelcomeOpen() => _run(() async {
+    final row = await customSelect(
+      'SELECT EXISTS (SELECT 1 FROM settings WHERE "key" = ?) '
+      'AND NOT ($_anyEntry) '
+      'AND (SELECT COUNT(*) FROM periods) <= 1 '
+      'AND NOT EXISTS (SELECT 1 FROM periods WHERE "start" <> "end" '
+      'OR note IS NOT NULL OR excluded_from_prediction) AS open',
+      variables: [Variable.withString(_welcomeKey)],
+    ).getSingle();
+    return row.read<bool>('open');
+  });
+
+  /// Whatever the user can enter apart from periods, topics and settings.
+  static const _anyEntry =
+      'EXISTS (SELECT 1 FROM day_logs) '
+      'OR EXISTS (SELECT 1 FROM day_labels) '
+      'OR EXISTS (SELECT 1 FROM labels WHERE custom_name IS NOT NULL) '
+      'OR EXISTS (SELECT 1 FROM medications) '
+      'OR EXISTS (SELECT 1 FROM medication_logs) '
+      'OR EXISTS (SELECT 1 FROM long_cycle_answers)';
 
   Future<void> _writeTrackingTopics(Set<TrackingTopic> topics) => writeSetting(
     _topicsKey,
@@ -850,14 +914,13 @@ class RegulaDatabase extends _$RegulaDatabase {
       writeSetting(_predictionsKey, show ? null : 'off');
 
   /// Whether the diary holds anything of the user: a record on any day, a
-  /// period, or a choice of topics, even of none.
+  /// period, a label or medication of their own, or a choice of topics, even of
+  /// none.
   Future<bool> hasRecords() => _run(() async {
     final row = await customSelect(
-      'SELECT EXISTS (SELECT 1 FROM day_logs) '
+      'SELECT $_anyEntry '
       'OR EXISTS (SELECT 1 FROM periods) '
       'OR EXISTS (SELECT 1 FROM period_days) '
-      'OR EXISTS (SELECT 1 FROM day_labels) '
-      'OR EXISTS (SELECT 1 FROM medication_logs) '
       'OR EXISTS (SELECT 1 FROM settings WHERE "key" = ?) AS used',
       variables: [Variable.withString(_topicsKey)],
     ).getSingle();

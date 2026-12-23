@@ -199,19 +199,24 @@ class MemoryOnboarding extends OnboardingStore {
 
   final OnboardingProgress first;
   bool broken = false;
+  final moves = <OnboardingProgress>[];
 
   @override
   OnboardingProgress build() => first;
 
   @override
   Future<bool> moveTo(OnboardingProgress step) async {
+    moves.add(step);
     if (broken || state == OnboardingProgress.done) return false;
     state = step;
     return true;
   }
 
   @override
-  Future<void> finish() async => state = OnboardingProgress.done;
+  Future<bool> finish() async {
+    state = OnboardingProgress.done;
+    return true;
+  }
 }
 
 /// An open session without a vault.
@@ -269,6 +274,7 @@ Future<StepApp> pumpStep(
 }) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final diary = RegulaDatabase.withExecutor(NativeDatabase.memory());
+  if (step != OnboardingProgress.unstarted) await diary.openToWelcome();
   await prepare?.call(diary);
   final session = StepSession(diary);
   change?.call(session);

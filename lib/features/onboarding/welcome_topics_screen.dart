@@ -40,10 +40,10 @@ class _WelcomeTopicsScreenState extends WelcomeStepState<WelcomeTopicsScreen> {
         RegulaButton.primary(
           label: l10n.continueAction,
           onPressed: loaded
-              ? () => goOn(OnboardingProgress.lastPeriod, () async {
-                  await diary.chooseWelcomeTopics(_chosen);
-                  return true;
-                })
+              ? () => goOn(
+                  OnboardingProgress.lastPeriod,
+                  () => diary.chooseWelcomeTopics(_chosen),
+                )
               : null,
         ),
       ],

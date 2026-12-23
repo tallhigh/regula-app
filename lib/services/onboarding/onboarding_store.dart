@@ -41,8 +41,10 @@ class OnboardingStore extends Notifier<OnboardingProgress> {
   @override
   OnboardingProgress build() => OnboardingProgress.unread;
 
-  /// Called by the session at the start, before any PIN.
+  /// Called by the session at the start, before any PIN. The session can start
+  /// again, and what this one knows is then newer than the file.
   void load(Directory appData) {
+    if (state != OnboardingProgress.unread) return;
     _folder = Directory('${appData.path}/settings');
     state = _read();
   }
@@ -70,12 +72,28 @@ class OnboardingStore extends Notifier<OnboardingProgress> {
     });
   }
 
-  /// Ends the introduction. If this cannot be stored, it is over all the same
-  /// until the app starts again.
-  Future<void> finish() {
-    if (state == OnboardingProgress.unread) return Future.value();
+  /// Ends the introduction, whether or not this can be stored.
+  ///
+  /// If it cannot, the file is removed: the next start then looks at the diary
+  /// instead of going on at an old step. False if that failed too. The diary is
+  /// closed to the introduction all the same, see `lib/app/onboarding.dart`.
+  Future<bool> finish() {
+    if (state == OnboardingProgress.unread) return Future.value(false);
     state = OnboardingProgress.done;
-    return _inOrder(() => _write(OnboardingProgress.done));
+    return _inOrder(
+      () async => await _write(OnboardingProgress.done) || await _delete(),
+    );
+  }
+
+  Future<bool> _delete() async {
+    try {
+      await _file.delete();
+      return true;
+    } on PathNotFoundException {
+      return true;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   /// Ends it until the app starts again, without storing anything.

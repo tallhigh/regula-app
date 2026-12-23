@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/language.dart';
 import 'package:regula/domain/day.dart';
-import 'package:regula/domain/period_rules.dart';
 import 'package:regula/features/onboarding/welcome_page.dart';
 import 'package:regula/features/onboarding/welcome_steps.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
@@ -53,29 +52,10 @@ class _WelcomeLastPeriodScreenState
     _month = _start ?? _today;
   }
 
-  /// The welcome screens run only in an empty diary, so the one period in it is
-  /// from an earlier visit to this step. How long it lasted is not known, so
-  /// only its first day is entered.
-  Future<bool> _save(Day? start) async {
-    final diary = this.diary;
-    final stored = (await diary.readPeriods()).lastOrNull;
-    final PeriodResult? result;
-    if (start == null) {
-      result = stored == null ? null : await diary.deletePeriod(stored.id);
-    } else if (stored == null) {
-      result = await diary.addPeriod(start, start);
-    } else {
-      result = stored.start == start
-          ? null
-          : await diary.editPeriod(stored.id, start, start);
-    }
-    if (result is ConfirmationNeeded) return false;
-    await diary.writeShowPredictions(_predictions);
-    return true;
-  }
-
-  Future<void> _goOn(Day? start) =>
-      goOn(OnboardingProgress.lock, () => _save(start));
+  Future<void> _goOn(Day? start) => goOn(
+    OnboardingProgress.lock,
+    () => diary.saveWelcomePeriod(start, showPredictions: _predictions),
+  );
 
   @override
   Widget build(BuildContext context) {
