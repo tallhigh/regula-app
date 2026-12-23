@@ -113,6 +113,8 @@ class RegulaTabBar extends StatelessWidget {
 
   Widget _tab(int index) => RegulaTabButton(
     tab: tabs[index],
+    index: index,
+    count: tabs.length,
     selected: index == selected,
     onTap: () => onSelected(index),
   );
@@ -122,12 +124,19 @@ class RegulaTabBar extends StatelessWidget {
 class RegulaTabButton extends StatelessWidget {
   const RegulaTabButton({
     required this.tab,
+    required this.index,
+    required this.count,
     required this.selected,
     required this.onTap,
     super.key,
   });
 
   final RegulaTab tab;
+
+  /// The place in the bar, read after the name.
+  final int index;
+  final int count;
+
   final bool selected;
   final VoidCallback onTap;
 
@@ -135,11 +144,15 @@ class RegulaTabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final color = selected ? colors.ink : colors.sub;
+    final style = selected ? RegulaTabBar._selectedStyle : RegulaTabBar._style;
+    final position = MaterialLocalizations.of(context)
+        .tabLabel(tabIndex: index + 1, tabCount: count);
     return Semantics(
       container: true,
       role: SemanticsRole.tab,
       button: true,
       selected: selected,
+      label: [tab.label, position].join('\n'),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(RegulaRadius.option),
@@ -161,14 +174,13 @@ class RegulaTabButton extends StatelessWidget {
                   color: color,
                   bold: selected,
                 ),
-                Text(
-                  tab.label,
-                  textAlign: TextAlign.center,
-                  style:
-                      (selected
-                              ? RegulaTabBar._selectedStyle
-                              : RegulaTabBar._style)
-                          .copyWith(color: color),
+                // Read as part of the label above.
+                ExcludeSemantics(
+                  child: Text(
+                    tab.label,
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

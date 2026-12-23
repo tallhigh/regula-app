@@ -1,6 +1,6 @@
 # Gezinme
 
-Kod: `lib/app/{routes,router,main_shell,onboarding}.dart`. Oturum ve kilit: `docs/session.md`.
+Kod: `lib/app/{routes,router,main_shell,onboarding,system_navigation}.dart`. Oturum ve kilit: `docs/session.md`.
 
 ## Yol listesi
 
@@ -9,14 +9,24 @@ Kod: `lib/app/{routes,router,main_shell,onboarding}.dart`. Oturum ve kilit: `doc
 | Yer (`RoutePlace`) | Davranış | Açma |
 | --- | --- | --- |
 | `tab` | Beş sekmenin ilk ekranı | `context.go` |
-| `inTab` | Sekmenin içinde. Sekme çubuğu görünür, sekme ekranı hatırlar. | `context.go` |
-| `covering` | Sekme çubuğunu örter. Kapanınca gelinen sekme ve geçmişi durur. | `context.push` |
+| `covering` | Sekme çubuğunu örter. Kapanınca gelinen sekme ve sayfa durur. | `context.push` |
 | `welcome` | Karşılama. Bitince tabloda yoktur. | `context.go` |
 
-- Günlük kayıt, Regl düzenle, Plus ve Pro sekmeleri örter. Etiketler, Doktor raporu ve önizlemesi de örter, çünkü bunlara birden çok yerden gelinir (Ayarlar ve Günlük kayıt, Ayarlar ve Örüntüler).
 - Yol yalnızca gün (`2026-12-23`), satır numarası ya da rehber dosyasının adını taşır. Örüntünün adı yola yazılmaz. Parametreli yollar `AppRoute.logOf(day)` gibi işlevlerle kurulur.
-- Okunamayan parametre ve bilinmeyen yol Bugün'e gider.
+- Bilinmeyen yol, okunamayan parametre, bozuk `%` kodlaması ve `a-z 0-9 -` dışında harf taşıyan rehber adı Bugün'e gider, kilitliyken kilit ekranında kalır. `push` ve `replace` de `go` gibi davranır: açık ekranlar kapanır, altta bir şey kalmaz. Hiçbiri hata fırlatmaz.
 - `debugLogDiagnostics` kapalı kalır, çünkü yollar gün taşır.
+
+## Sekme çubuğu olan ekranlar
+
+Karar: tasarımda çubuğu olmayan ekran çubuğu örter. Karanlık haller aynıdır.
+
+| Çubuk | Tasarım |
+| --- | --- |
+| Var | `Main` (`Dark-Home`), `First-Use`, `Predictions-Off`, `Calendar`, `Patterns`, `Patterns-Empty`, `Guides`, `Settings` |
+| Yok | `Log`, `Period-Edit`, `Paywall`, `Labels`, `Report`, `Pattern-Detail`, `Article`, `Privacy`, `Decoy`, `Delete-All`, `Import-Error`, `Lock`, `Onboarding-1` ile `Onboarding-4` arası |
+| Ekran değil | `Report-PDF` (belge), `Widget`, `System` |
+
+Ayarlar ve Gizlilik altındaki tasarımsız sayfalar ile rapor önizlemesi `Privacy` örneğine uyar, çubuk yoktur. Yani çubuk yalnızca beş sekmenin ilk ekranında görünür.
 
 ## Hangi tablo
 
@@ -35,23 +45,28 @@ Her açılışta ve kilitte yönlendirici, kök gezgin ve sekmeler yeni `GlobalK
 
 `onboardingDoneProvider` (`lib/app/onboarding.dart`) cihaz düzeyindedir. Günlük başına olsaydı ikinci günlük PIN'den hemen sonra karşılama gösterir ve kendini belli ederdi. Saklama RG-15'in işidir. O zamana kadar değer `true` döner, çünkü yer tutucu adımların bitiş düğmesi yoktur.
 
+Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama değil boş Bugün açılır. `Delete-All` tasarımındaki karşılama bağlantısı geçerli değildir.
+
 ## Bildirim ve widget bağlantısı
 
 - Kilitliyken gelen bağlantı kilit ekranında kalır ve unutulur. Kilit açılınca Bugün gelir.
 - Uygulamayı başlatan bağlantı da kullanılmaz, uygulama her zaman Bugün ile açılır.
 - Günlük açıkken gelen bağlantı hedefe gider. Örten ekranın altında Bugün olur.
 - Bağlantı günlük bilgisi taşımaz.
+- Sistemden gelen bağlantıyı ve geri tuşunu `takeSystemNavigation` alır, `main.dart` içinde bir kez çağrılır. Flutter bağlantıyı bütün gözlemcilere dağıtır ve bozuk kodlamada çoğu hata fırlatır. Geri tuşu Flutter'ın kendi işlevine geçer. Flutter sürümü yükselince `flutter/navigation` kanalının yöntemlerine yeniden bakılır.
 
 ## Geri
 
-- Android: örten ekran, sekmenin içindeki ekranlar, Bugün, uygulamadan çıkış.
+- Android: açık ekranlar sırayla, sekmenin ilk ekranı, Bugün, uygulamadan çıkış.
 - iOS: kenardan kaydırma üstte açılan ekranı kapatır. Sekmenin ilk ekranında ve kilit ekranında bir şey yapmaz.
 - Kilit ekranının altında ekran yoktur. Android geri tuşu uygulamadan çıkar.
 - Sağdan sola dilde sekme sırası, geri oku ve kaydırma kenarı aynalanır.
 
 ## Sekme çubuğu
 
-`RegulaTabBar`. Seçili sekme kalın çizgi ve kalın yazıyla da ayrılır. Uzun ad önce ötekilerin boş yerini kullanır, yetmezse sekmeler alt satıra geçer.
+`RegulaTabBar`. Seçili sekme kalın çizgi ve kalın yazıyla da ayrılır. Uzun ad önce ötekilerin boş yerini kullanır, yetmezse sekmeler alt satıra geçer. Ekran okuyucu adı, seçili durumu ve sırayı okur, sıranın metni Flutter'ın çevirisinden gelir.
+
+**Bilinen sınır:** yüzde 310 yazıda çubuk 320x568 ekranın 393 noktasını kaplar. Öneri: çubuktaki yazı büyümesi yüzde 200'de durdurulsun, daha büyük ayarda basılı tutulan sekmenin adı ekranın ortasında büyük gösterilsin (iOS sekme çubuğu böyle davranır). Uygulanmadı.
 
 ## Yer tutucuyu değiştirmek
 
@@ -60,3 +75,9 @@ Her açılışta ve kilitte yönlendirici, kök gezgin ve sekmeler yeni `GlobalK
 3. Geri ve kapat düğmesi `Navigator.maybePop(context)` çağırır.
 4. Günlüğü okuyan sağlayıcı `dependencies: [diaryProvider]` yazar.
 5. Yeni ekran gerekiyorsa `AppRoute`'a eklenir.
+
+## Sonraki ekran görevlerine
+
+- **Çift dokunma:** art arda iki `push` aynı ekranı iki kez açar. Gerçek ekranlarda buna izin verilmez. Öneri, uygulanmadı: `lib/app` içinde ortak bir `openScreen(context, yol)`. Çağıran ekran artık en üstte değilse (`ModalRoute.of(context)?.isCurrent` `false`) bir şey yapmaz. Yeni ekran bir sonraki karede geldiği için aynı karedeki ikinci dokunma ayrıca engellenir, örneğin ilk `push` bitene kadar açık kalan bir işaretle.
+- **Olmayan regl:** `/period/:period` satırı açık günlükte bulunmayabilir. Ekran genel bir "bulunamadı" metni ve geri düğmesi gösterir. Metin iki günlükte aynıdır, kaydın başka yerde olabileceğini söylemez, numarayı göstermez.
+- **Olmayan örüntü ve rehber yazısı:** aynı kural geçerlidir. Yönlendirici yalnızca biçime bakar.

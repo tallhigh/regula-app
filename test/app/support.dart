@@ -8,6 +8,7 @@ import 'package:regula/app/app.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/app/router.dart';
 import 'package:regula/app/routes.dart';
+import 'package:regula/app/system_navigation.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
@@ -58,6 +59,18 @@ class TestApp {
     await tester.pumpAndSettle();
   }
 
+  Future<void> replace(String path) async {
+    // ignore: unawaited_futures
+    router.replace<void>(path);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pushReplacement(String path) async {
+    // ignore: unawaited_futures
+    router.pushReplacement<void>(path);
+    await tester.pumpAndSettle();
+  }
+
   /// A link from a notification or a widget.
   Future<void> link(String path) async {
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -78,7 +91,11 @@ class TestApp {
       if (call.method == 'SystemNavigator.pop') left = true;
       return null;
     });
-    await tester.binding.handlePopRoute();
+    await messenger.handlePlatformMessage(
+      'flutter/navigation',
+      const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
+      (_) {},
+    );
     await tester.pumpAndSettle();
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
     return !left;
@@ -118,6 +135,8 @@ Future<TestApp> pumpNavigation(
     ],
   );
   addTearDown(container.dispose);
+  // As in `main.dart`.
+  takeSystemNavigation(container);
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const RegulaApp()),
   );

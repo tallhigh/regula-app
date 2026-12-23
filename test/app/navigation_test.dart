@@ -17,7 +17,6 @@ import 'package:regula/features/lock/lock_screen.dart';
 import 'package:regula/features/lock/waiting_screen.dart';
 import 'package:regula/features/log/log_screen.dart';
 import 'package:regula/features/onboarding/welcome_screen.dart';
-import 'package:regula/features/patterns/pattern_detail_screen.dart';
 import 'package:regula/features/period/period_edit_screen.dart';
 import 'package:regula/features/privacy/privacy_screen.dart';
 import 'package:regula/features/settings/settings_screen.dart';
@@ -130,24 +129,74 @@ void main() {
       );
     });
 
-    testWidgets('leads a path that cannot be read to Today', (tester) async {
+    const unreadable = [
+      '/log/2026-02-30',
+      '/log/today',
+      '/log/%E0%A4',
+      '/period/x',
+      '/patterns/x',
+      '/guides/%ff',
+      '/guides/%2F..%2F',
+      '/guides/Irregular',
+      '/guides/a.md',
+      '/?x=%ff',
+      '/#%ff',
+      '/%ff',
+      '/nowhere',
+      '/welcome/lock',
+    ];
+
+    for (final (how, open)
+        in <(String, Future<void> Function(TestApp, String))>[
+          ('go', (app, path) => app.go(path)),
+          ('push', (app, path) => app.push(path)),
+          ('replace', (app, path) => app.replace(path)),
+          ('push replacement', (app, path) => app.pushReplacement(path)),
+          ('a link', (app, path) => app.link(path)),
+        ]) {
+      testWidgets('leads a path that cannot be read to Today: $how', (
+        tester,
+      ) async {
+        final app = await pumpNavigation(tester);
+        app.session.open();
+        await tester.pumpAndSettle();
+        for (final path in unreadable) {
+          await app.tab(4);
+          await app.push(AppRoute.privacy.path);
+          expect(find.byType(PrivacyScreen), findsOneWidget);
+          await open(app, path);
+          expect(tester.takeException(), isNull, reason: path);
+          expect(find.byType(TodayScreen), findsOneWidget, reason: path);
+          expect(app.selectedTab, 0, reason: path);
+          expect(app.router.canPop(), isFalse, reason: path);
+          expect(find.byType(PrivacyScreen, skipOffstage: false), findsNothing);
+        }
+      });
+
+      testWidgets('stays on the lock screen without an error: $how', (
+        tester,
+      ) async {
+        final app = await pumpNavigation(tester);
+        for (final path in unreadable) {
+          await open(app, path);
+          expect(tester.takeException(), isNull, reason: path);
+          expect(find.byType(LockScreen), findsOneWidget, reason: path);
+          expect(_anyScreen, findsNothing);
+        }
+      });
+    }
+
+    testWidgets('leads text that is no location to Today', (tester) async {
       final app = await pumpNavigation(tester);
       app.session.open();
       await tester.pumpAndSettle();
-      for (final path in [
-        '/log/2026-02-30',
-        '/log/today',
-        '/period/x',
-        '/patterns/x',
-        '/nowhere',
-        AppRoute.welcomeLock.path,
-      ]) {
-        await app.go(AppRoute.settings.path);
-        await app.go(path);
-        expect(find.byType(TodayScreen), findsOneWidget, reason: path);
-        expect(app.selectedTab, 0);
+      for (final open in [app.go, app.push, app.link]) {
+        await app.tab(4);
+        await open('http://[');
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TodayScreen), findsOneWidget);
+        expect(app.router.canPop(), isFalse);
       }
-      expect(tester.takeException(), isNull);
     });
   });
 
@@ -277,9 +326,9 @@ void main() {
         final app = await pumpNavigation(tester);
         app.session.open();
         await tester.pumpAndSettle();
-        await app.go(AppRoute.privacy.path);
+        await app.tab(4);
         await app.tab(3);
-        await app.go(AppRoute.articleOf('irregular-cycles'));
+        await app.push(AppRoute.articleOf('irregular-cycles'));
         await app.push('/log/2026-12-22');
         await app.push(AppRoute.labels.path);
         final shell = tester.state(
@@ -302,10 +351,8 @@ void main() {
         expect(app.router.canPop(), isFalse);
         expect(shell.mounted, isFalse);
 
-        // The tabs have forgotten their screens as well.
-        await app.tab(4);
-        expect(find.byType(SettingsScreen), findsOneWidget);
-        expect(find.byType(PrivacyScreen, skipOffstage: false), findsNothing);
+        // The tabs have forgotten that they were open.
+        expect(find.byType(SettingsScreen, skipOffstage: false), findsNothing);
         await app.tab(3);
         expect(find.byType(GuidesScreen), findsOneWidget);
         expect(find.byType(ArticleScreen, skipOffstage: false), findsNothing);
@@ -336,24 +383,26 @@ void main() {
   });
 
   group('tabs', () {
-    testWidgets('keep their own screens', (tester) async {
+    testWidgets('keep their state and what they opened', (tester) async {
       final app = await pumpNavigation(tester);
       app.session.open();
       await tester.pumpAndSettle();
       await app.tab(4);
-      await app.go(AppRoute.privacy.path);
-      await app.tab(2);
-      await app.go(AppRoute.patternOf(2));
+      final settings = tester.element(find.byType(SettingsScreen));
+      // A page inside the tab, below the tab bar.
+      // ignore: unawaited_futures
+      Navigator.of(settings)
+          .push(MaterialPageRoute<void>(builder: (_) => const Text('inside')));
+      await tester.pumpAndSettle();
       await app.tab(1);
       expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(find.text('inside'), findsNothing);
 
       await app.tab(4);
-      expect(find.byType(PrivacyScreen), findsOneWidget);
-      await app.tab(2);
-      expect(find.byType(PatternDetailScreen), findsOneWidget);
-      await app.tab(4);
-      await tester.tap(find.byType(RegulaIconButton));
-      await tester.pumpAndSettle();
+      expect(find.text('inside'), findsOneWidget);
+      expect(settings.mounted, isTrue);
+      expect(app.router.canPop(), isTrue);
+      expect(await app.back(), isTrue);
       expect(find.byType(SettingsScreen), findsOneWidget);
     });
 
@@ -362,21 +411,29 @@ void main() {
       '/period/3',
       AppRoute.paywall.path,
       AppRoute.labels.path,
+      AppRoute.report.path,
+      AppRoute.patternOf(2),
+      AppRoute.articleOf('irregular-cycles'),
+      AppRoute.deleteAll.path,
     ]) {
       testWidgets('are still there after $cover', (tester) async {
         final app = await pumpNavigation(tester);
         app.session.open();
         await tester.pumpAndSettle();
         await app.tab(4);
-        await app.go(AppRoute.privacy.path);
+        await app.push(AppRoute.privacy.path);
+        expect(find.byType(RegulaTabBar), findsNothing);
         await app.push(cover);
         expect(find.byType(RegulaTabBar), findsNothing);
         // Its own back or close button.
         await tester.tap(find.byType(RegulaIconButton));
         await tester.pumpAndSettle();
-        expect(app.selectedTab, 4);
         expect(find.byType(PrivacyScreen), findsOneWidget);
-        expect(app.router.canPop(), isTrue);
+        await tester.tap(find.byType(RegulaIconButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        expect(app.selectedTab, 4);
+        expect(app.router.canPop(), isFalse);
       });
     }
   });
@@ -384,7 +441,7 @@ void main() {
   group('back on Android', () {
     final android = TargetPlatformVariant.only(TargetPlatform.android);
 
-    testWidgets('cover, screens of the tab, Today, out', (tester) async {
+    testWidgets('every open screen, the tab, Today, out', (tester) async {
       final app = await pumpNavigation(tester);
       app.session.open();
       await tester.pumpAndSettle();
@@ -433,8 +490,8 @@ void main() {
       await app.tab(4);
       expect(handled, isTrue, reason: 'Settings');
       await app.go(AppRoute.privacy.path);
-      expect(handled, isTrue, reason: 'a screen of the tab');
-      await app.tab(0);
+      expect(handled, isTrue, reason: 'a screen of Settings');
+      await app.go('/');
       expect(handled, isFalse, reason: 'Today');
       await app.push('/log/2026-12-22');
       expect(handled, isTrue, reason: 'a covering screen');
@@ -467,11 +524,18 @@ void main() {
         .getSemantics(
           find.descendant(
             of: find.byType(RegulaTabBar),
-            matching: find.bySemanticsLabel(label),
+            matching: find.bySemanticsLabel(RegExp('^$label\n')),
           ),
         )
         .getSemanticsData();
-    for (final name in ['Bugün', 'Takvim', 'Örüntüler', 'Rehber', 'Ayarlar']) {
+    const names = ['Bugün', 'Takvim', 'Örüntüler', 'Rehber', 'Ayarlar'];
+    final material = MaterialLocalizations.of(
+      tester.element(find.byType(RegulaTabBar)),
+    );
+    for (final (index, name) in names.indexed) {
+      final position = material.tabLabel(tabIndex: index + 1, tabCount: 5);
+      expect(position, allOf(contains('${index + 1}'), contains('5')));
+      expect(data(name).label, '$name\n$position');
       expect(data(name).role, SemanticsRole.tab);
       expect(
         data(name).flagsCollection.isSelected,

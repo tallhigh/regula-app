@@ -112,14 +112,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ? lockedRoutesProvider
       : waitingRoutesProvider;
   final home = welcome ? AppRoute.welcome.path : '/';
-  final router = GoRouter(
+  final router = _Router(
+    home: home,
     navigatorKey: ref.watch(_rootKeyProvider),
-    initialLocation: home,
-    // Otherwise a link that started the app would come back on every opening.
-    overridePlatformDefaultLocation: true,
-    // Paths hold days, they must not be written to the log.
-    debugLogDiagnostics: false,
-    onException: (context, state, router) => router.go(home),
     routes: [
       ...ref.watch(routes),
       // The constant removes the route and the gallery from other builds.
@@ -134,13 +129,86 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Whether every `%` in [uri] stands for readable text.
+bool canDecode(Uri uri) {
+  try {
+    Uri.decodeComponent('$uri');
+    return true;
+  } on FormatException {
+    return false;
+  } on ArgumentError {
+    return false;
+  }
+}
+
+/// Goes to [home] instead of a location that leads nowhere or cannot be read.
+///
+/// [GoRouter] would throw for some of them. A push would put its replacement on
+/// top of the open screens, so it is turned into [go] and leaves nothing below.
+class _Router extends GoRouter {
+  _Router({
+    required this.home,
+    required super.navigatorKey,
+    required List<RouteBase> routes,
+  }) : super.routingConfig(
+         routingConfig: ValueNotifier(RoutingConfig(routes: routes)),
+         initialLocation: home,
+         // Otherwise a link that started the app would come back on every
+         // opening.
+         overridePlatformDefaultLocation: true,
+         // Paths hold days, they must not be written to the log.
+         debugLogDiagnostics: false,
+         onException: (context, state, router) => router.go(home),
+       );
+
+  /// The first screen of this table.
+  final String home;
+
+  bool _leadsSomewhere(String location) {
+    final uri = Uri.tryParse(location);
+    if (uri == null || !canDecode(uri)) return false;
+    final found = configuration.findMatch(uri);
+    if (found.isError) return false;
+    for (final route in AppRoute.values) {
+      if (route.path == found.fullPath) {
+        return _screen(route, found.pathParameters) != null;
+      }
+    }
+    return true;
+  }
+
+  @override
+  void go(String location, {Object? extra}) =>
+      super.go(_leadsSomewhere(location) ? location : home, extra: extra);
+
+  @override
+  Future<T?> push<T extends Object?>(String location, {Object? extra}) =>
+      _open(location, () => super.push<T>(location, extra: extra));
+
+  @override
+  Future<T?> pushReplacement<T extends Object?>(
+    String location, {
+    Object? extra,
+  }) => _open(location, () => super.pushReplacement<T>(location, extra: extra));
+
+  @override
+  Future<T?> replace<T>(String location, {Object? extra}) =>
+      _open(location, () => super.replace<T>(location, extra: extra));
+
+  Future<T?> _open<T>(String location, Future<T?> Function() open) {
+    if (_leadsSomewhere(location)) return open();
+    go(home);
+    return Future.value();
+  }
+}
+
 /// [route] with every screen that lies on it.
 GoRoute _route(AppRoute route, GlobalKey<NavigatorState> root) => GoRoute(
   path: route.segment,
   parentNavigatorKey: route.place == RoutePlace.covering ? root : null,
   redirect: (context, state) =>
-      _screen(route, state) == null ? AppRoute.today.path : null,
-  builder: (context, state) => _screen(route, state)!,
+      _screen(route, state.pathParameters) == null ? AppRoute.today.path : null,
+  builder: (context, state) => _screen(route, state.pathParameters)!,
   routes: [
     for (final child in AppRoute.values)
       if (child.parent == route) _route(child, root),
@@ -148,8 +216,7 @@ GoRoute _route(AppRoute route, GlobalKey<NavigatorState> root) => GoRoute(
 );
 
 /// Null if a parameter in the path cannot be read.
-Widget? _screen(AppRoute route, GoRouterState state) {
-  final parameters = state.pathParameters;
+Widget? _screen(AppRoute route, Map<String, String> parameters) {
   switch (route) {
     case AppRoute.log:
       final day = _day(parameters['day']!);
@@ -161,7 +228,10 @@ Widget? _screen(AppRoute route, GoRouterState state) {
       final pattern = int.tryParse(parameters['pattern']!);
       return pattern == null ? null : PatternDetailScreen(pattern: pattern);
     case AppRoute.article:
-      return ArticleScreen(article: parameters['article']!);
+      final article = parameters['article']!;
+      return _articleName.hasMatch(article)
+          ? ArticleScreen(article: article)
+          : null;
     case AppRoute.today:
       return const TodayScreen();
     case AppRoute.calendar:
@@ -228,6 +298,8 @@ Widget? _screen(AppRoute route, GoRouterState state) {
       return const RestoreScreen();
   }
 }
+
+final _articleName = RegExp(r'^[a-z0-9-]+$');
 
 Day? _day(String text) {
   try {

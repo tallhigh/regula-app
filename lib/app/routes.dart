@@ -5,10 +5,8 @@ enum RoutePlace {
   /// The first screen of a tab.
   tab,
 
-  /// Inside a tab. The tab bar stays and the tab remembers the screen.
-  inTab,
-
-  /// Covers the tab bar. Leaving it shows the tab it was opened from.
+  /// Covers the tab bar, as every screen but the tabs does in the design.
+  /// Leaving it shows the tab and the screen it was opened from.
   covering,
 
   /// Part of the introduction. Only there until that is done.
@@ -22,8 +20,8 @@ enum RoutePlace {
 /// there is, see `lib/app/router.dart`.
 ///
 /// A path never carries health data. It holds a day, a row number or the name
-/// of a guide. Open a [RoutePlace.covering] screen with `context.push`, any
-/// other one with `context.go`.
+/// of a guide. Open a [RoutePlace.covering] screen with `context.push` and
+/// any other one with `context.go`.
 enum AppRoute {
   today('/', RoutePlace.tab),
   calendar('/calendar', RoutePlace.tab),
@@ -39,34 +37,33 @@ enum AppRoute {
   periodEdit('/period/:period', RoutePlace.covering),
   paywall('/plans', RoutePlace.covering),
 
-  // Opened from more than one tab, or from a covering screen.
   labels('/labels', RoutePlace.covering),
   report('/report', RoutePlace.covering),
   reportPreview('/report/preview', RoutePlace.covering),
 
   /// Use [patternOf].
-  patternDetail('/patterns/:pattern', RoutePlace.inTab),
+  patternDetail('/patterns/:pattern', RoutePlace.covering),
 
   /// Use [articleOf].
-  article('/guides/:article', RoutePlace.inTab),
+  article('/guides/:article', RoutePlace.covering),
 
-  trackedTopics('/settings/topics', RoutePlace.inTab),
-  reminder('/settings/reminder', RoutePlace.inTab),
-  language('/settings/language', RoutePlace.inTab),
-  appearance('/settings/appearance', RoutePlace.inTab),
-  weekStart('/settings/week-start', RoutePlace.inTab),
-  sources('/settings/sources', RoutePlace.inTab),
-  privacyPolicy('/settings/privacy-policy', RoutePlace.inTab),
-  reportProblem('/settings/report-problem', RoutePlace.inTab),
-  privacy('/settings/privacy', RoutePlace.inTab),
-  appLock('/settings/privacy/app-lock', RoutePlace.inTab),
-  otherPin('/settings/privacy/other-pin', RoutePlace.inTab),
-  lockTimeout('/settings/privacy/lock-timeout', RoutePlace.inTab),
-  backup('/settings/privacy/backup', RoutePlace.inTab),
-  restore('/settings/privacy/restore', RoutePlace.inTab),
-  csvExport('/settings/privacy/csv', RoutePlace.inTab),
-  autoDelete('/settings/privacy/auto-delete', RoutePlace.inTab),
-  deleteAll('/settings/privacy/delete-all', RoutePlace.inTab),
+  trackedTopics('/settings/topics', RoutePlace.covering),
+  reminder('/settings/reminder', RoutePlace.covering),
+  language('/settings/language', RoutePlace.covering),
+  appearance('/settings/appearance', RoutePlace.covering),
+  weekStart('/settings/week-start', RoutePlace.covering),
+  sources('/settings/sources', RoutePlace.covering),
+  privacyPolicy('/settings/privacy-policy', RoutePlace.covering),
+  reportProblem('/settings/report-problem', RoutePlace.covering),
+  privacy('/settings/privacy', RoutePlace.covering),
+  appLock('/settings/privacy/app-lock', RoutePlace.covering),
+  otherPin('/settings/privacy/other-pin', RoutePlace.covering),
+  lockTimeout('/settings/privacy/lock-timeout', RoutePlace.covering),
+  backup('/settings/privacy/backup', RoutePlace.covering),
+  restore('/settings/privacy/restore', RoutePlace.covering),
+  csvExport('/settings/privacy/csv', RoutePlace.covering),
+  autoDelete('/settings/privacy/auto-delete', RoutePlace.covering),
+  deleteAll('/settings/privacy/delete-all', RoutePlace.covering),
 
   welcome('/welcome', RoutePlace.welcome),
   welcomeTopics('/welcome/topics', RoutePlace.welcome),
@@ -88,15 +85,15 @@ enum AppRoute {
   /// [number] says nothing about the pattern. Its name would be a finding.
   static String patternOf(int number) => _fill(patternDetail, '$number');
 
-  /// [name] is the file name in `assets/guides`, without its ending.
-  static String articleOf(String name) =>
-      _fill(article, Uri.encodeComponent(name));
+  /// [name] is the file name in `assets/guides`, without its ending. Only
+  /// small letters, digits and `-` can be opened.
+  static String articleOf(String name) => _fill(article, name);
 
   static String _fill(AppRoute route, String value) =>
       route.path.replaceFirst(RegExp(r':\w+'), value);
 
   /// The screen below this one, null for the first one of a tab or of the
-  /// introduction. A link to a covering screen puts [today] below it.
+  /// introduction. A link puts it there, [today] if the path names none.
   AppRoute? get parent {
     if (place == RoutePlace.tab || this == welcome) return null;
     for (

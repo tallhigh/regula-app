@@ -23,7 +23,7 @@ void main() {
     app.session.open();
     await tester.pumpAndSettle();
     await app.tab(4);
-    await app.go(AppRoute.privacy.path);
+    await app.push(AppRoute.privacy.path);
     await app.push('/log/2026-12-22');
     await _swipe(tester);
     expect(find.byType(LogScreen), findsNothing);
