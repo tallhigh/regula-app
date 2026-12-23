@@ -71,7 +71,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
     private val folder = File(activity.noBackupFilesDir, "kv")
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        val reply = { value: Any? -> main.post { result.success(value) } }
+        val reply: (Any?) -> Unit = { value -> main.post { result.success(value) } }
         worker.execute {
             try {
                 handle(call, result, reply)
