@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/database_key.dart';
@@ -212,6 +213,8 @@ class SessionController extends Notifier<SessionState>
   @override
   SessionState build() {
     _device = ref.watch(sessionDeviceProvider);
+    // Both diaries are open for a moment, each with its own file.
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     RegulaDatabase? diary;
     listenSelf((_, next) => diary = next is SessionOpen ? next.diary : null);
     ref.onDispose(() {
