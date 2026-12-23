@@ -42,7 +42,8 @@ import javax.crypto.spec.GCMParameterSpec
  * unlocked; Android 12 to 14 can lose such keys, so the flag is not set there.
  *
  * The biometric item has its own key: strong biometrics for every use, no device
- * credential, invalidated when a new biometric is enrolled.
+ * credential, invalidated when a new biometric is enrolled. A new item gets a
+ * second file and key, so the old ones stay until the new item is stored.
  *
  * Errors carry a code only, never a value or a system message.
  */
@@ -51,11 +52,13 @@ class KeyVaultStore private constructor(private val activity: Activity) :
 
     companion object {
         private const val ITEM_KEY = "regula.vault"
-        private const val BIOMETRIC_KEY = "regula.vault.bio"
-        private const val BIOMETRIC_ITEM = "bio"
+        private val BIOMETRIC_ITEMS = listOf("bio", "bio2")
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12
         private const val TAG_BITS = 128
+
+        /** Sensors stop after about 30 seconds, but not every device reports it. */
+        private const val PROMPT_LIMIT_MS = 60_000L
 
         fun register(activity: Activity, messenger: BinaryMessenger) {
             MethodChannel(messenger, "regula/key_vault")
@@ -71,7 +74,16 @@ class KeyVaultStore private constructor(private val activity: Activity) :
     private val folder = File(activity.noBackupFilesDir, "kv")
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        val reply: (Any?) -> Unit = { value -> main.post { result.success(value) } }
+        val reply: (Any?) -> Unit = { value ->
+            main.post {
+                try {
+                    // Encodes, and so copies, before it returns.
+                    result.success(value)
+                } finally {
+                    wipe(value)
+                }
+            }
+        }
         worker.execute {
             try {
                 handle(call, result, reply)
@@ -81,6 +93,13 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                 val code = if (isDeviceLocked()) "locked" else "storage"
                 main.post { result.error(code, null, null) }
             }
+        }
+    }
+
+    private fun wipe(value: Any?) {
+        when (value) {
+            is ByteArray -> value.fill(0)
+            is Map<*, *> -> value.values.forEach(::wipe)
         }
     }
 
@@ -196,7 +215,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         if (Build.VERSION.SDK_INT >= 35) setUnlockedDeviceRequired(true)
     }
 
-    private fun createBiometricKey() = createKey(BIOMETRIC_KEY) {
+    private fun createBiometricKey(item: String) = createKey(biometricAlias(item)) {
         setUserAuthenticationRequired(true)
         setInvalidatedByBiometricEnrollment(true)
         // Before Android 11 the default is the same: every use, biometrics only.
@@ -262,22 +281,35 @@ class KeyVaultStore private constructor(private val activity: Activity) :
 
     private fun biometricState() = when {
         !canUseBiometrics() -> "unavailable"
-        exists(BIOMETRIC_ITEM) -> "enabled"
+        currentBiometricItem() != null -> "enabled"
         else -> "available"
     }
 
-    private fun deleteBiometric() {
-        delete(BIOMETRIC_ITEM)
-        keyStore.deleteEntry(BIOMETRIC_KEY)
+    private fun biometricAlias(item: String) = "regula.vault.$item"
+
+    /** Both exist only if deleting the old one failed. They open the same vault. */
+    private fun currentBiometricItem() =
+        BIOMETRIC_ITEMS.filter(::exists).maxByOrNull { File(folder, it).lastModified() }
+
+    private fun deleteBiometric() = BIOMETRIC_ITEMS.forEach(::deleteBiometric)
+
+    private fun deleteBiometric(item: String) {
+        delete(item)
+        keyStore.deleteEntry(biometricAlias(item))
     }
 
-    /** Clears the plain bytes on every way out: done, cancelled, refused or failed. */
+    /**
+     * Clears the plain bytes on every way out: done, cancelled, refused or failed.
+     * The old item is deleted only after the new one is stored and read back.
+     */
     private fun writeBiometric(call: MethodCall, reply: (Any?) -> Unit) {
         val bytes = call.argument<ByteArray>("bytes")!!
+        val old = currentBiometricItem()
+        val new = BIOMETRIC_ITEMS.first { it != old }
         val cipher = try {
             if (Build.VERSION.SDK_INT >= 28 && canUseBiometrics()) {
-                deleteBiometric()
-                newBiometricCipher()
+                deleteBiometric(new)
+                newBiometricCipher(new)
             } else {
                 null
             }
@@ -292,9 +324,10 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         prompt(call, cipher) { outcome ->
             try {
                 if (outcome == "done") {
-                    seal(BIOMETRIC_ITEM, cipher, bytes)
+                    seal(new, cipher, bytes)
+                    runCatching { old?.let(::deleteBiometric) }
                 } else {
-                    runCatching { deleteBiometric() }
+                    runCatching { deleteBiometric(new) }
                 }
             } finally {
                 bytes.fill(0)
@@ -303,8 +336,8 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         }
     }
 
-    private fun newBiometricCipher(): Cipher? = try {
-        encryptCipher(createBiometricKey())
+    private fun newBiometricCipher(item: String): Cipher? = try {
+        encryptCipher(createBiometricKey(item))
     } catch (_: GeneralSecurityException) {
         null
     } catch (_: ProviderException) {
@@ -316,10 +349,10 @@ class KeyVaultStore private constructor(private val activity: Activity) :
             reply(mapOf("outcome" to outcome, "bytes" to bytes))
 
         if (Build.VERSION.SDK_INT < 28) return finish("unavailable")
+        val item = currentBiometricItem() ?: return finish("invalidated")
         val cipher = try {
-            val key = key(BIOMETRIC_KEY)
-            if (key == null || !exists(BIOMETRIC_ITEM)) return finish("invalidated")
-            decryptCipher(key, BIOMETRIC_ITEM)
+            val key = key(biometricAlias(item)) ?: return finish("invalidated")
+            decryptCipher(key, item)
         } catch (_: KeyPermanentlyInvalidatedException) {
             return finish("invalidated")
         } catch (_: UnrecoverableKeyException) {
@@ -327,7 +360,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         }
         prompt(call, cipher) { outcome ->
             val bytes = if (outcome == "done") {
-                open(BIOMETRIC_ITEM, cipher, file(BIOMETRIC_ITEM).readFully())
+                open(item, cipher, file(item).readFully())
             } else {
                 null
             }
@@ -335,7 +368,10 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         }
     }
 
-    /** [done] runs once on the worker. Without it the caller would wait forever. */
+    /**
+     * [done] runs once on the worker, at the latest after [PROMPT_LIMIT_MS]. The
+     * vault does nothing else until then, not even check a PIN.
+     */
     @RequiresApi(28)
     @SuppressLint("MissingPermission")
     private fun prompt(call: MethodCall, cipher: Cipher, done: (String) -> Unit) {
@@ -368,7 +404,14 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                 },
             )
         }
+        val signal = CancellationSignal()
         main.post {
+            main.postDelayed({
+                if (!answered.get()) {
+                    signal.cancel()
+                    finish("cancelled")
+                }
+            }, PROMPT_LIMIT_MS)
             try {
                 BiometricPrompt.Builder(activity)
                     .setTitle(call.argument<String>("title")!!)
@@ -383,7 +426,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                     .build()
                     .authenticate(
                         BiometricPrompt.CryptoObject(cipher),
-                        CancellationSignal(),
+                        signal,
                         activity.mainExecutor,
                         callback,
                     )

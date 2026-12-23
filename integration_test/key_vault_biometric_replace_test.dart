@@ -49,13 +49,19 @@ void main() {
         expect(await store.biometricState(), BiometricState.enabled);
         expect(await read(), {3});
 
-        final watch = Stopwatch()..start();
-        final outcome = await write(5, 'bekle');
-        debugPrint(
-          'Yanıtsız pencere: ${outcome.name}, ${watch.elapsed.inSeconds} sn',
-        );
-        expect(outcome, isNot(BiometricOutcome.done));
-        expect(await read(), {3});
+        // Kasa sırası pencereyi bekler. Yanıtsız kalmamalı.
+        for (final ask in ['bekle', 'ana ekrana git']) {
+          final watch = Stopwatch()..start();
+          final outcome = await write(5, ask);
+          debugPrint(
+            'Yanıtsız pencere, $ask: ${outcome.name}, '
+            '${watch.elapsed.inSeconds} sn',
+          );
+          expect(outcome, isNot(BiometricOutcome.done));
+          expect(watch.elapsed, lessThan(const Duration(seconds: 65)));
+          expect(await store.biometricState(), BiometricState.enabled);
+          if (ask == 'bekle') expect(await read(), {3});
+        }
       }
 
       await store.deleteBiometric();
