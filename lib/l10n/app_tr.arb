@@ -1,5 +1,9 @@
 {
   "@@locale": "tr",
   "appTitle": "Regula",
-  "dayCount": "{count, plural, one{{count} gün} other{{count} gün}}"
+  "dayCount": "{count, plural, one{{count} gün} other{{count} gün}}",
+  "rulerRunning": "Döngünün {day}. günü, {bleedingDays, plural, =0{kanama kaydı yok} one{{bleedingDays} gün kanama} other{{bleedingDays} gün kanama}}.",
+  "rulerRunningExpected": "Döngünün {day}. günü, {bleedingDays, plural, =0{kanama kaydı yok} one{{bleedingDays} gün kanama} other{{bleedingDays} gün kanama}}, beklenen aralık {startDay}. ile {endDay}. gün arası.",
+  "rulerFinished": "Döngü uzunluğu {length}, {bleedingDays, plural, =0{kanama kaydı yok} one{{bleedingDays} gün kanama} other{{bleedingDays} gün kanama}}.",
+  "rulerFinishedFrom": "Döngü başlangıcı {startDate}, uzunluğu {length}, {bleedingDays, plural, =0{kanama kaydı yok} one{{bleedingDays} gün kanama} other{{bleedingDays} gün kanama}}."
 }

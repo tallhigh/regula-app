@@ -48,6 +48,10 @@ class CycleRulerData {
          'the expected range is outside the ruler',
        ),
        assert(
+         expectedRange == null || today != null,
+         'only a running cycle has an expected range',
+       ),
+       assert(
          symptoms.keys.every((day) => day >= 1 && day <= dayCount),
          'a symptom is outside the ruler',
        );
@@ -62,6 +66,7 @@ class CycleRulerData {
   /// Today's cycle day, or `null` for a finished cycle.
   final int? today;
 
+  /// `null` when predictions are off or there are too few cycles.
   final RulerExpectedRange? expectedRange;
 
   /// Symptom dots by cycle day.
