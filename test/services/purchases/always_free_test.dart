@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// records, history, the lock, backup and CSV.
 const _mayImport = <String>[
   'lib/domain/entitlement.dart',
+  'lib/features/labels/add_custom_label.dart',
   'lib/services/purchases/',
 ];
 

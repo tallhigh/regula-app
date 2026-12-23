@@ -240,5 +240,237 @@
   "durationDecrease": "Decrease by 15 minutes",
   "@durationDecrease": {
     "description": "Screen reader name of the minus button."
+  },
+  "labelGroupPain": "Pain",
+  "@labelGroupPain": {
+    "description": "Heading of a group of labels."
+  },
+  "labelGroupMood": "Mood",
+  "@labelGroupMood": {
+    "description": "Heading of a group of labels."
+  },
+  "labelGroupBody": "Body",
+  "@labelGroupBody": {
+    "description": "Heading of a group of labels."
+  },
+  "labelGroupDigestion": "Digestion",
+  "@labelGroupDigestion": {
+    "description": "Heading of a group of labels."
+  },
+  "labelGroupSkin": "Skin",
+  "@labelGroupSkin": {
+    "description": "Heading of a group of labels."
+  },
+  "labelGroupPcos": "PCOS",
+  "@labelGroupPcos": {
+    "description": "Heading of a group of labels. The name of a topic to track. Do not suggest that the user has the condition."
+  },
+  "labelGroupPmdd": "PMDD",
+  "@labelGroupPmdd": {
+    "description": "Heading of a group of labels. The name of a topic to track. Do not suggest that the user has the condition."
+  },
+  "labelGroupEndometriosis": "Endometriosis",
+  "@labelGroupEndometriosis": {
+    "description": "Heading of a group of labels. The name of a topic to track. Do not suggest that the user has the condition."
+  },
+  "labelGroupMigraine": "Migraine",
+  "@labelGroupMigraine": {
+    "description": "Heading of a group of labels. The name of a topic to track. Do not suggest that the user has the condition."
+  },
+  "labelGroupTrigger": "Triggers",
+  "@labelGroupTrigger": {
+    "description": "Heading of a group of labels. Things that may go along with a migraine. Do not claim a cause."
+  },
+  "labelGroupCustom": "My labels",
+  "@labelGroupCustom": {
+    "description": "Heading of a group of labels. Labels the user made."
+  },
+  "labelCramps": "Cramps",
+  "@labelCramps": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelLowerBackPain": "Lower back pain",
+  "@labelLowerBackPain": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelHeadache": "Headache",
+  "@labelHeadache": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelLegPain": "Leg pain",
+  "@labelLegPain": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelIrritability": "Irritability",
+  "@labelIrritability": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelMoodSwings": "Mood swings",
+  "@labelMoodSwings": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelLowMood": "Low mood",
+  "@labelLowMood": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelAnxiety": "Anxiety",
+  "@labelAnxiety": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelTearfulness": "Tearfulness",
+  "@labelTearfulness": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelFatigue": "Fatigue",
+  "@labelFatigue": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelBreastTenderness": "Breast tenderness",
+  "@labelBreastTenderness": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelTroubleSleeping": "Trouble sleeping",
+  "@labelTroubleSleeping": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelDizziness": "Dizziness",
+  "@labelDizziness": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelHotFlashes": "Hot flashes",
+  "@labelHotFlashes": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelBloating": "Bloating",
+  "@labelBloating": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelNausea": "Nausea",
+  "@labelNausea": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelConstipation": "Constipation",
+  "@labelConstipation": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelDiarrhea": "Diarrhea",
+  "@labelDiarrhea": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelFoodCravings": "Food cravings",
+  "@labelFoodCravings": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelOilySkin": "Oily skin",
+  "@labelOilySkin": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelDrySkin": "Dry skin",
+  "@labelDrySkin": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelItching": "Itching",
+  "@labelItching": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelAcne": "Acne",
+  "@labelAcne": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelHairGrowth": "Hair growth",
+  "@labelHairGrowth": {
+    "description": "Built-in label the user can record on a day. Short and neutral. On the face or body, not on the head."
+  },
+  "labelHairThinning": "Hair thinning",
+  "@labelHairThinning": {
+    "description": "Built-in label the user can record on a day. Short and neutral. On the head."
+  },
+  "labelSkinDarkening": "Darker skin patches",
+  "@labelSkinDarkening": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelTension": "Tension",
+  "@labelTension": {
+    "description": "Built-in label the user can record on a day. Short and neutral. Emotional, not in the muscles."
+  },
+  "labelHopelessness": "Hopelessness",
+  "@labelHopelessness": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelOverwhelm": "Feeling overwhelmed",
+  "@labelOverwhelm": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelTroubleConcentrating": "Trouble concentrating",
+  "@labelTroubleConcentrating": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelLessInterest": "Less interest in things",
+  "@labelLessInterest": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelPelvicPain": "Pelvic pain",
+  "@labelPelvicPain": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelBowelMovementPain": "Pain with bowel movements",
+  "@labelBowelMovementPain": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelUrinationPain": "Pain when passing urine",
+  "@labelUrinationPain": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelPainDuringSex": "Pain during sex",
+  "@labelPainDuringSex": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelMigraineAttack": "Migraine attack",
+  "@labelMigraineAttack": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelAura": "Aura",
+  "@labelAura": {
+    "description": "Built-in label the user can record on a day. Short and neutral. Visual or other signs that can come with a migraine."
+  },
+  "labelLightSensitivity": "Sensitivity to light",
+  "@labelLightSensitivity": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelSoundSensitivity": "Sensitivity to sound",
+  "@labelSoundSensitivity": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelStress": "Stress",
+  "@labelStress": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelShortSleep": "Little sleep",
+  "@labelShortSleep": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelSkippedMeal": "Skipped meal",
+  "@labelSkippedMeal": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelAlcohol": "Alcohol",
+  "@labelAlcohol": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelCaffeine": "Caffeine",
+  "@labelCaffeine": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelWeatherChange": "Weather change",
+  "@labelWeatherChange": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelTravel": "Travel",
+  "@labelTravel": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "labelIntenseExercise": "Intense exercise",
+  "@labelIntenseExercise": {
+    "description": "Built-in label the user can record on a day. Short and neutral."
   }
 }

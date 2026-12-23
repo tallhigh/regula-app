@@ -9,7 +9,30 @@ import 'package:regula/domain/day.dart';
 enum Bleeding { none, spotting, light, medium, heavy }
 
 /// What is recorded for a label. Stored by name.
-enum LabelKind { presence, severity, duration }
+enum LabelKind {
+  presence,
+
+  /// 1 to 3, always given.
+  severity,
+
+  /// No built-in label uses it.
+  duration,
+
+  /// The severity is always given, the duration can be missing.
+  severityAndDuration;
+
+  /// Whether a record of this kind may hold these values.
+  bool allows({required int? severity, required int? durationMinutes}) {
+    final needsSeverity =
+        this == LabelKind.severity || this == severityAndDuration;
+    final takesDuration = this == duration || this == severityAndDuration;
+    return (needsSeverity
+            ? severity != null && severity >= 1 && severity <= 3
+            : severity == null) &&
+        (durationMinutes == null ||
+            takesDuration && durationMinutes >= 0 && durationMinutes <= 1440);
+  }
+}
 
 /// Stored by name.
 enum MedicationKind { medication, supplement }
@@ -112,8 +135,8 @@ class DayLabel {
   const DayLabel({
     required this.day,
     required this.labelId,
-    required this.severity,
-    required this.durationMinutes,
+    this.severity,
+    this.durationMinutes,
   });
 
   final Day day;

@@ -110,7 +110,8 @@ class Labels extends Table {
   @override
   List<String> get customConstraints => [
     'CHECK (("key" IS NULL) <> (custom_name IS NULL))',
-    "CHECK (kind IN ('presence', 'severity', 'duration'))",
+    "CHECK (kind IN ('presence', 'severity', 'duration', "
+        "'severityAndDuration'))",
   ];
 }
 

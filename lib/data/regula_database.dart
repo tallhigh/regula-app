@@ -8,9 +8,12 @@ import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/database_key.dart';
 import 'package:regula/data/failure_interceptor.dart';
 import 'package:regula/data/tables.dart';
+import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_entries.dart';
 import 'package:regula/domain/period_rules.dart';
+import 'package:regula/domain/quick_labels.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/services/file_protection.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
@@ -499,6 +502,260 @@ class RegulaDatabase extends _$RegulaDatabase {
       medicationLogs: await (select(
         medicationLogs,
       )..where((t) => _within(t.day, days))).get(),
+    );
+  });
+
+  /// Fills the label list of a new diary and stores the chosen [topics].
+  ///
+  /// Runs once for each diary, at the end of the welcome screens. In a diary
+  /// that has a list it only does what [updateLabelCatalog] does.
+  Future<void> setUpLabels(Set<TrackingTopic> topics) => _run(() async {
+    if (await readTrackingTopics() != null) return _syncCatalog(const {});
+    await _syncCatalog(labelsOpenAtStart(topics).toSet());
+    await _writeTrackingTopics(topics);
+  });
+
+  /// Stores a new choice of topics after the setup.
+  ///
+  /// Opens every default label of a topic that was not chosen before, also one
+  /// the user closed and also above [maxOpenAtStart]. Closes nothing: a topic
+  /// that is no longer chosen leaves its labels as they are.
+  Future<void> changeTrackingTopics(Set<TrackingTopic> topics) =>
+      _run(() async {
+        final old = await readTrackingTopics();
+        if (old == null) return setUpLabels(topics);
+        await _syncCatalog(const {});
+        final opened = {
+          for (final topic in topics.difference(old))
+            for (final label in topic.defaults) label.name,
+        };
+        await (update(labels)..where((t) => t.key.isIn(opened))).write(
+          const LabelsCompanion(enabled: Value(true)),
+        );
+        await _writeTrackingTopics(topics);
+      });
+
+  Future<void> _writeTrackingTopics(Set<TrackingTopic> topics) => writeSetting(
+    _topicsKey,
+    [for (final topic in topics) topic.name].join(','),
+  );
+
+  /// Adds labels that are new in this app version. They start closed. Nothing
+  /// the user chose changes, and a label that is no longer built in stays.
+  ///
+  /// Runs after every opening. Before [setUpLabels] it does nothing.
+  Future<void> updateLabelCatalog() => _run(() async {
+    if (await readTrackingTopics() != null) await _syncCatalog(const {});
+  });
+
+  static const _topicsKey = 'tracking_topics';
+
+  /// Null before [setUpLabels]. Empty if the user chose no topic.
+  Future<Set<TrackingTopic>?> readTrackingTopics() async {
+    final names = (await readSetting(_topicsKey))?.split(',');
+    return names == null
+        ? null
+        : {
+            for (final topic in TrackingTopic.values)
+              if (names.contains(topic.name)) topic,
+          };
+  }
+
+  Future<void> _syncCatalog(Set<BuiltInLabel> open) async {
+    final stored = {for (final label in await readLabels()) ?label.key: label};
+    for (final label in BuiltInLabel.values) {
+      final old = stored[label.name];
+      if (old == null) {
+        await into(labels).insert(
+          LabelsCompanion.insert(
+            key: Value(label.name),
+            group: label.group.name,
+            kind: label.kind,
+            enabled: Value(open.contains(label)),
+            position: label.index,
+          ),
+        );
+      } else if (old.position != label.index || old.group != label.group.name) {
+        await (update(labels)..where((t) => t.id.equals(old.id))).write(
+          LabelsCompanion(
+            group: Value(label.group.name),
+            position: Value(label.index),
+          ),
+        );
+      }
+    }
+  }
+
+  /// All labels in screen order, closed ones too. Custom labels come last.
+  Future<List<Label>> readLabels() => _run(
+    () =>
+        (select(labels)..orderBy([
+              (t) => OrderingTerm(expression: t.key.isNull()),
+              (t) => OrderingTerm(expression: t.position),
+              (t) => OrderingTerm(expression: t.id),
+            ]))
+            .get(),
+  );
+
+  /// Adds a custom label, open and at the end of the list.
+  ///
+  /// [maxCustom] is how many custom labels there may be, null for no limit.
+  /// [reservedNames] are names that no custom label may have. Everything is
+  /// checked in the transaction that writes, so calls at the same time cannot
+  /// pass the limit or use a name twice.
+  ///
+  /// Screens call `addCustomLabel` in `lib/features/labels`, which knows both.
+  Future<CustomLabelResult> insertCustomLabel(
+    String name,
+    LabelKind kind, {
+    required int? maxCustom,
+    required Iterable<String> reservedNames,
+  }) => _run(() async {
+    final custom = await _customLabels();
+    if (maxCustom != null && custom.length >= maxCustom) {
+      return const CustomLabelLimitReached();
+    }
+    final clean = cleanLabelName(name);
+    final refused = _refuseName(clean, custom, reservedNames);
+    if (refused != null) return refused;
+    final label = await into(labels).insertReturning(
+      LabelsCompanion.insert(
+        customName: Value(clean),
+        group: LabelGroup.custom.name,
+        kind: kind,
+        position: custom.isEmpty ? 0 : custom.last.position + 1,
+      ),
+    );
+    return CustomLabelSaved(label);
+  });
+
+  /// Gives a custom label a new name, also on the days already recorded.
+  ///
+  /// No custom label may have one of [reservedNames]. Screens call
+  /// `renameCustomLabel` in `lib/features/labels`, which knows them.
+  Future<CustomLabelResult> updateCustomLabelName(
+    int id,
+    String name, {
+    required Iterable<String> reservedNames,
+  }) => _run(() async {
+    if ((await _label(id)).customName == null) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final clean = cleanLabelName(name);
+    final refused = _refuseName(clean, [
+      for (final label in await _customLabels())
+        if (label.id != id) label,
+    ], reservedNames);
+    if (refused != null) return refused;
+    await (update(labels)..where((t) => t.id.equals(id))).write(
+      LabelsCompanion(customName: Value(clean)),
+    );
+    return CustomLabelSaved(await _label(id));
+  });
+
+  /// Deletes a custom label that is not recorded on any day. One with records
+  /// can only be closed. This never depends on the plan.
+  Future<LabelDeletion> deleteCustomLabel(int id) => _run(() async {
+    if ((await _label(id)).customName == null) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final record =
+        await (select(dayLabels)
+              ..where((t) => t.labelId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
+    if (record != null) return const LabelHasRecords();
+    await (delete(labels)..where((t) => t.id.equals(id))).go();
+    return const LabelDeleted();
+  });
+
+  Future<List<Label>> _customLabels() async => [
+    for (final label in await readLabels())
+      if (label.customName != null) label,
+  ];
+
+  static CustomLabelResult? _refuseName(
+    String clean,
+    List<Label> others,
+    Iterable<String> reservedNames,
+  ) {
+    final problem = labelNameProblem(clean);
+    if (problem != null) return CustomLabelNameInvalid(problem);
+    return others
+            .map((label) => label.customName!)
+            .followedBy(reservedNames)
+            .any((taken) => isSameLabelName(taken, clean))
+        ? const CustomLabelNameTaken()
+        : null;
+  }
+
+  /// Opens or closes a label. The days it was recorded on stay as they are.
+  Future<void> setLabelEnabled(int id, {required bool enabled}) =>
+      _run(() async {
+        await _label(id);
+        await (update(labels)..where((t) => t.id.equals(id))).write(
+          LabelsCompanion(enabled: Value(enabled)),
+        );
+      });
+
+  Future<Label> _label(int id) async =>
+      await (select(labels)..where((t) => t.id.equals(id))).getSingleOrNull() ??
+      (throw const DatabaseFailure(DatabaseFailureKind.invalidInput));
+
+  /// Records a label on a day, or replaces its values there. The label can be
+  /// closed, so an older day stays editable.
+  ///
+  /// Values that do not fit the kind of the label are
+  /// [DatabaseFailureKind.invalidInput], see [LabelKind.allows].
+  Future<void> saveDayLabel(DayLabel record) => _run(() async {
+    final label = await _label(record.labelId);
+    if (!label.kind.allows(
+      severity: record.severity,
+      durationMinutes: record.durationMinutes,
+    )) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    await into(dayLabels).insertOnConflictUpdate(
+      DayLabelsCompanion.insert(
+        day: record.day,
+        labelId: record.labelId,
+        severity: Value(record.severity),
+        durationMinutes: Value(record.durationMinutes),
+      ),
+    );
+  });
+
+  /// Makes a label "not recorded" on a day. Does nothing if it already is.
+  Future<void> removeDayLabel(Day day, int labelId) => _run(
+    () => (delete(
+      dayLabels,
+    )..where((t) => t.day.equalsValue(day) & t.labelId.equals(labelId))).go(),
+  );
+
+  /// The labels recorded on a day, closed ones too.
+  Future<List<DayLabel>> readDayLabels(Day day) => _run(
+    () =>
+        (select(dayLabels)
+              ..where((t) => t.day.equalsValue(day))
+              ..orderBy([(t) => OrderingTerm(expression: t.labelId)]))
+            .get(),
+  );
+
+  /// See [quickLabels].
+  Future<List<Label>> readQuickLabels(Day today) => _run(() async {
+    final count = countAll();
+    final rows =
+        await (selectOnly(dayLabels)
+              ..addColumns([dayLabels.labelId, count])
+              ..where(_within(dayLabels.day, quickLabelDays(today)))
+              ..groupBy([dayLabels.labelId]))
+            .get();
+    return quickLabels(
+      labels: await readLabels(),
+      uses: {
+        for (final row in rows) row.read(dayLabels.labelId)!: row.read(count)!,
+      },
+      topics: await readTrackingTopics() ?? const {},
     );
   });
 
