@@ -1,0 +1,362 @@
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/data/database_failure.dart';
+import 'package:regula/data/regula_database.dart';
+import 'package:regula/domain/custom_labels.dart';
+import 'package:regula/domain/day.dart';
+import 'package:regula/domain/label_catalog.dart';
+import 'package:regula/domain/records.dart';
+
+import 'support.dart';
+
+void main() {
+  // The last test opens a file next to the diary in memory.
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+
+  late RegulaDatabase database;
+  final today = Day(2026, 12, 22);
+
+  setUp(() {
+    database = RegulaDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+  });
+
+  Future<Label> builtIn(BuiltInLabel label) async =>
+      (await database.readLabels()).singleWhere((l) => l.key == label.name);
+
+  Future<Label> custom(String name, [LabelKind kind = LabelKind.presence]) =>
+      database
+          .insertCustomLabel(name, kind)
+          .then((result) => (result as CustomLabelSaved).label);
+
+  Future<List<(int, String?, String?, bool, int)>> snapshot() async => [
+    for (final l in await database.readLabels())
+      (l.id, l.key, l.customName, l.enabled, l.position),
+  ];
+
+  group('setup', () {
+    test('writes the whole catalog, open for the chosen topics', () async {
+      const topics = {TrackingTopic.migraine, TrackingTopic.pcos};
+      expect(await database.readTrackingTopics(), isNull);
+      await database.setUpLabels(topics);
+      expect(await database.readTrackingTopics(), topics);
+
+      final labels = await database.readLabels();
+      expect(
+        [for (final l in labels) (l.key, l.group, l.kind)],
+        [for (final l in BuiltInLabel.values) (l.name, l.group.name, l.kind)],
+      );
+      expect(
+        {
+          for (final l in labels)
+            if (l.enabled) l.key,
+        },
+        {for (final l in labelsOpenAtStart(topics)) l.name},
+      );
+      expect(labels.where((l) => l.enabled), hasLength(14));
+    });
+
+    test('a second call changes nothing the user chose', () async {
+      await database.setUpLabels({});
+      expect(await database.readTrackingTopics(), isEmpty);
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      await database.setLabelEnabled(cramps.id, enabled: false);
+      await custom('x');
+      final before = await snapshot();
+
+      await database.setUpLabels({TrackingTopic.pmdd});
+      await database.updateLabelCatalog();
+      expect(await snapshot(), before);
+      expect(await database.readTrackingTopics(), isEmpty);
+    });
+
+    test('an update before the setup writes nothing', () async {
+      await database.updateLabelCatalog();
+      expect(await database.readLabels(), isEmpty);
+    });
+
+    test('a label new in this version is added, closed', () async {
+      await database.setUpLabels({});
+      final mine = await custom('x');
+      // As if the diary came from a version without the first label.
+      final old = await builtIn(BuiltInLabel.cramps);
+      await database.customStatement('DELETE FROM labels WHERE id = ${old.id}');
+      await database.customStatement(
+        'UPDATE labels SET position = position - 1 WHERE "key" IS NOT NULL',
+      );
+      final fatigue = await builtIn(BuiltInLabel.fatigue);
+      await database.setLabelEnabled(fatigue.id, enabled: false);
+
+      await database.updateLabelCatalog();
+      final labels = await database.readLabels();
+      expect(labels.map((l) => l.key), [
+        for (final l in BuiltInLabel.values) l.name,
+        null,
+      ]);
+      expect(labels.first.enabled, isFalse);
+      expect((await builtIn(BuiltInLabel.fatigue)).enabled, isFalse);
+      expect((await builtIn(BuiltInLabel.headache)).enabled, isTrue);
+      expect(labels.last.id, mine.id);
+    });
+
+    test('a label that is no longer built in keeps its records', () async {
+      await database.setUpLabels({});
+      final id = await database
+          .into(database.labels)
+          .insert(
+            LabelsCompanion.insert(
+              key: const Value('gone'),
+              group: 'gone',
+              kind: LabelKind.severity,
+              position: 3,
+            ),
+          );
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: id, severity: 2),
+      );
+      await database.updateLabelCatalog();
+      expect(
+        (await database.readLabels()).where((l) => l.key == 'gone').single.id,
+        id,
+      );
+      expect((await database.readDayLabels(today)).single.severity, 2);
+      expect(
+        (await database.readQuickLabels(today)).map((l) => l.id),
+        isNot(contains(id)),
+      );
+    });
+
+    test('an unknown topic from a newer version is ignored', () async {
+      await database.setUpLabels({TrackingTopic.pcos});
+      await database.writeSetting('tracking_topics', 'pcos,other');
+      expect(await database.readTrackingTopics(), {TrackingTopic.pcos});
+    });
+  });
+
+  group('custom labels', () {
+    test('are open, in the order they were added, after the others', () async {
+      await database.setUpLabels({});
+      await custom(' Soğuk  hava ');
+      await custom('Ofis günü', LabelKind.severityAndDuration);
+      final last = (await database.readLabels()).sublist(
+        BuiltInLabel.values.length,
+      );
+      expect(
+        [for (final l in last) (l.customName, l.key, l.kind, l.enabled)],
+        [
+          ('Soğuk hava', null, LabelKind.presence, true),
+          ('Ofis günü', null, LabelKind.severityAndDuration, true),
+        ],
+      );
+      expect(last.map((l) => l.group).toSet(), {LabelGroup.custom.name});
+    });
+
+    test('a bad or a taken name writes nothing', () async {
+      final label = await custom('Işık');
+      final other = await custom('b');
+      await database.setLabelEnabled(label.id, enabled: false);
+      final before = await snapshot();
+      for (final (name, problem) in [
+        (' ', LabelNameProblem.empty),
+        ('a' * 31, LabelNameProblem.tooLong),
+      ]) {
+        for (final result in [
+          await database.insertCustomLabel(name, LabelKind.presence),
+          await database.updateCustomLabelName(other.id, name),
+        ]) {
+          expect((result as CustomLabelNameInvalid).problem, problem);
+        }
+      }
+      expect(
+        await database.insertCustomLabel(' IŞIK', LabelKind.severity),
+        isA<CustomLabelNameTaken>(),
+      );
+      expect(
+        await database.updateCustomLabelName(other.id, 'ışık'),
+        isA<CustomLabelNameTaken>(),
+      );
+      expect(await snapshot(), before);
+    });
+
+    test('a new name keeps the records and can differ only in case', () async {
+      final label = await custom('ofis');
+      await database.saveDayLabel(DayLabel(day: today, labelId: label.id));
+      final result = await database.updateCustomLabelName(label.id, ' Ofis ');
+      expect((result as CustomLabelSaved).label.customName, 'Ofis');
+      expect((await database.readDayLabels(today)).single.labelId, label.id);
+    });
+
+    test('a built-in or a missing label cannot be renamed', () async {
+      await database.setUpLabels({});
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      for (final id in [cramps.id, 9999]) {
+        await expectLater(
+          database.updateCustomLabelName(id, 'x'),
+          throwsFailure(DatabaseFailureKind.invalidInput),
+        );
+      }
+    });
+  });
+
+  group('day records', () {
+    test('are written, replaced and removed', () async {
+      await database.setUpLabels({});
+      final headache = await builtIn(BuiltInLabel.headache);
+      final acne = await builtIn(BuiltInLabel.acne);
+      await database.saveDayLabel(
+        DayLabel(
+          day: today,
+          labelId: headache.id,
+          severity: 3,
+          durationMinutes: 90,
+        ),
+      );
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: acne.id, severity: 1),
+      );
+      // The duration goes back to "not recorded", not to zero.
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: headache.id, severity: 2),
+      );
+      expect(
+        [
+          for (final r in await database.readDayLabels(today))
+            (r.labelId, r.severity, r.durationMinutes),
+        ],
+        [(headache.id, 2, null), (acne.id, 1, null)],
+      );
+      await database.removeDayLabel(today, headache.id);
+      await database.removeDayLabel(today, headache.id);
+      expect((await database.readDayLabels(today)).single.labelId, acne.id);
+      expect(await database.readDayLabels(today.addDays(1)), isEmpty);
+    });
+
+    test('that do not fit the kind are refused', () async {
+      await database.setUpLabels({});
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      final stress = await builtIn(BuiltInLabel.stress);
+      for (final record in [
+        DayLabel(day: today, labelId: cramps.id),
+        DayLabel(day: today, labelId: cramps.id, severity: 4),
+        DayLabel(
+          day: today,
+          labelId: cramps.id,
+          severity: 1,
+          durationMinutes: 5,
+        ),
+        DayLabel(day: today, labelId: stress.id, severity: 1),
+        DayLabel(day: today, labelId: 9999),
+      ]) {
+        await expectLater(
+          database.saveDayLabel(record),
+          throwsFailure(DatabaseFailureKind.invalidInput),
+        );
+      }
+      expect(await database.readDayLabels(today), isEmpty);
+    });
+
+    test('of a closed label stay readable and editable', () async {
+      await database.setUpLabels({});
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: cramps.id, severity: 2),
+      );
+      await database.setLabelEnabled(cramps.id, enabled: false);
+      expect((await database.readDayLabels(today)).single.severity, 2);
+      expect(
+        (await database.readMonth(2026, 12)).dayLabels.single.labelId,
+        cramps.id,
+      );
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: cramps.id, severity: 3),
+      );
+      await database.setLabelEnabled(cramps.id, enabled: true);
+      expect((await database.readDayLabels(today)).single.severity, 3);
+    });
+
+    test('opening a label that does not exist fails', () async {
+      await expectLater(
+        database.setLabelEnabled(1, enabled: true),
+        throwsFailure(DatabaseFailureKind.invalidInput),
+      );
+    });
+  });
+
+  group('quick labels', () {
+    Future<List<String?>> quick() async => [
+      for (final l in await database.readQuickLabels(today))
+        l.key ?? l.customName,
+    ];
+
+    test('count the last 30 days with today, not the days around', () async {
+      await database.setUpLabels({});
+      expect(await quick(), ['cramps', 'fatigue', 'headache']);
+
+      Future<void> record(BuiltInLabel label, Iterable<Day> days) async {
+        final id = (await builtIn(label)).id;
+        for (final day in days) {
+          await database.saveDayLabel(
+            DayLabel(day: day, labelId: id, severity: 1),
+          );
+        }
+      }
+
+      final first = today.addDays(-29);
+      // Two days inside, on both edges.
+      await record(BuiltInLabel.acne, [first, today]);
+      // Many days, one inside.
+      await record(BuiltInLabel.bloating, [
+        for (var i = 0; i < 10; i++) first.addDays(-i),
+        today.addDays(1),
+        today.addDays(2),
+      ]);
+      // Only outside.
+      await record(BuiltInLabel.lowerBackPain, [
+        first.addDays(-1),
+        today.addDays(1),
+      ]);
+      expect(await quick(), ['acne', 'bloating', 'cramps']);
+
+      await database.setLabelEnabled(
+        (await builtIn(BuiltInLabel.acne)).id,
+        enabled: false,
+      );
+      expect(await quick(), ['bloating', 'cramps', 'fatigue']);
+    });
+
+    test('use the stored topics', () async {
+      await database.setUpLabels({TrackingTopic.endometriosis});
+      expect(await quick(), ['pelvicPain', 'cramps', 'lowerBackPain']);
+    });
+
+    test('are empty before the setup', () async {
+      expect(await quick(), isEmpty);
+    });
+  });
+
+  test('labels and records survive closing the encrypted file', () async {
+    final file = tempDatabaseFile();
+    final first = await RegulaDatabase.open(file, testKey());
+    await first.setUpLabels({TrackingTopic.migraine});
+    final saved = await first.insertCustomLabel(
+      'x',
+      LabelKind.severityAndDuration,
+    ) as CustomLabelSaved;
+    await first.saveDayLabel(
+      DayLabel(
+        day: today,
+        labelId: saved.label.id,
+        severity: 1,
+        durationMinutes: 0,
+      ),
+    );
+    await first.close();
+
+    final again = await RegulaDatabase.open(file, testKey());
+    addTearDown(again.close);
+    expect((await again.readLabels()).last.customName, 'x');
+    expect((await again.readDayLabels(today)).single.durationMinutes, 0);
+    expect(await again.readTrackingTopics(), {TrackingTopic.migraine});
+  });
+}

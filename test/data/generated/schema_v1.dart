@@ -391,7 +391,7 @@ class Labels extends Table with TableInfo {
   @override
   List<String> get customConstraints => const [
     'CHECK (("key" IS NULL) <> (custom_name IS NULL))',
-    'CHECK (kind IN (\'presence\', \'severity\', \'duration\'))',
+    'CHECK (kind IN (\'presence\', \'severity\', \'duration\', \'severityAndDuration\'))',
   ];
   @override
   bool get dontWriteConstraints => true;

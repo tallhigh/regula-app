@@ -414,7 +414,7 @@
         "without_rowid": false,
         "constraints": [
           "CHECK ((\"key\" IS NULL) <> (custom_name IS NULL))",
-          "CHECK (kind IN ('presence', 'severity', 'duration'))"
+          "CHECK (kind IN ('presence', 'severity', 'duration', 'severityAndDuration'))"
         ],
         "strict": true
       }
@@ -790,7 +790,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"labels\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"key\" TEXT NULL UNIQUE, \"custom_name\" TEXT NULL, \"group\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"enabled\" IN (0, 1)), \"position\" INTEGER NOT NULL, CHECK ((\"key\" IS NULL) <> (custom_name IS NULL)), CHECK (kind IN ('presence', 'severity', 'duration'))) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"labels\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"key\" TEXT NULL UNIQUE, \"custom_name\" TEXT NULL, \"group\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"enabled\" INTEGER NOT NULL DEFAULT 1 CHECK (\"enabled\" IN (0, 1)), \"position\" INTEGER NOT NULL, CHECK ((\"key\" IS NULL) <> (custom_name IS NULL)), CHECK (kind IN ('presence', 'severity', 'duration', 'severityAndDuration'))) STRICT;"
         }
       ]
     },
