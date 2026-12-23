@@ -102,8 +102,16 @@ class PeriodDays extends Table with TableInfo {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumn<int> entry = GeneratedColumn<int>(
+    'entry',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
   @override
-  List<GeneratedColumn> get $columns => [day];
+  List<GeneratedColumn> get $columns => [day, entry];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override

@@ -258,13 +258,40 @@ class $PeriodDaysTable extends PeriodDays
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<Day>($PeriodDaysTable.$converterday);
+  static const VerificationMeta _entryMeta = const VerificationMeta('entry');
   @override
-  List<GeneratedColumn> get $columns => [day];
+  late final GeneratedColumn<int> entry = GeneratedColumn<int>(
+    'entry',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, entry];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
   static const String $name = 'period_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PeriodDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entry')) {
+      context.handle(
+        _entryMeta,
+        entry.isAcceptableOrUnknown(data['entry']!, _entryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryMeta);
+    }
+    return context;
+  }
+
   @override
   Set<GeneratedColumn> get $primaryKey => {day};
   @override
@@ -277,6 +304,10 @@ class $PeriodDaysTable extends PeriodDays
           data['${effectivePrefix}day'],
         )!,
       ),
+      entry: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}entry'],
+      )!,
     );
   }
 
@@ -292,28 +323,39 @@ class $PeriodDaysTable extends PeriodDays
 
 class PeriodDaysCompanion extends UpdateCompanion<PeriodDay> {
   final Value<Day> day;
+  final Value<int> entry;
   final Value<int> rowid;
   const PeriodDaysCompanion({
     this.day = const Value.absent(),
+    this.entry = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PeriodDaysCompanion.insert({
     required Day day,
+    required int entry,
     this.rowid = const Value.absent(),
-  }) : day = Value(day);
+  }) : day = Value(day),
+       entry = Value(entry);
   static Insertable<PeriodDay> custom({
     Expression<String>? day,
+    Expression<int>? entry,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (day != null) 'day': day,
+      if (entry != null) 'entry': entry,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  PeriodDaysCompanion copyWith({Value<Day>? day, Value<int>? rowid}) {
+  PeriodDaysCompanion copyWith({
+    Value<Day>? day,
+    Value<int>? entry,
+    Value<int>? rowid,
+  }) {
     return PeriodDaysCompanion(
       day: day ?? this.day,
+      entry: entry ?? this.entry,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -326,6 +368,9 @@ class PeriodDaysCompanion extends UpdateCompanion<PeriodDay> {
         $PeriodDaysTable.$converterday.toSql(day.value),
       );
     }
+    if (entry.present) {
+      map['entry'] = Variable<int>(entry.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -336,6 +381,7 @@ class PeriodDaysCompanion extends UpdateCompanion<PeriodDay> {
   String toString() {
     return (StringBuffer('PeriodDaysCompanion(')
           ..write('day: $day, ')
+          ..write('entry: $entry, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1971,10 +2017,12 @@ typedef $$PeriodsTableProcessedTableManager =
     >;
 typedef $$PeriodDaysTableCreateCompanionBuilder = PeriodDaysCompanion Function({
   required Day day,
+  required int entry,
   Value<int> rowid,
 });
 typedef $$PeriodDaysTableUpdateCompanionBuilder = PeriodDaysCompanion Function({
   Value<Day> day,
+  Value<int> entry,
   Value<int> rowid,
 });
 
@@ -1992,6 +2040,11 @@ class $$PeriodDaysTableFilterComposer
         column: $table.day,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get entry => $composableBuilder(
+    column: $table.entry,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$PeriodDaysTableOrderingComposer
@@ -2007,6 +2060,11 @@ class $$PeriodDaysTableOrderingComposer
     column: $table.day,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get entry => $composableBuilder(
+    column: $table.entry,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PeriodDaysTableAnnotationComposer
@@ -2020,6 +2078,9 @@ class $$PeriodDaysTableAnnotationComposer
   });
   GeneratedColumnWithTypeConverter<Day, String> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get entry =>
+      $composableBuilder(column: $table.entry, builder: (column) => column);
 }
 
 class $$PeriodDaysTableTableManager
@@ -2053,12 +2114,19 @@ class $$PeriodDaysTableTableManager
               $$PeriodDaysTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<Day> day = const Value.absent(),
+            Value<int> entry = const Value.absent(),
             Value<int> rowid = const Value.absent(),
-          }) => PeriodDaysCompanion(day: day, rowid: rowid),
-          createCompanionCallback: ({
-            required Day day,
-            Value<int> rowid = const Value.absent(),
-          }) => PeriodDaysCompanion.insert(day: day, rowid: rowid),
+          }) => PeriodDaysCompanion(day: day, entry: entry, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required Day day,
+                required int entry,
+                Value<int> rowid = const Value.absent(),
+              }) => PeriodDaysCompanion.insert(
+                day: day,
+                entry: entry,
+                rowid: rowid,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

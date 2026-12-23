@@ -35,19 +35,14 @@ List<DayRange> periodRanges({
   return ranges;
 }
 
-/// Widens [range] step by step over the days that [reaches] accepts, with at
-/// most one other day in between. A day that [stops] accepts ends the walk.
-DayRange widenRange(
-  DayRange range, {
-  required bool Function(Day) reaches,
-  bool Function(Day)? stops,
-}) {
+/// Widens [range] over all period days connected to it. Days outside the
+/// result cannot be affected by a change inside [range].
+DayRange connectedRange(DayRange range, bool Function(Day) isPeriodDay) {
   Day walk(Day from, int direction) {
     var edge = from;
     for (var step = 1; step <= periodReach; step++) {
       final day = edge.addDays(direction * step);
-      if (stops?.call(day) ?? false) break;
-      if (reaches(day)) {
+      if (isPeriodDay(day)) {
         edge = day;
         step = 0;
       }

@@ -39,6 +39,7 @@ class Periods extends Table {
 @UseRowClass(PeriodDay)
 class PeriodDays extends Table {
   TextColumn get day => text().map(const DayConverter())();
+  IntColumn get entry => integer()();
 
   @override
   Set<Column> get primaryKey => {day};

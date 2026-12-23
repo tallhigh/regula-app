@@ -39,9 +39,12 @@ class Period {
 /// A day the user entered as a period day by hand. It says nothing about how
 /// strong the bleeding was.
 class PeriodDay {
-  const PeriodDay({required this.day});
+  const PeriodDay({required this.day, required this.entry});
 
   final Day day;
+
+  /// Days entered together share a number.
+  final int entry;
 }
 
 class DayLog {
