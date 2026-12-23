@@ -1160,5 +1160,202 @@
   "todayLoading": "Opening your diary",
   "@todayLoading": {
     "description": "Shown on Today only if reading the diary takes a while."
+  },
+  "lockEnterPin": "Enter PIN",
+  "@lockEnterPin": {
+    "description": "Heading of the lock screen."
+  },
+  "lockChecking": "Checking the PIN",
+  "@lockChecking": {
+    "description": "Shown instead of lockEnterPin while the PIN is tried. The same for every PIN."
+  },
+  "lockWrongPin": "Wrong PIN. Try again.",
+  "@lockWrongPin": {
+    "description": "Shown after any PIN that opens nothing."
+  },
+  "lockOpenFailed": "The diary could not be opened. Try again.",
+  "@lockOpenFailed": {
+    "description": "Shown when the diary cannot be opened for another reason than the PIN."
+  },
+  "lockConfirm": "Confirm",
+  "@lockConfirm": {
+    "description": "Screen reader name of the key that hands in the PIN."
+  },
+  "lockUseBiometrics": "Open with {method}",
+  "@lockUseBiometrics": {
+    "description": "Screen reader name of the key for face or finger. method is faceId or biometrics.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "lockBiometricsBusy": "{method} cannot be used right now. Enter your PIN.",
+  "@lockBiometricsBusy": {
+    "description": "Shown when the system does not read the face or finger for a while.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "lockBiometricsChanged": "The face or fingerprint on this phone has changed. Enter your PIN.",
+  "@lockBiometricsChanged": {
+    "description": "Shown when the stored face or finger is no longer valid."
+  },
+  "pinWaitTitle": "Wait a moment",
+  "@pinWaitTitle": {
+    "description": "Heading in place of lockEnterPin during the waiting time."
+  },
+  "pinWaitBody": "After several wrong tries there is a short break. Time left:",
+  "@pinWaitBody": {
+    "description": "Above the time that is left, for example 0:30."
+  },
+  "pinWaitSpoken": "{minutes, plural, =0{} one{{minutes} minute } other{{minutes} minutes }}{seconds, plural, one{{seconds} second} other{{seconds} seconds}}",
+  "@pinWaitSpoken": {
+    "description": "The time that is left, for the screen reader.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "pinChange": "Change PIN",
+  "@pinChange": {
+    "description": "Row in the settings and title of its screen."
+  },
+  "pinCurrent": "Enter your current PIN",
+  "@pinCurrent": {
+    "description": "Heading before a PIN is changed."
+  },
+  "pinCurrentWrong": "The current PIN is wrong. Try again.",
+  "@pinCurrentWrong": {
+    "description": "Shown when the PIN could not be changed because of that."
+  },
+  "pinNew": "Enter your new PIN",
+  "@pinNew": {
+    "description": "Heading when a new PIN is chosen."
+  },
+  "pinNotUsable": "This PIN cannot be used. Choose another one.",
+  "@pinNotUsable": {
+    "description": "Shown when a new PIN is refused. Never says why."
+  },
+  "pinChanged": "Your PIN has changed",
+  "@pinChanged": {
+    "description": "Heading after the PIN was changed."
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Button that leaves a screen whose task is finished."
+  },
+  "settingOn": "On",
+  "@settingOn": {
+    "description": "Value of a setting row."
+  },
+  "settingOff": "Off",
+  "@settingOff": {
+    "description": "Value of a setting row."
+  },
+  "otherPinHeading": "If someone forces you, open another diary",
+  "@otherPinHeading": {
+    "description": "Heading of the screen about the decoy PIN."
+  },
+  "otherPinReal": "Real PIN",
+  "@otherPinReal": {
+    "description": "Title of the first of two example cards."
+  },
+  "otherPinRealDetail": "Your diary",
+  "@otherPinRealDetail": {
+    "description": "Below otherPinReal."
+  },
+  "otherPinRealDrawing": "Filled diary",
+  "@otherPinRealDrawing": {
+    "description": "Screen reader name of the drawing below otherPinReal."
+  },
+  "otherPinDetail": "Empty, separate diary",
+  "@otherPinDetail": {
+    "description": "On the second example card, below screenOtherPin."
+  },
+  "otherPinDrawing": "Empty diary",
+  "@otherPinDrawing": {
+    "description": "Screen reader name of the drawing on the second example card."
+  },
+  "otherPinHiddenTitle": "Real records stay hidden",
+  "@otherPinHiddenTitle": {
+    "description": "Explains the decoy PIN."
+  },
+  "otherPinHiddenBody": "Nothing there hints at a second diary.",
+  "@otherPinHiddenBody": {
+    "description": "Below otherPinHiddenTitle."
+  },
+  "otherPinKeysTitle": "Both diaries are encrypted separately",
+  "@otherPinKeysTitle": {
+    "description": "Explains the decoy PIN."
+  },
+  "otherPinKeysBody": "The key of one does not open the other.",
+  "@otherPinKeysBody": {
+    "description": "Below otherPinKeysTitle."
+  },
+  "otherPinBiometricsTitle": "{method} opens the real diary",
+  "@otherPinBiometricsTitle": {
+    "description": "Explains the decoy PIN. method is faceId or biometrics.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "otherPinBiometricsBody": "With a decoy PIN we suggest asking only for the PIN.",
+  "@otherPinBiometricsBody": {
+    "description": "Below otherPinBiometricsTitle."
+  },
+  "otherPinOnlyPin": "Ask only for the PIN",
+  "@otherPinOnlyPin": {
+    "description": "Switch that turns off face and finger together with the new decoy PIN."
+  },
+  "otherPinOnlyPinDetail": "{method} is turned off",
+  "@otherPinOnlyPinDetail": {
+    "description": "Below otherPinOnlyPin.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "otherPinSet": "Set decoy PIN",
+  "@otherPinSet": {
+    "description": "Button that starts the setup."
+  },
+  "otherPinChange": "Change decoy PIN",
+  "@otherPinChange": {
+    "description": "The same button when there is a decoy PIN."
+  },
+  "otherPinEnter": "Choose digits for the decoy PIN",
+  "@otherPinEnter": {
+    "description": "Heading when the decoy PIN is chosen."
+  },
+  "otherPinNotUsable": "This PIN cannot be used. Choose another one. A decoy PIN needs an app PIN first, and the two must differ.",
+  "@otherPinNotUsable": {
+    "description": "Shown when a decoy PIN is refused, always this same text. Must not say which reason it was."
+  },
+  "otherPinDone": "The decoy PIN is set",
+  "@otherPinDone": {
+    "description": "Heading after the decoy PIN was set or changed."
+  },
+  "biometricsStillOnTitle": "{method} could not be turned off",
+  "@biometricsStillOnTitle": {
+    "description": "After the decoy PIN was set.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "biometricsStillOnBody": "The decoy PIN is set all the same.",
+  "@biometricsStillOnBody": {
+    "description": "Below biometricsStillOnTitle."
   }
 }

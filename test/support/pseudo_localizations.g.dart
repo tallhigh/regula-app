@@ -739,4 +739,133 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get todayLoading => pseudo(super.todayLoading);
+
+  @override
+  String get lockEnterPin => pseudo(super.lockEnterPin);
+
+  @override
+  String get lockChecking => pseudo(super.lockChecking);
+
+  @override
+  String get lockWrongPin => pseudo(super.lockWrongPin);
+
+  @override
+  String get lockOpenFailed => pseudo(super.lockOpenFailed);
+
+  @override
+  String get lockConfirm => pseudo(super.lockConfirm);
+
+  @override
+  String lockUseBiometrics(String method) =>
+      pseudo(super.lockUseBiometrics(method));
+
+  @override
+  String lockBiometricsBusy(String method) =>
+      pseudo(super.lockBiometricsBusy(method));
+
+  @override
+  String get lockBiometricsChanged => pseudo(super.lockBiometricsChanged);
+
+  @override
+  String get pinWaitTitle => pseudo(super.pinWaitTitle);
+
+  @override
+  String get pinWaitBody => pseudo(super.pinWaitBody);
+
+  @override
+  String pinWaitSpoken(int minutes, int seconds) =>
+      pseudo(super.pinWaitSpoken(minutes, seconds));
+
+  @override
+  String get pinChange => pseudo(super.pinChange);
+
+  @override
+  String get pinCurrent => pseudo(super.pinCurrent);
+
+  @override
+  String get pinCurrentWrong => pseudo(super.pinCurrentWrong);
+
+  @override
+  String get pinNew => pseudo(super.pinNew);
+
+  @override
+  String get pinNotUsable => pseudo(super.pinNotUsable);
+
+  @override
+  String get pinChanged => pseudo(super.pinChanged);
+
+  @override
+  String get done => pseudo(super.done);
+
+  @override
+  String get settingOn => pseudo(super.settingOn);
+
+  @override
+  String get settingOff => pseudo(super.settingOff);
+
+  @override
+  String get otherPinHeading => pseudo(super.otherPinHeading);
+
+  @override
+  String get otherPinReal => pseudo(super.otherPinReal);
+
+  @override
+  String get otherPinRealDetail => pseudo(super.otherPinRealDetail);
+
+  @override
+  String get otherPinRealDrawing => pseudo(super.otherPinRealDrawing);
+
+  @override
+  String get otherPinDetail => pseudo(super.otherPinDetail);
+
+  @override
+  String get otherPinDrawing => pseudo(super.otherPinDrawing);
+
+  @override
+  String get otherPinHiddenTitle => pseudo(super.otherPinHiddenTitle);
+
+  @override
+  String get otherPinHiddenBody => pseudo(super.otherPinHiddenBody);
+
+  @override
+  String get otherPinKeysTitle => pseudo(super.otherPinKeysTitle);
+
+  @override
+  String get otherPinKeysBody => pseudo(super.otherPinKeysBody);
+
+  @override
+  String otherPinBiometricsTitle(String method) =>
+      pseudo(super.otherPinBiometricsTitle(method));
+
+  @override
+  String get otherPinBiometricsBody => pseudo(super.otherPinBiometricsBody);
+
+  @override
+  String get otherPinOnlyPin => pseudo(super.otherPinOnlyPin);
+
+  @override
+  String otherPinOnlyPinDetail(String method) =>
+      pseudo(super.otherPinOnlyPinDetail(method));
+
+  @override
+  String get otherPinSet => pseudo(super.otherPinSet);
+
+  @override
+  String get otherPinChange => pseudo(super.otherPinChange);
+
+  @override
+  String get otherPinEnter => pseudo(super.otherPinEnter);
+
+  @override
+  String get otherPinNotUsable => pseudo(super.otherPinNotUsable);
+
+  @override
+  String get otherPinDone => pseudo(super.otherPinDone);
+
+  @override
+  String biometricsStillOnTitle(String method) =>
+      pseudo(super.biometricsStillOnTitle(method));
+
+  @override
+  String get biometricsStillOnBody => pseudo(super.biometricsStillOnBody);
 }
