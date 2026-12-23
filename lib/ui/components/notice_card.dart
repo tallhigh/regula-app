@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -40,15 +39,18 @@ class NoticeCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: RegulaText.body.tinted(
-                        colors.ink,
-                        weight: FontWeight.w600,
+                      style: RegulaText.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.ink,
                       ),
                     ),
                   ),
                 ],
               ),
-              Text(body, style: RegulaText.bodySmall.tinted(colors.ink)),
+              Text(
+                body,
+                style: RegulaText.bodySmall.copyWith(color: colors.ink),
+              ),
             ],
           ),
         ),

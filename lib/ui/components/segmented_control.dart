@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/option_grid.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -28,7 +27,10 @@ class SegmentedControl<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final entries = segments.entries.toList();
-    final style = RegulaText.body.tinted(colors.ink, weight: FontWeight.w600);
+    final style = RegulaText.body.copyWith(
+      fontWeight: FontWeight.w600,
+      color: colors.ink,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.card,
@@ -55,7 +57,9 @@ class SegmentedControl<T extends Object> extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: style.tinted(selected ? colors.onBtn : colors.ink),
+                style: style.copyWith(
+                  color: selected ? colors.onBtn : colors.ink,
+                ),
               ),
             );
           },

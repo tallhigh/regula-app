@@ -18,6 +18,9 @@ abstract final class RegulaFonts {
 ///
 /// Styles carry no color. Text inherits `ink` from the theme, any other color
 /// comes from `context.colors`.
+///
+/// Every style sets its letter spacing. Left open, it would come from the
+/// Material text styles, which are not zero.
 abstract final class RegulaText {
   /// The cycle day number.
   static const TextStyle display = TextStyle(
@@ -37,6 +40,7 @@ abstract final class RegulaText {
     fontSize: 44,
     fontWeight: FontWeight.w600,
     height: 1,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -58,6 +62,7 @@ abstract final class RegulaText {
     fontSize: 24,
     fontWeight: FontWeight.w600,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -68,6 +73,7 @@ abstract final class RegulaText {
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -78,6 +84,7 @@ abstract final class RegulaText {
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -88,6 +95,7 @@ abstract final class RegulaText {
     fontSize: 17,
     fontWeight: FontWeight.w600,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -98,6 +106,7 @@ abstract final class RegulaText {
     fontSize: 17,
     fontWeight: FontWeight.w400,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -108,6 +117,7 @@ abstract final class RegulaText {
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -118,6 +128,7 @@ abstract final class RegulaText {
     fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -128,6 +139,7 @@ abstract final class RegulaText {
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -138,6 +150,7 @@ abstract final class RegulaText {
     fontSize: 13,
     fontWeight: FontWeight.w500,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
@@ -148,6 +161,7 @@ abstract final class RegulaText {
     fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 }

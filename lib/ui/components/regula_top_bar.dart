@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
@@ -41,14 +40,14 @@ class RegulaTopBar extends StatelessWidget {
                 child: Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: RegulaText.section.tinted(colors.ink),
+                  style: RegulaText.section.copyWith(color: colors.ink),
                 ),
               ),
               if (subtitle case final subtitle?)
                 Text(
                   subtitle,
                   textAlign: TextAlign.center,
-                  style: RegulaText.note.tinted(colors.sub),
+                  style: RegulaText.note.copyWith(color: colors.sub),
                 ),
             ],
           ),

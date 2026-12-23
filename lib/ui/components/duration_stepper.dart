@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/option_grid.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
@@ -50,8 +49,8 @@ class DurationStepper extends StatelessWidget {
     final text = minutes == null
         ? l10n.durationNotRecorded
         : l10n.durationShort(minutes ~/ 60, minutes % 60);
-    final style = RegulaText.value.tinted(
-      minutes == null ? colors.sub : colors.ink,
+    final style = RegulaText.value.copyWith(
+      color: minutes == null ? colors.sub : colors.ink,
     );
 
     final value = Semantics(

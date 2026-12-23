@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
@@ -72,9 +71,9 @@ class SeverityChip extends StatelessWidget {
                   Flexible(
                     child: Text(
                       label,
-                      style: RegulaText.bodySmall.tinted(
-                        foreground,
-                        weight: FontWeight.w500,
+                      style: RegulaText.bodySmall.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: foreground,
                       ),
                     ),
                   ),

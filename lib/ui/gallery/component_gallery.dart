@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/duration_stepper.dart';
 import 'package:regula/ui/components/flow_picker.dart';
 import 'package:regula/ui/components/list_group.dart';
@@ -86,7 +85,10 @@ class _Card extends StatelessWidget {
     ),
     child: _Stack(
       children: [
-        Text(title, style: RegulaText.button.tinted(context.colors.ink)),
+        Text(
+          title,
+          style: RegulaText.button.copyWith(color: context.colors.ink),
+        ),
         child,
       ],
     ),

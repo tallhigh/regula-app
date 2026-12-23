@@ -1,7 +1,6 @@
 import 'dart:ui' show SemanticsValidationResult;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
@@ -45,7 +44,10 @@ class RegulaTextField extends StatelessWidget {
     );
     final style = multiline
         ? RegulaText.body
-        : RegulaText.section.tinted(colors.ink, weight: FontWeight.w500);
+        : RegulaText.section.copyWith(
+            fontWeight: FontWeight.w500,
+            color: colors.ink,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,7 +58,10 @@ class RegulaTextField extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             label,
-            style: RegulaText.body.tinted(colors.ink, weight: FontWeight.w600),
+            style: RegulaText.body.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.ink,
+            ),
           ),
         ),
         MergeSemantics(
@@ -72,10 +77,10 @@ class RegulaTextField extends StatelessWidget {
               enableSuggestions: !obscureText,
               minLines: multiline ? 2 : null,
               maxLines: multiline ? null : 1,
-              style: style.tinted(colors.ink),
+              style: style.copyWith(color: colors.ink),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: RegulaText.body.tinted(colors.sub),
+                hintStyle: RegulaText.body.copyWith(color: colors.sub),
                 hintMaxLines: 10,
                 filled: true,
                 fillColor: colors.card,
@@ -102,7 +107,7 @@ class RegulaTextField extends StatelessWidget {
             liveRegion: true,
             child: Text(
               errorText,
-              style: RegulaText.bodySmall.tinted(colors.blood),
+              style: RegulaText.bodySmall.copyWith(color: colors.blood),
             ),
           ),
       ],

@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/option_grid.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -28,7 +27,10 @@ class MoodPicker extends StatelessWidget {
       l10n.moodGood,
       l10n.moodVeryGood,
     ];
-    final bold = RegulaText.label.tinted(colors.ink, weight: FontWeight.w600);
+    final bold = RegulaText.label.copyWith(
+      fontWeight: FontWeight.w600,
+      color: colors.ink,
+    );
     return OptionGrid(
       semanticLabel: l10n.moodLabel,
       labels: labels,
@@ -47,7 +49,9 @@ class MoodPicker extends StatelessWidget {
           child: Text(
             labels[i],
             textAlign: TextAlign.center,
-            style: (selected ? bold : RegulaText.label).tinted(colors.ink),
+            style: (selected ? bold : RegulaText.label).copyWith(
+              color: colors.ink,
+            ),
           ),
         );
       },

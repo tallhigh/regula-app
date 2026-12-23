@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/option_grid.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -23,8 +22,14 @@ class PainScale extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
-    final digits = RegulaText.body.tinted(colors.ink, weight: FontWeight.w600);
-    final ends = RegulaText.label.tinted(colors.sub, weight: FontWeight.w400);
+    final digits = RegulaText.body.copyWith(
+      fontWeight: FontWeight.w600,
+      color: colors.ink,
+    );
+    final ends = RegulaText.label.copyWith(
+      fontWeight: FontWeight.w400,
+      color: colors.sub,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -46,7 +51,9 @@ class PainScale extends StatelessWidget {
               semanticLabel: l10n.painLevel(i),
               child: Text(
                 '$i',
-                style: digits.tinted(filled ? colors.onBlue : colors.ink),
+                style: digits.copyWith(
+                  color: filled ? colors.onBlue : colors.ink,
+                ),
               ),
             );
           },

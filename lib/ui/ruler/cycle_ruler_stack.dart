@@ -68,10 +68,7 @@ class CycleRulerStack extends StatelessWidget {
                   child: Text(
                     row.leading,
                     softWrap: false,
-                    style: RegulaText.label.copyWith(
-                      letterSpacing: 0,
-                      color: context.colors.sub,
-                    ),
+                    style: RegulaText.label.copyWith(color: context.colors.sub),
                   ),
                 ),
               ),
@@ -102,7 +99,6 @@ class CycleRulerStack extends StatelessWidget {
                     softWrap: false,
                     textAlign: TextAlign.end,
                     style: RegulaText.body.copyWith(
-                      letterSpacing: 0,
                       fontWeight: FontWeight.w600,
                       color: context.colors.ink,
                     ),

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:regula/ui/components/component_text.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -25,9 +24,9 @@ class RegulaListGroup extends StatelessWidget {
             header: true,
             child: Text(
               title,
-              style: RegulaText.note.tinted(
-                colors.sub,
-                weight: FontWeight.w600,
+              style: RegulaText.note.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colors.sub,
               ),
             ),
           ),
@@ -116,22 +115,26 @@ class RegulaListRow extends StatelessWidget {
                           children: [
                             Text(
                               title,
-                              style: RegulaText.body.tinted(
-                                colors.ink,
-                                weight: FontWeight.w500,
+                              style: RegulaText.body.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: colors.ink,
                               ),
                             ),
                             if (subtitle case final subtitle?)
                               Text(
                                 subtitle,
-                                style: RegulaText.note.tinted(colors.sub),
+                                style: RegulaText.note.copyWith(
+                                  color: colors.sub,
+                                ),
                               ),
                           ],
                         ),
                         if (value case final value?)
                           Text(
                             value,
-                            style: RegulaText.bodySmall.tinted(colors.sub),
+                            style: RegulaText.bodySmall.copyWith(
+                              color: colors.sub,
+                            ),
                           ),
                       ],
                     ),
