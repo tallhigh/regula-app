@@ -1,0 +1,80 @@
+import 'package:flutter/foundation.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+// Comes with in_app_purchase, see docs/dependencies.md.
+// ignore: depend_on_referenced_packages
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:regula/services/purchases/plugin_gateway.dart';
+import 'package:regula/services/purchases/store_gateway.dart';
+
+/// Google Play Billing.
+class PlayStoreGateway extends PluginGateway {
+  PlayStoreGateway(super.plugin);
+
+  /// `queryPurchasesAsync`: active subscriptions and those in a grace period.
+  /// Expired, refunded and suspended ones (account hold) are left out.
+  @override
+  Future<List<OwnedSubscription>> owned() => guardStore(() async {
+    return [
+      for (final purchase in await _purchases())
+        ?ownedFrom(purchase, () => plugin.completePurchase(purchase)),
+    ];
+  });
+
+  /// Play always answers from the current account, there is nothing to sync.
+  @override
+  Future<void> sync() async {}
+
+  /// Google Play would run and charge both subscriptions if the new one did not
+  /// name the one it replaces.
+  @override
+  Future<PurchaseParam> purchaseParam(ProductDetails details) async =>
+      replacing(details, await _purchases());
+
+  Future<List<GooglePlayPurchaseDetails>> _purchases() async {
+    // Without a connection to Play the plugin would retry without a pause.
+    if (!await plugin.isAvailable()) throw const StoreUnavailable();
+    final response = await plugin
+        .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>()
+        .queryPastPurchases();
+    if (response.error != null) throw const StoreUnavailable();
+    return response.pastPurchases;
+  }
+
+  @visibleForTesting
+  static OwnedSubscription? ownedFrom(
+    GooglePlayPurchaseDetails purchase,
+    Future<void> Function() acknowledge,
+  ) {
+    final product = StoreProduct.fromId(purchase.productID);
+    if (product == null || purchase.status != PurchaseStatus.purchased) {
+      return null;
+    }
+    return OwnedSubscription(
+      product,
+      // Play refunds a purchase that is not acknowledged within three days.
+      acknowledge: purchase.pendingCompletePurchase
+          ? () => guardStore(acknowledge)
+          : null,
+    );
+  }
+
+  /// The default replacement mode of Play: the change starts at once and the
+  /// unused time is credited.
+  @visibleForTesting
+  static GooglePlayPurchaseParam replacing(
+    ProductDetails details,
+    List<GooglePlayPurchaseDetails> purchases,
+  ) {
+    final old = purchases
+        .where((purchase) => purchase.status == PurchaseStatus.purchased)
+        .where((purchase) => StoreProduct.fromId(purchase.productID) != null)
+        .where((purchase) => purchase.productID != details.id)
+        .firstOrNull;
+    return GooglePlayPurchaseParam(
+      productDetails: details,
+      changeSubscriptionParam: old == null
+          ? null
+          : ChangeSubscriptionParam(oldPurchaseDetails: old),
+    );
+  }
+}
