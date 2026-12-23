@@ -1,6 +1,4 @@
 import 'package:in_app_purchase/in_app_purchase.dart';
-// Comes with in_app_purchase, see docs/dependencies.md.
-// ignore: depend_on_referenced_packages
 import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:regula/services/purchases/plugin_gateway.dart';
 import 'package:regula/services/purchases/store_gateway.dart';

@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/domain/entitlement.dart';
+import 'package:regula/services/purchases/entitlement_service.dart';
 import 'package:regula/services/purchases/entitlement_store.dart';
+import 'package:regula/services/purchases/store_gateway.dart';
+
+import 'fake_store.dart';
 
 void main() {
   late Directory root;
@@ -74,5 +78,126 @@ void main() {
       ),
     );
     expect(FileEntitlementStore(directory).read(), isNull);
+  });
+
+  group('the folder', () {
+    test('sits next to the temporary folder of the app', () {
+      expect(
+        FileEntitlementStore.locate(
+          Directory('/data/app/tmp'),
+          ios: true,
+        )!.path,
+        '/data/app/Library/Application Support/entitlement',
+      );
+      for (final name in ['code_cache', 'cache']) {
+        expect(
+          FileEntitlementStore.locate(
+            Directory('/data/app/$name'),
+            ios: false,
+          )!.path,
+          '/data/app/files/entitlement',
+        );
+      }
+    });
+
+    test('is not guessed when the temporary folder looks different', () {
+      for (final path in ['/tmp', '/', 'tmp', 'app/tmp', '/data/app/other']) {
+        expect(
+          FileEntitlementStore.locate(Directory(path), ios: true),
+          isNull,
+          reason: path,
+        );
+      }
+      expect(
+        FileEntitlementStore.locate(Directory('/data/local/tmp'), ios: false),
+        isNull,
+      );
+    });
+  });
+
+  group('without a usable record the store decides', () {
+    /// Starts the service on [record] and returns it before the first answer.
+    EntitlementService start(EntitlementStore record, {bool down = false}) {
+      final service = EntitlementService(
+        store: FakeStore()
+          ..down = down
+          ..active = [const OwnedSubscription(StoreProduct.proYearly)],
+        record: record,
+        now: () => DateTime.utc(2026),
+      );
+      addTearDown(service.dispose);
+      return service..start();
+    }
+
+    Future<void> expectStoreDecides(EntitlementStore record) async {
+      expect(record.read(), isNull);
+      final service = start(record);
+      expect(service.current, Entitlement.free);
+      await service.refresh();
+      expect(service.current, Entitlement.pro);
+    }
+
+    test('no folder', () async {
+      await expectStoreDecides(FileEntitlementStore(null));
+    });
+
+    test('a folder that cannot be written', () async {
+      final locked = Directory('${root.path}/locked')..createSync();
+      Process.runSync('chmod', ['500', locked.path]);
+      addTearDown(() => Process.runSync('chmod', ['700', locked.path]));
+      final inside = Directory('${locked.path}/entitlement');
+      await expectStoreDecides(FileEntitlementStore(inside));
+      expect(inside.existsSync(), isFalse);
+    });
+
+    test('a damaged file, which is then replaced', () async {
+      directory.createSync();
+      for (final content in [
+        '{"entitlement":"plus","paidUn',
+        '{"entitlement":"gold","paidUntil":null,"confirmedAt":0}',
+        '{"entitlement":"plus","paidUntil":null,"confirmedAt":8640000000000000}',
+        '{"entitlement":"plus","paidUntil":null,"confirmedAt":9e99}',
+      ]) {
+        file().writeAsStringSync(content);
+        final record = FileEntitlementStore(directory);
+        await expectStoreDecides(record);
+        expect(record.read()!.entitlement, Entitlement.pro);
+      }
+    });
+
+    test('a date in the future counts until the store answers', () async {
+      // The phone clock may have been wrong when it was written, so a paying
+      // user keeps the entitlement. The next answer brings the right date.
+      final record = FileEntitlementStore(directory);
+      Future<void> writeFuture() => record.write(
+        LastKnownEntitlement(
+          entitlement: Entitlement.plus,
+          paidUntil: null,
+          confirmedAt: DateTime.utc(2040),
+        ),
+      );
+      await writeFuture();
+      final offline = start(record, down: true);
+      await offline.refresh();
+      expect(offline.current, Entitlement.plus);
+
+      final online = start(record);
+      await online.refresh();
+      expect(online.current, Entitlement.pro);
+      expect(record.read()!.confirmedAt, DateTime.utc(2026));
+    });
+  });
+
+  test('a write that was cut off leaves the old record', () async {
+    final record = FileEntitlementStore(directory);
+    await record.write(
+      LastKnownEntitlement(
+        entitlement: Entitlement.plus,
+        paidUntil: null,
+        confirmedAt: DateTime.utc(2026),
+      ),
+    );
+    File('${file().path}.new').writeAsStringSync('{"entitle');
+    expect(record.read()!.entitlement, Entitlement.plus);
   });
 }

@@ -31,7 +31,9 @@ Liste uygulama açılınca, öne gelince ve her mağaza olayında okunur. Bunlar
 
 Son yanıt cihazda `entitlement/last.json` dosyasında durur: yetki, varsa ödenen sürenin sonu, yanıtın zamanı. Günlük veritabanında durmaz, çünkü asıl ve sahte günlük ayrı veritabanı kullanır. Dosya iOS'ta yedeğe girmez, Android'de yedek zaten kapalıdır.
 
-Klasör `Directory.systemTemp` klasörünün yanındadır. Flutter bu yolu bir paket olmadan veren başka bir işlev sunmaz. Günlük dosyasının yeri için ileride `path_provider` eklenirse burası da ona geçmelidir.
+Klasör `Directory.systemTemp` klasörünün yanındadır. Flutter bu yolu bir paket olmadan veren başka bir işlev sunmaz. Yol yalnızca `FileEntitlementStore.locate` içinde kurulur. Klasör beklenen biçimde değilse ya da yazılamıyorsa kayıt tutulmaz, yetki her açılışta mağazadan okunur. Günlük dosyasının yeri için ileride `path_provider` eklenirse burası da ona geçmelidir.
+
+Yeni kayıt önce ikinci bir dosyaya yazılır, sonra eskisinin yerini alır. Yarım kayıt oluşmaz. Okunamayan dosya "son bilinen yok" sayılır ve mağazanın ilk yanıtıyla yenilenir.
 
 ### Mağaza yanıt vermezse
 
@@ -46,7 +48,7 @@ Son bilinen yetki, ödenen sürenin sonundan **30 gün** sonraya kadar geçerlid
 Bilinen sınırlar:
 
 - Play'den 30 gün hiç yanıt alamayan bir telefonda, süresi dolmamış yıllık abonelik de düşer. Play çevrimdışıyken kendi belleğinden yanıt verdiği için bu beklenen bir durum değildir.
-- Telefonun saati geri alınırsa süre uzar. Dosya da imzalı değildir. İkisi yalnızca geliri etkiler, veri güvenliğini etkilemez.
+- Telefonun saati geri alınırsa ya da kayıttaki tarih gelecekteyse süre uzar. Mağazanın ilk yanıtı tarihi düzeltir. Dosya da imzalı değildir. İkisi yalnızca geliri etkiler, veri güvenliğini etkilemez.
 - StoreKit ürünleri çevrimdışıyken belleğinden verirse boş liste kesin sayılır ve yetki erken düşebilir. Bağlantı gelince düzelir. Denenmedi.
 
 ## Ürün geçişi

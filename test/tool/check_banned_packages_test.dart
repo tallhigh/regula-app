@@ -78,9 +78,30 @@ releaseRuntimeClasspath - Runtime classpath of /release.
       'com.google.android.datatransport:transport-backend-cct',
       'com.google.android.gms:play-services-base',
       'com.google.android.gms:play-services-location',
+      'com.google.firebase:firebase-encoders',
+      'com.google.firebase:firebase-encoders-json',
+      'com.google.firebase:firebase-encoders-proto',
     ]) {
       expect(isBannedMaven(coordinate), isFalse, reason: coordinate);
     }
+  });
+
+  test('bans everything else from Firebase', () {
+    const tree = '''
++--- com.google.firebase:firebase-encoders:17.0.0
++--- com.google.firebase:firebase-encoders-xyz:1.0.0
++--- com.google.firebase:firebase-encoders-json-extra:1.0.0
++--- com.google.firebase:firebase-analytics:22.0.0
++--- com.google.firebase:firebase-crashlytics:19.0.0
+\\--- com.google.firebase.other:firebase-encoders:1.0.0
+''';
+    expect(parseGradleTree(tree).where(isBannedMaven), [
+      'com.google.firebase:firebase-encoders-xyz',
+      'com.google.firebase:firebase-encoders-json-extra',
+      'com.google.firebase:firebase-analytics',
+      'com.google.firebase:firebase-crashlytics',
+      'com.google.firebase.other:firebase-encoders',
+    ]);
   });
 
   test('docs/dependencies.md agrees with pubspec and the banned list', () {
