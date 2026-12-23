@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:regula/services/key_vault/key_vault.dart';
@@ -111,11 +111,11 @@ void main() {
   });
 
   test('biyometri durumu okunur', () async {
-    stdout.writeln('Biyometri: ${(await store.biometricState()).name}');
+    debugPrint('Biyometri: ${(await store.biometricState()).name}');
   });
 
   test('Argon2id süresi', () async {
-    (await measureKdf()).forEach(stdout.writeln);
+    (await measureKdf()).forEach(debugPrint);
   });
 
   tearDownAll(() async {
