@@ -251,6 +251,67 @@ class _FlowValue extends StatelessWidget {
   }
 }
 
+/// One setting with a switch on a card of its own, as in `Onboarding-3`. The
+/// screen reader reads both as one switch.
+class RegulaSwitchCard extends StatelessWidget {
+  const RegulaSwitchCard({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return MergeSemantics(
+      child: Material(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(RegulaRadius.card),
+        child: Padding(
+          padding: const EdgeInsets.all(RegulaSpace.card),
+          child: Row(
+            spacing: RegulaSpace.x12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      title,
+                      style: RegulaText.body.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.ink,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: RegulaText.note.copyWith(color: colors.sub),
+                    ),
+                  ],
+                ),
+              ),
+              RegulaSwitch(
+                semanticLabel: null,
+                value: value,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A row with a switch. The screen reader reads both as one switch.
 class RegulaSwitchRow extends StatelessWidget {
   const RegulaSwitchRow({

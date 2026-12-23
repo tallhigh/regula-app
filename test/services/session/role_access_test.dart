@@ -35,6 +35,8 @@ const _forScreens = {
   // Belong to the device and know no diary.
   _reminders,
   _notifications,
+  // The step of the introduction, kept once for the device.
+  'lib/services/onboarding/onboarding_store.dart',
 };
 
 /// Everything `session.dart` offers, its exports included: the file that

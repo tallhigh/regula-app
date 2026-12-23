@@ -43,7 +43,9 @@ Her açılışta ve kilitte yönlendirici, kök gezgin ve sekmeler yeni `GlobalK
 
 ## Karşılama
 
-`onboardingDoneProvider` (`lib/app/onboarding.dart`) cihaz düzeyindedir. Günlük başına olsaydı ikinci günlük PIN'den hemen sonra karşılama gösterir ve kendini belli ederdi. Saklama RG-15'in işidir. O zamana kadar değer `true` döner, çünkü yer tutucu adımların bitiş düğmesi yoktur.
+`onboardingDoneProvider` (`lib/app/onboarding.dart`) cihaz düzeyindedir. Günlük başına olsaydı ikinci günlük PIN'den hemen sonra karşılama gösterir ve kendini belli ederdi. Adım `lib/services/onboarding/onboarding_store.dart` içinde saklanır, ayrıntısı `docs/onboarding.md` dosyasındadır.
+
+Değer üç hallidir. `true`: günlük tablosu. `false`: karşılama tablosu, açılış saklanan adımdadır. `null`: henüz bilinmiyor, bekleme ekranı durur. Depo hiç yüklenmediyse `true` döner. Adımlar birbirini `context.push` ile açar. Yarım kalan karşılama bir adımda açılınca altında önceki adım yoktur, geri düğmesi o zaman `context.go` kullanır.
 
 Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama değil boş Bugün açılır. `Delete-All` tasarımındaki karşılama bağlantısı geçerli değildir.
 

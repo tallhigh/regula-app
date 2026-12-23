@@ -13,6 +13,7 @@ import 'package:regula/services/key_vault/secure_store.dart';
 import 'package:regula/services/key_vault/vault_crypto.dart';
 import 'package:regula/services/key_vault/vault_failure.dart';
 import 'package:regula/services/notifications/reminders.dart';
+import 'package:regula/services/onboarding/onboarding_store.dart';
 import 'package:regula/services/session/diary_files.dart';
 import 'package:regula/services/session/lock_timeout.dart';
 import 'package:regula/services/session/sealed_keys.dart';
@@ -112,6 +113,7 @@ class SessionController extends Notifier<SessionState>
       if (!ref.mounted) return;
       ref.read(lockTimeoutProvider.notifier).load(root);
       ref.read(remindersProvider.notifier).load(root);
+      ref.read(onboardingProvider.notifier).load(root);
       if (files.erasingReminders) await _clearReminders();
       if (!ref.mounted) return;
 

@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/ui/components/check_list.dart';
 import 'package:regula/ui/components/duration_stepper.dart';
 import 'package:regula/ui/components/flow_picker.dart';
 import 'package:regula/ui/components/list_group.dart';
@@ -48,6 +49,26 @@ Map<String, Widget> _components(String Function(String) text) {
       ('small link', RegulaButton.smallLink),
     ])
       name: build(label: text('Bütün kayıtları kalıcı sil'), onPressed: _tap),
+    'low text button': RegulaButton.lowText(
+      label: text('Son reglimin tarihini hatırlamıyorum'),
+      onPressed: _tap,
+    ),
+    'check list': RegulaCheckList(
+      children: [
+        RegulaCheckRow(
+          title: text('Regl ve düzensiz döngü'),
+          subtitle: text('Her uzunlukta döngü ve belirtiler'),
+          checked: true,
+          onChanged: _ignore,
+        ),
+      ],
+    ),
+    'switch card': RegulaSwitchCard(
+      title: text('Tahminleri göster'),
+      subtitle: text('Tarih yerine bir aralık görürsün.'),
+      value: true,
+      onChanged: _ignore,
+    ),
     'flow picker': const FlowPicker(value: 4, onChanged: _ignore),
     'pain scale': const PainScale(value: 3, onChanged: _ignore),
     'mood picker': const MoodPicker(value: 1, onChanged: _ignore),

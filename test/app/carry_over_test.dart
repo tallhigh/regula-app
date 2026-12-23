@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,10 @@ void main() {
   /// Opens the first diary of a phone with two PINs.
   Future<void> pumpApp(WidgetTester tester) async {
     phone = TestPhone();
+    // The introduction is over long before there are two PINs.
+    File('${phone.root.path}/settings/onboarding')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('done');
     app = (await tester.runAsync(phone.launchWithTwoPins))!;
     app.routes = [
       GoRoute(

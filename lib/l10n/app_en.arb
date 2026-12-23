@@ -632,5 +632,296 @@
   "notificationSubscriptionBody": "There is a reminder about your plan.",
   "@notificationSubscriptionBody": {
     "description": "Reminder before a trial of the subscription ends, on the lock screen. Anyone can read it: no word about health."
+  },
+  "previousMonth": "Previous month",
+  "@previousMonth": {
+    "description": "Screen reader name of the button that shows the month before."
+  },
+  "nextMonth": "Next month",
+  "@nextMonth": {
+    "description": "Screen reader name of the button that shows the month after."
+  },
+  "weekdayMonday": "Mo",
+  "@weekdayMonday": {
+    "description": "Monday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "weekdayTuesday": "Tu",
+  "@weekdayTuesday": {
+    "description": "Tuesday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "weekdayWednesday": "We",
+  "@weekdayWednesday": {
+    "description": "Wednesday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "weekdayThursday": "Th",
+  "@weekdayThursday": {
+    "description": "Thursday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "weekdayFriday": "Fr",
+  "@weekdayFriday": {
+    "description": "Friday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "weekdaySaturday": "Sa",
+  "@weekdaySaturday": {
+    "description": "Saturday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "weekdaySunday": "Su",
+  "@weekdaySunday": {
+    "description": "Sunday, as short as possible, above a column of the calendar. All seven must differ."
+  },
+  "pinDigitsEntered": "{count, plural, =0{No digits entered} one{{count} digit entered} other{{count} digits entered}}",
+  "@pinDigitsEntered": {
+    "description": "Screen reader text for the dots above the PIN keys.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "pinDeleteDigit": "Delete last digit",
+  "@pinDeleteDigit": {
+    "description": "Screen reader name of the delete key of the PIN pad."
+  },
+  "continueAction": "Continue",
+  "@continueAction": {
+    "description": "Button that goes to the next step."
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Button after an error."
+  },
+  "saveFailed": "This could not be saved. Try again.",
+  "@saveFailed": {
+    "description": "Error text above the button that saves."
+  },
+  "loadFailed": "Your diary could not be read.",
+  "@loadFailed": {
+    "description": "Error text in place of the content of a screen."
+  },
+  "topicIrregularCycle": "Periods and irregular cycles",
+  "@topicIrregularCycle": {
+    "description": "Tracking topic."
+  },
+  "topicIrregularCycleDetail": "Cycles of any length",
+  "@topicIrregularCycleDetail": {
+    "description": "What the topic about periods covers."
+  },
+  "topicPcos": "PCOS",
+  "@topicPcos": {
+    "description": "Tracking topic. The medical abbreviation used in this language."
+  },
+  "topicPcosDetail": "Long cycles, acne, hair growth",
+  "@topicPcosDetail": {
+    "description": "What the PCOS topic covers."
+  },
+  "topicPmdd": "PMDD and PMS",
+  "@topicPmdd": {
+    "description": "Tracking topic. The medical abbreviations used in this language."
+  },
+  "topicPmddDetail": "Mood, sleep, energy",
+  "@topicPmddDetail": {
+    "description": "What the PMDD topic covers."
+  },
+  "topicEndometriosis": "Endometriosis",
+  "@topicEndometriosis": {
+    "description": "Tracking topic."
+  },
+  "topicEndometriosisDetail": "Where it hurts and how much",
+  "@topicEndometriosisDetail": {
+    "description": "What the endometriosis topic covers."
+  },
+  "topicMigraine": "Migraine",
+  "@topicMigraine": {
+    "description": "Tracking topic."
+  },
+  "topicMigraineDetail": "Attacks, duration, triggers",
+  "@topicMigraineDetail": {
+    "description": "What the migraine topic covers."
+  },
+  "topicMedication": "Medication and supplements",
+  "@topicMedication": {
+    "description": "Tracking topic."
+  },
+  "topicMedicationDetail": "Dose and time",
+  "@topicMedicationDetail": {
+    "description": "What the medication topic covers."
+  },
+  "welcomeHeading": "Your cycle does not have to be 28 days.",
+  "@welcomeHeading": {
+    "description": "Heading of the first screen of the app."
+  },
+  "welcomeBody": "Regula tracks irregular cycles and symptoms of PCOS, PMDD and endometriosis at your own rhythm.",
+  "@welcomeBody": {
+    "description": "Below the heading of the first screen. No claim about diagnosis or treatment."
+  },
+  "welcomePrivacy": "Your records stay encrypted on this phone. No account, ads or trackers.",
+  "@welcomePrivacy": {
+    "description": "Promise on the first screen, next to a lock."
+  },
+  "welcomeDrawing": "Four sample cycles of different lengths",
+  "@welcomeDrawing": {
+    "description": "Screen reader text for the drawing on the first screen."
+  },
+  "welcomeStart": "Get started",
+  "@welcomeStart": {
+    "description": "Button on the first screen."
+  },
+  "welcomeStep": "Step {step} of {total}",
+  "@welcomeStep": {
+    "description": "Screen reader text for the progress bar of the introduction.",
+    "placeholders": {
+      "step": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "welcomeTopicsHeading": "What would you like to track?",
+  "@welcomeTopicsHeading": {
+    "description": "Heading of the step where topics are chosen."
+  },
+  "welcomeTopicsNote": "Your choice is not a diagnosis. It only sets which labels you see, and you can change it later.",
+  "@welcomeTopicsNote": {
+    "description": "Below the list of topics."
+  },
+  "welcomeLastPeriodHeading": "When did your last period start?",
+  "@welcomeLastPeriodHeading": {
+    "description": "Heading of the step with a calendar."
+  },
+  "welcomeLastPeriodCalendar": "First day of your last period",
+  "@welcomeLastPeriodCalendar": {
+    "description": "Screen reader name of the calendar."
+  },
+  "welcomeLastPeriodUnknown": "I don't remember",
+  "@welcomeLastPeriodUnknown": {
+    "description": "Button that goes on without a date."
+  },
+  "showPredictions": "Show predictions",
+  "@showPredictions": {
+    "description": "Name of a switch."
+  },
+  "showPredictionsDetail": "You see a range instead of one date.",
+  "@showPredictionsDetail": {
+    "description": "Below the switch for predictions."
+  },
+  "welcomeLockHeading": "Lock your diary",
+  "@welcomeLockHeading": {
+    "description": "Heading of the step that sets a PIN."
+  },
+  "welcomeLockBody": "This lock is separate from the lock of your phone. Your diary stays closed when you hand your phone to someone.",
+  "@welcomeLockBody": {
+    "description": "Below the heading of the step that sets a PIN."
+  },
+  "pin": "PIN",
+  "@pin": {
+    "description": "Name of the number code that opens the diary."
+  },
+  "pinLength": "{min} to {max} digits",
+  "@pinLength": {
+    "description": "Which PINs can be chosen.",
+    "placeholders": {
+      "min": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "max": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "faceId": "Face ID",
+  "@faceId": {
+    "description": "iOS only. The name Apple uses in this language."
+  },
+  "faceIdDetail": "Open with your face instead of the PIN",
+  "@faceIdDetail": {
+    "description": "iOS only. Below Face ID."
+  },
+  "biometrics": "Fingerprint or face",
+  "@biometrics": {
+    "description": "Android only. Unlocking with what the phone offers."
+  },
+  "biometricsDetail": "Open with it instead of the PIN",
+  "@biometricsDetail": {
+    "description": "Android only. Below \"Fingerprint or face\"."
+  },
+  "hidePreview": "Hidden in the app switcher",
+  "@hidePreview": {
+    "description": "Row that tells that the app switcher shows no content. It is always so and cannot be changed."
+  },
+  "hidePreviewDetail": "The screen preview is blank",
+  "@hidePreviewDetail": {
+    "description": "Below the row about the app switcher."
+  },
+  "pinForgottenTitle": "Without the PIN your records cannot be opened",
+  "@pinForgottenTitle": {
+    "description": "Heading of a notice before a PIN is set."
+  },
+  "pinForgottenBody": "The key is only on this phone, we have no copy. The only way back is your own backup file.",
+  "@pinForgottenBody": {
+    "description": "Body of a notice before a PIN is set."
+  },
+  "pinCreate": "Create PIN",
+  "@pinCreate": {
+    "description": "Button that starts setting a PIN, and heading of the next screen."
+  },
+  "pinRepeat": "Enter the PIN again",
+  "@pinRepeat": {
+    "description": "Heading while the new PIN is entered a second time."
+  },
+  "pinMismatch": "The two PINs were not the same. Choose a PIN again.",
+  "@pinMismatch": {
+    "description": "Shown after the second entry did not match."
+  },
+  "pinEasyTitle": "This PIN is easy to guess",
+  "@pinEasyTitle": {
+    "description": "Heading of a notice. The PIN can be kept."
+  },
+  "pinEasyBody": "Repeated digits and digits in a row are tried first.",
+  "@pinEasyBody": {
+    "description": "Body of the notice about an easy PIN."
+  },
+  "pinEasyKeep": "Use it anyway",
+  "@pinEasyKeep": {
+    "description": "Button that keeps an easy PIN."
+  },
+  "pinEasyChange": "Choose another PIN",
+  "@pinEasyChange": {
+    "description": "Button that goes back to entering a PIN."
+  },
+  "pinSaving": "Setting the PIN",
+  "@pinSaving": {
+    "description": "On the disabled button while the PIN is being stored."
+  },
+  "pinSetTitle": "Your PIN is set",
+  "@pinSetTitle": {
+    "description": "Heading of a notice when only the unlocking with face or finger failed."
+  },
+  "pinSetNoBiometrics": "{method} could not be turned on. You can try again later in the settings.",
+  "@pinSetNoBiometrics": {
+    "description": "Body of that notice. method is \"Face ID\" or \"Fingerprint or face\".",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "notNow": "Not now",
+  "@notNow": {
+    "description": "Button that goes on without a PIN."
+  },
+  "biometricPromptTitle": "Confirm that it is you",
+  "@biometricPromptTitle": {
+    "description": "Title of the system window that asks for face or finger. Others can see it: no word about health."
+  },
+  "biometricPromptCancel": "Cancel",
+  "@biometricPromptCancel": {
+    "description": "Button of the system window that asks for face or finger."
   }
 }

@@ -44,6 +44,18 @@ abstract final class RegulaText {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
+  /// The heading of `Onboarding-1`. Screens take it from the theme, as
+  /// `headlineLarge`.
+  static const TextStyle hero = TextStyle(
+    fontFamily: RegulaFonts.sans,
+    fontFamilyFallback: RegulaFonts.fallback,
+    fontSize: 40,
+    fontWeight: FontWeight.w600,
+    height: 1.1,
+    letterSpacing: -1.2,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
   /// Screen title.
   static const TextStyle title = TextStyle(
     fontFamily: RegulaFonts.sans,
@@ -52,6 +64,17 @@ abstract final class RegulaText {
     fontWeight: FontWeight.w600,
     height: 1.1,
     letterSpacing: -0.64,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
+  /// A digit on the PIN pad.
+  static const TextStyle pinKey = TextStyle(
+    fontFamily: RegulaFonts.sans,
+    fontFamilyFallback: RegulaFonts.fallback,
+    fontSize: 30,
+    fontWeight: FontWeight.w500,
+    height: 1.4,
+    letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
