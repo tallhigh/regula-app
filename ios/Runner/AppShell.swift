@@ -6,6 +6,11 @@ import UIKit
 enum AppShell {
   private static var leftAt: UInt64?
   private static var cover: UIWindow?
+  private static var coverChannel: FlutterMethodChannel?
+
+  /// Counts how often the app left the front. An answer that belongs to an
+  /// earlier time in front does not take the cover away.
+  private static var departures = 0
 
   static func register(with messenger: FlutterBinaryMessenger) {
     FlutterMethodChannel(name: "regula/app_shell", binaryMessenger: messenger)
@@ -21,23 +26,27 @@ enum AppShell {
             // The system error text holds the path, so it is not passed on.
             result(FlutterError(code: "storage", message: nil, details: nil))
           }
-        case "timeSinceBackground":
+        case "takeBackgroundTime":
           result(leftAt.map { Int64((now() - $0) / 1_000_000) })
+          leftAt = nil
         default:
           result(FlutterMethodNotImplemented)
         }
       }
+    coverChannel = FlutterMethodChannel(name: "regula/native_cover", binaryMessenger: messenger)
   }
 
   /// Counts while asleep, unlike CLOCK_UPTIME_RAW, and cannot be set.
   private static func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }
 
-  static func enteredBackground() { leftAt = now() }
+  /// The first time counts until Dart has asked for it.
+  static func enteredBackground() { leftAt = leftAt ?? now() }
 
   /// A plain window in the background color above everything the app shows,
   /// system alerts and sheets included. The same in every diary, no text.
   static func showCover(in scene: UIScene) {
-    guard cover == nil, let scene = scene as? UIWindowScene else { return }
+    departures += 1
+    guard let scene = scene as? UIWindowScene, cover?.windowScene !== scene else { return }
     let window = UIWindow(windowScene: scene)
     window.windowLevel = .alert + 1
     window.rootViewController = UIViewController()
@@ -52,8 +61,29 @@ enum AppShell {
     cover = window
   }
 
-  static func hideCover() {
-    cover?.isHidden = true
-    cover = nil
+  /// Takes the cover away once Flutter has drawn what may be seen. Until then
+  /// it stays and Flutter is asked again: a closed diary must not flash up.
+  static func uncoverWhenReady() { ask(departures) }
+
+  private static func ask(_ departure: Int) {
+    guard cover != nil, departure == departures else { return }
+    var waiting = true
+    let again = { (seconds: Double) in
+      DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+        guard waiting else { return }
+        waiting = false
+        ask(departure)
+      }
+    }
+    coverChannel?.invokeMethod("mayUncover", arguments: nil) { reply in
+      if reply as? Bool == true, departure == departures {
+        waiting = false
+        cover?.isHidden = true
+        cover = nil
+      } else {
+        again(0.1)
+      }
+    }
+    again(2)
   }
 }

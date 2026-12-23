@@ -18,7 +18,8 @@
 | Dosya | iOS | Android |
 | --- | --- | --- |
 | `diary/*.db` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
-| `settings/lock_timeout` | Aynı | Aynı |
+| `settings/lock_timeout`, `settings/diaries_made` | Aynı | Aynı |
 
 - Kilit süresi sağlık verisi değildir, şifresiz durur.
 - Android penceresi `FLAG_SECURE` taşır, iOS'ta örtü penceresi vardır. Ayrıntı: `docs/session.md`.
+- Günlük anahtarı kilitlenince sıfırlanır. Veritabanı açılırken oluşan onaltılık metin sıfırlanamaz, isolate ile birlikte gider. `Tüm verileri sil` anahtarı değiştirmez, bu yüzden kriptografik silme değildir. İkisi de `docs/session.md` içindedir.

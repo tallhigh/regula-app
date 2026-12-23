@@ -39,12 +39,16 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 6. Süre `hemen` iken Face ID ya da parmak iziyle aç, bildirim perdesini indir, bir izin sorusu aç. Beklenen: örtü görünür, uygulama kilitlenmez.
 7. Bir nota yazı yaz, kaydetmeden arka plana geç, dön ve aç. Beklenen: taslak ve klavye yok.
 8. İki PIN'le sırayla on kez aç. Beklenen: gözle fark edilen bir süre ya da görünüm farkı yok.
-9. İki günlükte de `Tüm verileri sil` çalıştır. Beklenen: aynı ekranlar, aynı süre, ikincisinde asıl günlük olduğu gibi durur.
+9. Süre `1 dakika` iken 2 dakika arka planda kal, dönünce hemen bildirim perdesini indirip kaldır. Beklenen: günlük görünmeden kilit ekranı gelir.
+10. İki günlükte de `Tüm verileri sil` çalıştır. Beklenen: aynı ekranlar, aynı süre, ikincisinde asıl günlük olduğu gibi durur.
 
 ## Önizleme, iOS
 
 1. Dolu bir ekran ve açık klavyeyle uygulama değiştiriciyi aç. Beklenen: düz renk, klavye önerileri görünmez.
 2. Süre `1 dakika` iken arka plana geç, telefonu kilitle, 30 sn sonra aç ve dön. Beklenen: günlük okunur ve kaydedilir. `NSFileProtectionComplete` simülatörde yoktur.
+3. Süre `1 dakika` iken dolu bir ekranda arka plana geç, 2 dakika bekle, dön ve ekranı 240 fps kaydeden ikinci bir telefonla izle. Beklenen: örtüden doğrudan kilit ekranına geçilir, arada günlük karesi yok. Süre dolmadan da yap: örtü kısa sürede kalkar, takılı kalmaz.
+4. Denetim merkezini on kez hızla açıp kapat, uygulama değiştiriciye yarım girip çık. Beklenen: örtü her seferinde gelir ve kalkar.
+5. Bir satın alma penceresini açıp kapat. Beklenen: örtü kalkar.
 
 ## Önizleme, Android
 
