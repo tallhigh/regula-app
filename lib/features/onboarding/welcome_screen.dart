@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -156,7 +157,8 @@ class _Balanced extends StatelessWidget {
         locale: Localizations.maybeLocaleOf(context),
       )..layout(maxWidth: constraints.maxWidth);
       final height = painter.height;
-      var low = 0.0;
+      // The longest word has to fit.
+      var low = math.min(painter.minIntrinsicWidth, constraints.maxWidth);
       var high = constraints.maxWidth;
       while (high - low > 1) {
         final middle = (low + high) / 2;
