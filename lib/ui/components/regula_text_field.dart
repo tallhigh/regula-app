@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsValidationResult;
+import 'dart:ui' show SemanticsInputType, SemanticsValidationResult;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
@@ -15,7 +15,20 @@ class RegulaTextField extends StatelessWidget {
     this.obscureText = false,
     this.multiline = false,
     super.key,
-  }) : assert(!(obscureText && multiline));
+  }) : _search = false,
+       assert(!(obscureText && multiline));
+
+  /// A search field. [label] shows inside while the field is empty and stays
+  /// its screen reader name.
+  const RegulaTextField.search({
+    required this.label,
+    required this.controller,
+    super.key,
+  }) : _search = true,
+       hint = null,
+       errorText = null,
+       obscureText = false,
+       multiline = false;
 
   final String label;
   final TextEditingController controller;
@@ -30,6 +43,8 @@ class RegulaTextField extends StatelessWidget {
   /// Starts with two lines and grows with the text.
   final bool multiline;
 
+  final bool _search;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -41,8 +56,11 @@ class RegulaTextField extends StatelessWidget {
         multiline ? RegulaRadius.option : RegulaRadius.button,
       ),
       borderSide: BorderSide(color: color, width: width),
+      // The gap is added to the content padding.
+      gapPadding: _search ? 0 : 4,
     );
-    final style = multiline
+    final hintStyle = RegulaText.body.copyWith(color: colors.sub);
+    final style = multiline || _search
         ? RegulaText.body
         : RegulaText.section.copyWith(
             fontWeight: FontWeight.w500,
@@ -55,23 +73,26 @@ class RegulaTextField extends StatelessWidget {
       spacing: RegulaSpace.x8,
       children: [
         // The field itself carries the name.
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: RegulaText.body.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.ink,
+        if (!_search)
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: RegulaText.body.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colors.ink,
+              ),
             ),
           ),
-        ),
         MergeSemantics(
           child: Semantics(
             label: label,
+            inputType: _search ? SemanticsInputType.search : null,
             validationResult: hasError
                 ? SemanticsValidationResult.invalid
                 : SemanticsValidationResult.none,
             child: TextField(
               controller: controller,
+              textInputAction: _search ? TextInputAction.search : null,
               obscureText: obscureText,
               autocorrect: !obscureText,
               enableSuggestions: !obscureText,
@@ -83,19 +104,23 @@ class RegulaTextField extends StatelessWidget {
               style: style.copyWith(color: colors.ink),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: RegulaText.body.copyWith(color: colors.sub),
+                hint: _search
+                    ? ExcludeSemantics(child: Text(label, style: hintStyle))
+                    : null,
+                hintStyle: hintStyle,
                 hintMaxLines: 10,
                 filled: true,
                 fillColor: colors.card,
                 isDense: true,
                 constraints: multiline
                     ? null
-                    : const BoxConstraints(minHeight: 54),
+                    : BoxConstraints(minHeight: _search ? 50 : 54),
                 contentPadding: multiline
                     ? const EdgeInsets.all(RegulaSpace.x12)
-                    : const EdgeInsets.symmetric(
-                        horizontal: RegulaSpace.x16,
-                        vertical: 14.4,
+                    : EdgeInsets.symmetric(
+                        // The border takes room in the design.
+                        horizontal: RegulaSpace.x16 + (_search ? 1.5 : 0),
+                        vertical: _search ? 13.8 : 14.4,
                       ),
                 enabledBorder: hasError
                     ? border(colors.blood, 2)

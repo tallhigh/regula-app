@@ -42,4 +42,17 @@ void main() {
       }
     });
   }
+
+  testWidgets('search: what the keyboard is told', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await pumpComponent(
+      tester,
+      RegulaTextField.search(label: 'Etiket ara', controller: controller),
+    );
+    await tester.showKeyboard(find.byType(TextField));
+    final sent = tester.testTextInput.setClientArgs!;
+    expect(sent['enableIMEPersonalizedLearning'], isFalse);
+    expect(sent['inputAction'], 'TextInputAction.search');
+  });
 }

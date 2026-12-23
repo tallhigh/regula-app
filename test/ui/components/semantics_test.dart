@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsInputType;
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/regula_top_bar.dart';
+import 'package:regula/ui/components/section_card.dart';
 import 'package:regula/ui/components/segmented_control.dart';
 import 'package:regula/ui/components/severity_chip.dart';
 
@@ -64,11 +67,21 @@ void main() {
           RegulaButton.secondary(label: 'Yedekle', onPressed: _tap),
           RegulaButton.text(label: 'Vazgeç', onPressed: _tap),
           RegulaButton.delete(label: 'Sil', onPressed: _tap),
+          RegulaButton.deleteText(label: 'Bu regli sil', onPressed: _tap),
+          RegulaButton.link(label: 'Düzenle', onPressed: _tap),
           RegulaButton.primary(label: 'Devam', onPressed: null),
         ],
       ),
     );
-    for (final label in ['Kaydet', 'Yedekle', 'Vazgeç', 'Sil', 'Devam']) {
+    for (final label in [
+      'Kaydet',
+      'Yedekle',
+      'Vazgeç',
+      'Sil',
+      'Bu regli sil',
+      'Düzenle',
+      'Devam',
+    ]) {
       final data = _data(tester, label);
       final enabled = label != 'Devam';
       expect(data.flagsCollection.isButton, isTrue);
@@ -243,6 +256,69 @@ void main() {
     expect(_hasTap(version), isFalse);
 
     expect(find.bySemanticsLabel('İbuprofen\nAlındı'), findsOneWidget);
+  });
+
+  testWidgets('icon row: the title names it, the icon adds nothing', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      const RegulaListGroup(
+        children: [
+          RegulaSwitchRow(
+            icon: RegulaGlyph.lock,
+            title: 'PIN',
+            subtitle: '4 ile 8 rakam',
+            value: true,
+            onChanged: _ignore,
+          ),
+          RegulaListRow(icon: RegulaGlyph.hidden, title: 'Gizle', onTap: _tap),
+        ],
+      ),
+    );
+    final pin = _data(tester, 'PIN\n4 ile 8 rakam');
+    expect(pin.flagsCollection.isToggled.toBoolOrNull(), isTrue);
+    expect(pin.flagsCollection.isImage, isFalse);
+    expect(_hasTap(pin), isTrue);
+    final hide = _data(tester, 'Gizle');
+    expect(hide.flagsCollection.isButton, isTrue);
+    expect(_hasTap(hide), isTrue);
+  });
+
+  testWidgets('section card', (tester) async {
+    await pumpComponent(
+      tester,
+      const RegulaSectionCard(
+        title: 'Belirtiler',
+        action: RegulaButton.link(label: 'Düzenle', onPressed: _tap),
+        child: Text('Kramp'),
+      ),
+    );
+    final title = _data(tester, 'Belirtiler');
+    expect(title.flagsCollection.isHeader, isTrue);
+    expect(title.flagsCollection.isButton, isFalse);
+    final edit = _data(tester, 'Düzenle');
+    expect(edit.flagsCollection.isButton, isTrue);
+    expect(edit.flagsCollection.isHeader, isFalse);
+    expect(find.bySemanticsLabel('Kramp'), findsOneWidget);
+  });
+
+  testWidgets('search field keeps its name while text is in it', (
+    tester,
+  ) async {
+    for (final text in ['', 'Kramp']) {
+      final controller = TextEditingController(text: text);
+      addTearDown(controller.dispose);
+      await pumpComponent(
+        tester,
+        RegulaTextField.search(label: 'Etiket ara', controller: controller),
+      );
+      final data = _data(tester, 'Etiket ara');
+      expect(data.flagsCollection.isTextField, isTrue);
+      expect(data.inputType, SemanticsInputType.search);
+      expect(data.value, text);
+      expect(_hasTap(data), isTrue);
+    }
   });
 
   testWidgets('text field', (tester) async {
