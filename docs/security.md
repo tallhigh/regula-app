@@ -12,3 +12,13 @@
 - Keychain erişim grubu yoktur. Widget ve bildirim uzantısı hiçbir kaydı okuyamaz.
 - Android yedeği ve cihaz aktarımı kapalıdır (`allowBackup=false`, `data_extraction_rules.xml`).
 - Eklenen izin: `USE_BIOMETRIC` (normal izin, kullanıcıya sorulmaz).
+
+## Dosyalar
+
+| Dosya | iOS | Android |
+| --- | --- | --- |
+| `diary/*.db` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
+| `settings/lock_timeout` | Aynı | Aynı |
+
+- Kilit süresi sağlık verisi değildir, şifresiz durur.
+- Android penceresi `FLAG_SECURE` taşır, iOS'ta örtü penceresi vardır. Ayrıntı: `docs/session.md`.

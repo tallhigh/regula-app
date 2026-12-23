@@ -224,4 +224,10 @@ void main() {
       );
     });
   });
+
+  test('a cleared key opens nothing', () {
+    final key = testKey()..clear();
+    expect(key.toSqlLiteral, throwsStateError);
+    expect(key.clear, returnsNormally);
+  });
 }

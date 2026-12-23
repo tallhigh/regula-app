@@ -26,6 +26,31 @@ Testler cihazdaki kasayı siler. Kişisel veri olan kurulumda çalıştırılmaz
 6. StrongBox olan bir cihazda (örneğin Pixel) 1. adımı yinele. Beklenen: geçer.
 7. Android 9-14 arası bir cihazda ekran kilidini kaldır, 2. adımı yinele. Beklenen: `ADIM 2`.
 
+## Günlük oturumu, iki platform
+
+1. `fvm flutter test integration_test/session_test.dart -d <cihaz>`. Cihazdaki günlükleri siler. Beklenen: geçer. `Fark` satırını ve telefon modelini yaz, sınır 100 ms.
+
+Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
+
+2. PIN kur, günlüğü aç, uygulamayı sonlandır, yeniden aç. Beklenen: kilitli başlar.
+3. Süre `1 dakika` iken arka plana geç, 30 sn sonra dön. Beklenen: açık. 90 sn sonra dön. Beklenen: kilitli, günlük bir an bile görünmez.
+4. 3. adımı ekranı kapatarak yap ve 10 dakika bekle. Beklenen: kilitli. Uyku süresinin sayıldığını gösterir.
+5. Süre `5 dakika` iken arka plana geç, telefonun saatini bir saat geri al, 6 dakika bekle, dön. Beklenen: kilitli.
+6. Süre `hemen` iken Face ID ya da parmak iziyle aç, bildirim perdesini indir, bir izin sorusu aç. Beklenen: örtü görünür, uygulama kilitlenmez.
+7. Bir nota yazı yaz, kaydetmeden arka plana geç, dön ve aç. Beklenen: taslak ve klavye yok.
+8. İki PIN'le sırayla on kez aç. Beklenen: gözle fark edilen bir süre ya da görünüm farkı yok.
+9. İki günlükte de `Tüm verileri sil` çalıştır. Beklenen: aynı ekranlar, aynı süre, ikincisinde asıl günlük olduğu gibi durur.
+
+## Önizleme, iOS
+
+1. Dolu bir ekran ve açık klavyeyle uygulama değiştiriciyi aç. Beklenen: düz renk, klavye önerileri görünmez.
+2. Süre `1 dakika` iken arka plana geç, telefonu kilitle, 30 sn sonra aç ve dön. Beklenen: günlük okunur ve kaydedilir. `NSFileProtectionComplete` simülatörde yoktur.
+
+## Önizleme, Android
+
+1. Son uygulamaları aç. Beklenen: boş önizleme. Hareketle ve üç düğmeyle gezinmede dene, bir Samsung ve bir Pixel cihazda.
+2. Ekran görüntüsü al. Beklenen: sistem engeller.
+
 ## Abonelik, mağaza hazırlığı
 
 Kişisel hesap gerektirir, geliştirici makinesinde yapılamaz. Kurallar `docs/entitlement.md` dosyasındadır.
