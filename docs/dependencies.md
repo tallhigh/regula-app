@@ -10,8 +10,10 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 
 | Paket | Neden | Ağa çıkar mı |
 | --- | --- | --- |
+| `flutter_localizations` | Flutter widget'larının çevirileri, tarih adları ve sağdan sola düzen. Flutter SDK ile gelir. | Hayır |
 | `flutter_riverpod` | Durum yönetimi ve bağımlılık verme. | Hayır |
 | `go_router` | Ekranlar arası gezinme. | Hayır |
+| `intl` | Tarih, sayı ve çoğul biçimleri. `gen_l10n` çıktısı kullanır. | Hayır |
 | `material_ui` | `ThemeData` ve `ThemeExtension` ile açık ve karanlık tema. Flutter ekibinin paketi, Flutter 3.50 ile SDK'dan ayrıldı. | Hayır |
 
 ## Yalnızca geliştirme

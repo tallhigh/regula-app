@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "sampleDays": "{count, plural, one{{count} day} other{{count} days}}",
+  "@sampleDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

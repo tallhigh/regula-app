@@ -7,6 +7,35 @@ abstract final class RegulaTheme {
   static final ThemeData light = _build(RegulaColors.light, Brightness.light);
   static final ThemeData dark = _build(RegulaColors.dark, Brightness.dark);
 
+  /// Languages whose letters join. Any letter spacing breaks the joins.
+  static const _joinedScripts = {'ar', 'hi'};
+
+  /// [theme] adjusted to the script of [locale].
+  static ThemeData localized(ThemeData theme, Locale locale) {
+    if (!_joinedScripts.contains(locale.languageCode)) return theme;
+    TextStyle? flat(TextStyle? style) => style?.copyWith(letterSpacing: 0);
+    final t = theme.textTheme;
+    return theme.copyWith(
+      textTheme: TextTheme(
+        displayLarge: flat(t.displayLarge),
+        displayMedium: flat(t.displayMedium),
+        displaySmall: flat(t.displaySmall),
+        headlineLarge: flat(t.headlineLarge),
+        headlineMedium: flat(t.headlineMedium),
+        headlineSmall: flat(t.headlineSmall),
+        titleLarge: flat(t.titleLarge),
+        titleMedium: flat(t.titleMedium),
+        titleSmall: flat(t.titleSmall),
+        bodyLarge: flat(t.bodyLarge),
+        bodyMedium: flat(t.bodyMedium),
+        bodySmall: flat(t.bodySmall),
+        labelLarge: flat(t.labelLarge),
+        labelMedium: flat(t.labelMedium),
+        labelSmall: flat(t.labelSmall),
+      ),
+    );
+  }
+
   static ThemeData _build(RegulaColors colors, Brightness brightness) {
     // Every role is mapped by hand. Blue is left out on purpose, it belongs to
     // symptoms and must not reach a Material widget by default.

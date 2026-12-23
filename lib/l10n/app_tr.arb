@@ -1,0 +1,5 @@
+{
+  "@@locale": "tr",
+  "appTitle": "Regula",
+  "dayCount": "{count, plural, one{{count} gün} other{{count} gün}}"
+}

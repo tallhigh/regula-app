@@ -8,8 +8,7 @@ library;
 
 import 'dart:io';
 
-/// Kaynaktaki bir ihlal.
-typedef Finding = ({int line, String what});
+import 'dart_source.dart';
 
 const _bannedImportPrefixes = <String>[
   'dart:_http',
@@ -42,9 +41,7 @@ final _bannedIdentifiers = RegExp(
 
 /// [source] içindeki ağ kullanımlarını satır numarasıyla döndürür.
 List<Finding> findNetworkUses(String source) {
-  final (:code, :strings) = _Lexer(source).run();
-  int lineOf(int offset) =>
-      '\n'.allMatches(source.substring(0, offset)).length + 1;
+  final (:code, :strings) = lexDart(source);
 
   final findings = <Finding>[];
   final directive = RegExp(
@@ -55,112 +52,24 @@ List<Finding> findNetworkUses(String source) {
     for (final s in strings) {
       if (s.offset < match.start || s.offset >= match.end) continue;
       if (_bannedImportPrefixes.any(s.value.startsWith)) {
-        findings.add((line: lineOf(s.offset), what: "import '${s.value}'"));
+        findings.add((
+          line: lineOf(source, s.offset),
+          what: "import '${s.value}'",
+        ));
       }
     }
   }
   for (final match in _bannedIdentifiers.allMatches(code)) {
-    findings.add((line: lineOf(match.start), what: match[1]!));
+    findings.add((line: lineOf(source, match.start), what: match[1]!));
   }
   return findings..sort((a, b) => a.line.compareTo(b.line));
 }
 
-/// Yorumları ve metin içeriklerini boşlukla değiştirir. `${...}` içindeki kod
-/// korunur. Satır ve konum bilgisi bozulmaz.
-class _Lexer {
-  _Lexer(this.source) : out = source.split('');
-
-  final String source;
-  final List<String> out;
-  final strings = <({int offset, String value})>[];
-  int i = 0;
-
-  ({String code, List<({int offset, String value})> strings}) run() {
-    _code(inInterpolation: false);
-    return (code: out.join(), strings: strings);
-  }
-
-  bool _at(String s) => source.startsWith(s, i);
-
-  void _blank(int count) {
-    for (var n = 0; n < count && i < source.length; n++, i++) {
-      if (source[i] != '\n') out[i] = ' ';
-    }
-  }
-
-  void _code({required bool inInterpolation}) {
-    var depth = 0;
-    while (i < source.length) {
-      final c = source[i];
-      if (_at('//')) {
-        while (i < source.length && source[i] != '\n') {
-          _blank(1);
-        }
-      } else if (_at('/*')) {
-        _blockComment();
-      } else if (c == "'" || c == '"') {
-        _string(raw: i > 0 && source[i - 1] == 'r');
-      } else {
-        if (c == '{') depth++;
-        if (c == '}') {
-          if (inInterpolation && depth == 0) return;
-          depth--;
-        }
-        i++;
-      }
-    }
-  }
-
-  void _blockComment() {
-    var depth = 0;
-    do {
-      if (_at('/*')) {
-        depth++;
-        _blank(2);
-      } else if (_at('*/')) {
-        depth--;
-        _blank(2);
-      } else {
-        _blank(1);
-      }
-    } while (depth > 0 && i < source.length);
-  }
-
-  void _string({required bool raw}) {
-    final start = i;
-    final triple = source[i] * 3;
-    final quote = _at(triple) ? triple : source[i];
-    i += quote.length;
-    final value = StringBuffer();
-    while (i < source.length && !_at(quote)) {
-      if (!raw && source[i] == r'\') {
-        _blank(2);
-      } else if (!raw && _at(r'${')) {
-        i += 2;
-        _code(inInterpolation: true);
-        i++;
-      } else {
-        value.write(source[i]);
-        _blank(1);
-      }
-    }
-    i += quote.length;
-    strings.add((offset: start, value: value.toString()));
-  }
-}
-
 void main(List<String> args) {
-  final root = Directory(args.isEmpty ? 'lib' : args.first);
-  final files = root.existsSync()
-      ? (root
-            .listSync(recursive: true)
-            .whereType<File>()
-            .where((f) => f.path.endsWith('.dart'))
-            .toList()
-          ..sort((a, b) => a.path.compareTo(b.path)))
-      : <File>[];
+  final root = args.isEmpty ? 'lib' : args.first;
+  final files = dartFilesIn(root);
   if (files.isEmpty) {
-    stderr.writeln('HATA: ${root.path} içinde Dart dosyası yok.');
+    stderr.writeln('HATA: $root içinde Dart dosyası yok.');
     exitCode = 2;
     return;
   }
