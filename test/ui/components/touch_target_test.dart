@@ -21,7 +21,7 @@ final _tappable = find.byWidgetPredicate(
 const _parts = {
   'buttons': 7,
   // 5 + 6 + 7 + 5 + 2, then 5 + 6 + 1 for the empty values.
-  'pickers': 37,
+  'pickers': 39,
   // 2 switches, 3 rows, 2 segments.
   'lists': 7,
   'text_fields': 4,
