@@ -19,9 +19,20 @@ abstract class PluginGateway implements StoreGateway {
   @protected
   final InAppPurchase plugin;
 
+  /// Throws [StoreUnavailable] if the store cannot take a question now.
+  @protected
+  Future<void> ensureReady() async {
+    if (!await plugin.isAvailable()) throw const StoreUnavailable();
+  }
+
   /// Never set an `applicationUserName`: a purchase carries no user id.
   @protected
   Future<PurchaseParam> purchaseParam(ProductDetails details);
+
+  /// Whether the plugin returns from a purchase only after the payment sheet
+  /// is closed.
+  @protected
+  bool get closesSheetFirst;
 
   @override
   Stream<StoreEvent> get events => plugin.purchaseStream.expand(
@@ -34,6 +45,7 @@ abstract class PluginGateway implements StoreGateway {
           PurchaseStatus.canceled => StoreEventKind.cancelled,
           PurchaseStatus.error => StoreEventKind.failed,
         },
+        product: StoreProduct.fromId(purchase.productID),
         finish:
             purchase.status == PurchaseStatus.purchased &&
                 purchase.pendingCompletePurchase
@@ -63,17 +75,18 @@ abstract class PluginGateway implements StoreGateway {
   }
 
   @override
-  Future<void> buy(StoreProduct product) => guardStore(() async {
+  Future<bool> buy(StoreProduct product) => guardStore(() async {
     final details = (await _details())[product];
     if (details == null) throw const StoreUnavailable();
     final started = await plugin.buyNonConsumable(
       purchaseParam: await purchaseParam(details),
     );
     if (!started) throw const StoreUnavailable();
+    return closesSheetFirst;
   });
 
   Future<Map<StoreProduct, ProductDetails>> _details() async {
-    if (!await plugin.isAvailable()) throw const StoreUnavailable();
+    await ensureReady();
     final response = await plugin.queryProductDetails(StoreProduct.ids);
     if (response.error != null) throw const StoreUnavailable();
     final result = <StoreProduct, ProductDetails>{};
@@ -86,11 +99,12 @@ abstract class PluginGateway implements StoreGateway {
 }
 
 /// Store errors can name the product, the account or the payment. Only the
-/// fact that there was no answer leaves this file.
+/// fact that there was no answer leaves this file. That includes defects of the
+/// plugin: no purchase problem may stop the app.
 Future<T> guardStore<T>(Future<T> Function() action) async {
   try {
     return await action();
-  } on Exception {
+  } on Object {
     throw const StoreUnavailable();
   }
 }

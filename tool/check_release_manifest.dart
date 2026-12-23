@@ -1,4 +1,7 @@
-/// Android release birleşmiş manifestinde ağ izni arar.
+/// Android release birleşmiş manifestinde ağ, konum ve reklam kimliği izni arar.
+///
+/// Play Billing `play-services-location` kütüphanesini de getirir. Konum
+/// izinleri bu yüzden denetlenir.
 ///
 ///     flutter build apk --release
 ///     dart tool/check_release_manifest.dart [manifest.xml ...]
@@ -12,6 +15,10 @@ import 'dart:io';
 const bannedPermissions = <String>{
   'android.permission.INTERNET',
   'android.permission.ACCESS_NETWORK_STATE',
+  'android.permission.ACCESS_FINE_LOCATION',
+  'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.ACCESS_BACKGROUND_LOCATION',
+  'com.google.android.gms.permission.AD_ID',
 };
 
 const _intermediates = 'build/app/intermediates';
@@ -65,7 +72,7 @@ void main(List<String> args) {
     }
     final banned = findBannedPermissions(content);
     if (banned.isEmpty) {
-      stdout.writeln('Ağ izni yok: ${file.path}');
+      stdout.writeln('Yasak izin yok: ${file.path}');
     } else {
       stderr.writeln('${file.path}: ${banned.join(', ')}');
       exitCode = 1;

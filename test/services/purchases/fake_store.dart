@@ -18,11 +18,26 @@ class FakeStore implements StoreGateway {
   bool offline = false;
   bool syncFails = false;
   bool neverAnswers = false;
+  bool syncHangs = false;
+
+  /// Like the App Store: [buy] returns after the payment sheet is closed.
+  bool closesSheetFirst = false;
   bool finishFails = false;
 
-  void emit(StoreEventKind kind, {String? transaction}) => _events.add(
+  /// Thrown by the next call of [owned], once.
+  Object? nextError;
+
+  /// Thrown by [buy].
+  Object? buyError;
+
+  void emit(
+    StoreEventKind kind, {
+    StoreProduct? product,
+    String? transaction,
+  }) => _events.add(
     StoreEvent(
       kind,
+      product: product,
       finish: transaction == null ? null : () => finish(transaction),
     ),
   );
@@ -43,6 +58,11 @@ class FakeStore implements StoreGateway {
 
   @override
   Future<List<OwnedSubscription>> owned() async {
+    final error = nextError;
+    nextError = null;
+    // Stands for a defect in the plugin, which can throw anything.
+    // ignore: only_throw_errors
+    if (error != null) throw error;
     if (neverAnswers) return Completer<List<OwnedSubscription>>().future;
     if (down) throw const StoreUnavailable();
     return List.of(active);
@@ -54,22 +74,33 @@ class FakeStore implements StoreGateway {
   @override
   Future<void> sync() async {
     log.add('sync');
+    if (syncHangs) return Completer<void>().future;
     if (syncFails || down) throw const StoreUnavailable();
   }
 
   @override
-  Future<void> buy(StoreProduct product) async {
+  Future<bool> buy(StoreProduct product) async {
+    // ignore: only_throw_errors
+    if (buyError case final error?) throw error;
     if (down) throw const StoreUnavailable();
     log.add('buy ${product.id}');
+    return closesSheetFirst;
   }
 }
 
 class MemoryEntitlementStore implements EntitlementStore {
   LastKnownEntitlement? last;
+  Object? writeError;
+  bool writeHangs = false;
 
   @override
   LastKnownEntitlement? read() => last;
 
   @override
-  Future<void> write(LastKnownEntitlement last) async => this.last = last;
+  Future<void> write(LastKnownEntitlement last) async {
+    // ignore: only_throw_errors
+    if (writeError case final error?) throw error;
+    if (writeHangs) return Completer<void>().future;
+    this.last = last;
+  }
 }

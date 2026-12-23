@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/domain/entitlement.dart';
 import 'package:regula/services/purchases/entitlement_service.dart';
@@ -25,6 +28,7 @@ void main() {
       record: record,
       now: () => now,
       timeout: const Duration(milliseconds: 50),
+      signInTimeout: const Duration(milliseconds: 50),
     );
     addTearDown(service.dispose);
     changes = [];
@@ -133,6 +137,173 @@ void main() {
       store.finishFails = false;
       await service.refresh();
       expect(store.log, ['finish t1']);
+    });
+  });
+
+  group('the result of a purchase', () {
+    List<String> names() => [for (final outcome in outcomes) outcome.name];
+
+    test('an event that brings nothing is no purchase', () async {
+      await service.buy(StoreProduct.proYearly);
+      store.emit(StoreEventKind.changed);
+      await pumpEventQueue();
+      expect(names(), isEmpty);
+      expect(service.current, Entitlement.free);
+    });
+
+    test('its own event without a listing is unconfirmed', () async {
+      await service.buy(StoreProduct.proYearly);
+      store.emit(StoreEventKind.changed, product: StoreProduct.proYearly);
+      await pumpEventQueue();
+      expect(names(), ['unconfirmed']);
+    });
+
+    test('events that name another product are ignored', () async {
+      store.active = [owns(StoreProduct.plusYearly)];
+      await service.buy(StoreProduct.proYearly);
+      for (final kind in StoreEventKind.values) {
+        store.emit(kind, product: StoreProduct.plusYearly);
+      }
+      store
+        ..down = true
+        ..emit(StoreEventKind.changed, product: StoreProduct.plusYearly);
+      await pumpEventQueue();
+      expect(names(), isEmpty);
+
+      store
+        ..down = false
+        ..active = [owns(StoreProduct.proYearly)]
+        ..emit(StoreEventKind.changed, product: StoreProduct.proYearly);
+      await pumpEventQueue();
+      expect(names(), ['purchased']);
+    });
+
+    test('App Store: the closed sheet alone is enough for a result', () async {
+      store
+        ..closesSheetFirst = true
+        ..active = [owns(StoreProduct.proYearly)];
+      await service.buy(StoreProduct.proYearly);
+      await pumpEventQueue();
+      expect(names(), ['purchased']);
+
+      // Pro to Plus begins at the next renewal. Until then Pro is listed.
+      outcomes.clear();
+      await service.buy(StoreProduct.plusYearly);
+      await pumpEventQueue();
+      expect(names(), ['unconfirmed']);
+      expect(service.current, Entitlement.pro);
+    });
+
+    test('App Store: a cancellation after the sheet closed counts', () async {
+      store.closesSheetFirst = true;
+      final buying = service.buy(StoreProduct.proYearly);
+      store.emit(StoreEventKind.cancelled, product: StoreProduct.proYearly);
+      await buying;
+      await pumpEventQueue();
+      expect(names(), ['cancelled']);
+    });
+
+    test('a defect in the plugin is a failed purchase', () async {
+      store.buyError = StateError('secret');
+      await service.buy(StoreProduct.proYearly);
+      await pumpEventQueue();
+      expect(names(), ['failed']);
+    });
+
+    test('without an answer of the store it is unconfirmed', () async {
+      await service.buy(StoreProduct.proYearly);
+      store
+        ..down = true
+        ..emit(StoreEventKind.changed);
+      await pumpEventQueue();
+      expect(names(), ['unconfirmed']);
+
+      // The next answer still brings the entitlement.
+      store
+        ..down = false
+        ..active = [owns(StoreProduct.proYearly)];
+      await service.refresh();
+      expect(service.current, Entitlement.pro);
+    });
+
+    test('a renewal in between does not hide the cancellation', () async {
+      store.active = [owns(StoreProduct.plusYearly)];
+      await service.buy(StoreProduct.proYearly);
+      store.emit(StoreEventKind.changed);
+      await pumpEventQueue();
+      store.emit(StoreEventKind.cancelled);
+      await pumpEventQueue();
+      expect(names(), ['cancelled']);
+      expect(service.current, Entitlement.plus);
+    });
+  });
+
+  group('defects and hanging calls', () {
+    for (final error in [
+      StateError('secret'),
+      Exception('secret'),
+      MissingPluginException('secret'),
+    ]) {
+      test('${error.runtimeType} from the store does not stop later '
+          'reads', () async {
+        store
+          ..nextError = error
+          ..active = [
+            OwnedSubscription(
+              StoreProduct.plusYearly,
+              acknowledge: () => store.finish('t1'),
+            ),
+          ];
+        expect(await service.refresh(), isFalse);
+        expect(await service.refresh(), isTrue);
+        expect(service.current, Entitlement.plus);
+        expect(store.log, ['finish t1']);
+      });
+
+      test('${error.runtimeType} from the record does not stop the '
+          'acknowledgement', () async {
+        record.writeError = error;
+        store.active = [
+          OwnedSubscription(
+            StoreProduct.plusYearly,
+            acknowledge: () => store.finish('t1'),
+          ),
+        ];
+        expect(await service.refresh(), isTrue);
+        expect(await service.refresh(), isTrue);
+        expect(service.current, Entitlement.plus);
+        expect(store.log, ['finish t1', 'finish t1']);
+      });
+    }
+
+    test('an acknowledgement that never returns blocks nothing', () async {
+      store.active = [
+        OwnedSubscription(
+          StoreProduct.plusYearly,
+          acknowledge: () => Completer<void>().future,
+        ),
+      ];
+      const limit = Duration(seconds: 2);
+      expect(await service.refresh().timeout(limit), isTrue);
+      expect(await service.restore().timeout(limit), RestoreOutcome.restored);
+    });
+
+    test('a sign-in that never ends does not block restore', () async {
+      store.syncHangs = true;
+      expect(
+        await service.restore().timeout(const Duration(seconds: 2)),
+        RestoreOutcome.storeUnavailable,
+      );
+    });
+
+    test('a record that is never written blocks nothing', () async {
+      record.writeHangs = true;
+      store.active = [owns(StoreProduct.proYearly)];
+      expect(
+        await service.refresh().timeout(const Duration(seconds: 2)),
+        isTrue,
+      );
+      expect(service.current, Entitlement.pro);
     });
   });
 

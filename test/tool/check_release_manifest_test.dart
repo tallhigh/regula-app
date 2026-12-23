@@ -13,7 +13,25 @@ void main() {
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 </manifest>
 ''';
-    expect(findBannedPermissions(manifest), bannedPermissions);
+    expect(findBannedPermissions(manifest), {
+      'android.permission.INTERNET',
+      'android.permission.ACCESS_NETWORK_STATE',
+    });
+  });
+
+  test('finds location and advertising id permissions', () {
+    const names = {
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
+      'com.google.android.gms.permission.AD_ID',
+    };
+    final manifest = [
+      '<manifest>',
+      for (final name in names) '<uses-permission android:name="$name"/>',
+      '</manifest>',
+    ].join('\n');
+    expect(findBannedPermissions(manifest), names);
   });
 
   test('ignores comments and other elements', () {

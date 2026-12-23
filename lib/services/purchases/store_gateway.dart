@@ -61,9 +61,12 @@ enum StoreEventKind {
 }
 
 class StoreEvent {
-  const StoreEvent(this.kind, {this.finish});
+  const StoreEvent(this.kind, {this.product, this.finish});
 
   final StoreEventKind kind;
+
+  /// Null if the store does not name a product this version knows.
+  final StoreProduct? product;
 
   /// Tells the store that the transaction was handled.
   final Future<void> Function()? finish;
@@ -94,5 +97,9 @@ abstract interface class StoreGateway {
   Future<void> sync();
 
   /// Opens the payment sheet. The result arrives in [events].
-  Future<void> buy(StoreProduct product);
+  ///
+  /// Returns true if the sheet is closed again. An App Store change that
+  /// begins at the next renewal brings no event for the new product, so this
+  /// is the only sign that the purchase is over.
+  Future<bool> buy(StoreProduct product);
 }

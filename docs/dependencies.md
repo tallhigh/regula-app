@@ -36,9 +36,15 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 
 - Beş paketin (`in_app_purchase`, iki mağaza paketi, `in_app_purchase_platform_interface`, `plugin_platform_interface`) `lib` klasöründe ve yerel kodunda ağ API'si aranıp bulunmadı.
 - iOS tarafı başka kütüphane getirmez.
-- Android tarafı Play Billing 9.1.0 getirir. O da Google'ın `com.google.android.datatransport` günlük kütüphanesini ve beş `play-services-*` parçasını getirir (`base`, `basement`, `tasks`, `location`, `places-placereport`). Uygulama bunları kullanmaz, konum izni de yoktur.
+- Android tarafı Play Billing 9.1.0 getirir. Onunla gelen Google parçaları aşağıdadır. Uygulama kodu hiçbirini kullanmaz.
 - `INTERNET` ve `ACCESS_NETWORK_STATE` izinlerini `datatransport` ister. İkisi de manifestte çıkarılır, kütüphane ağa çıkamaz.
 - `datatransport` ile `com.google.firebase:firebase-encoders`, `firebase-encoders-json` ve `firebase-encoders-proto` gelir. Yalnızca veri kodlarlar. `tool/banned_packages.dart` bu üçüne tam adıyla izin verir, `com.google.firebase` grubunun kalanı yasaktır.
+
+| Parça | Ne | Tutan önlem |
+| --- | --- | --- |
+| `datatransport:transport-api`, `transport-runtime`, `transport-backend-cct` | Google'ın günlük kütüphanesi | `INTERNET` ve `ACCESS_NETWORK_STATE` manifestte çıkarılır, `check_release_manifest.dart` denetler |
+| `play-services-base`, `play-services-basement`, `play-services-tasks` | Play hizmetlerinin ortak parçaları | Aynı izinler, ayrıca reklam kimliği izni (`AD_ID`) denetlenir |
+| `play-services-location`, `play-services-places-placereport` | Konum. Billing'in paket tanımı ister. | Uygulamada konum izni yoktur, `check_release_manifest.dart` üç konum iznini denetler |
 
 ## `sodium` derleme kancası
 

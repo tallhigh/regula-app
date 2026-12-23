@@ -4,7 +4,27 @@ import 'package:regula/domain/entitlement.dart';
 import 'package:regula/services/purchases/entitlement_store.dart';
 import 'package:regula/services/purchases/store_gateway.dart';
 
-enum PurchaseOutcome { purchased, pending, cancelled, failed }
+enum PurchaseOutcome {
+  /// The store lists the product as active.
+  purchased,
+
+  /// Waits for a payment or for a parent.
+  pending,
+  cancelled,
+  failed,
+
+  /// The payment sheet is closed, but the store does not list the product yet
+  /// or gave no answer. Every later refresh looks again. This is also the
+  /// result of a change that begins at the next renewal.
+  unconfirmed,
+}
+
+/// A purchase that has no result yet.
+class _Purchase {
+  _Purchase(this.product);
+
+  final StoreProduct product;
+}
 
 enum RestoreOutcome { restored, nothingFound, storeUnavailable }
 
@@ -19,8 +39,9 @@ class EntitlementService {
     required this._record,
     this._now = DateTime.now,
     this._timeout = const Duration(seconds: 20),
+    this._signInTimeout = const Duration(minutes: 5),
   }) {
-    _last = _record.read();
+    _last = _read();
     _published = current;
   }
 
@@ -28,6 +49,7 @@ class EntitlementService {
   final EntitlementStore _record;
   final DateTime Function() _now;
   final Duration _timeout;
+  final Duration _signInTimeout;
 
   final _changes = StreamController<Entitlement>.broadcast();
   final _outcomes = StreamController<PurchaseOutcome>.broadcast();
@@ -35,7 +57,7 @@ class EntitlementService {
   LastKnownEntitlement? _last;
   late Entitlement _published;
   Future<void> _queue = Future.value();
-  bool _buying = false;
+  _Purchase? _buying;
   bool _disposed = false;
 
   /// Valid at once after the start, also without a network.
@@ -49,30 +71,48 @@ class EntitlementService {
 
   /// Listens to the store and asks it for the first time.
   void start() {
-    _events ??= _store.events.listen((event) => unawaited(_onEvent(event)));
+    _events ??= _store.events.listen(
+      (event) => unawaited(_onEvent(event)),
+      // The text of the error stays here. The next refresh asks again.
+      onError: (Object _) {},
+    );
     unawaited(refresh());
   }
 
-  Future<List<StoreOffer>> offers() => _store.offers();
+  /// Throws [StoreUnavailable] if the store gives no answer.
+  Future<List<StoreOffer>> offers() async =>
+      await _guard(_store.offers) ?? (throw const StoreUnavailable());
 
   /// The result arrives in [outcomes].
   Future<void> buy(StoreProduct product) async {
-    _buying = true;
+    final purchase = _buying = _Purchase(product);
+    final bool closed;
     try {
-      await _store.buy(product);
-    } on StoreUnavailable {
-      _finishBuying(PurchaseOutcome.failed);
+      // No time limit: the user reads and pays here.
+      closed = await _store.buy(product);
+    } on Object {
+      _settle(purchase, PurchaseOutcome.failed);
+      return;
     }
+    if (!closed || _buying != purchase) return;
+    // A cancellation arrives as an event while the list is read.
+    final owned = await _enqueue();
+    _settle(
+      purchase,
+      _lists(owned, product)
+          ? PurchaseOutcome.purchased
+          : PurchaseOutcome.unconfirmed,
+    );
   }
 
   /// For the restore button. The store can ask for the account password.
   Future<RestoreOutcome> restore() async {
-    var synced = true;
-    try {
-      await _store.sync();
-    } on StoreUnavailable {
-      synced = false;
-    }
+    final synced =
+        await _guard(() async {
+          await _store.sync();
+          return true;
+        }, limit: _signInTimeout) ??
+        false;
     final answered = await refresh();
     if (answered && current != Entitlement.free) return RestoreOutcome.restored;
     return synced && answered
@@ -83,9 +123,12 @@ class EntitlementService {
   /// Asks the store what is active. Returns whether it gave an answer.
   ///
   /// Calls run one after another, so an older answer never replaces a newer.
-  Future<bool> refresh() {
+  Future<bool> refresh() async => await _enqueue() != null;
+
+  Future<List<OwnedSubscription>?> _enqueue() {
     final result = _queue.then((_) => _refresh());
-    _queue = result;
+    // One failed read must not stop the ones after it.
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
 
@@ -96,17 +139,18 @@ class EntitlementService {
     await _outcomes.close();
   }
 
-  Future<bool> _refresh() async {
-    if (_disposed) return false;
+  /// The active subscriptions, or null without an answer.
+  Future<List<OwnedSubscription>?> _refresh() async {
+    if (_disposed) return null;
     // On iOS the file cannot be read while the phone is locked.
-    _last ??= _record.read();
+    _last ??= _read();
 
     final owned = await _ask();
-    if (_disposed) return false;
+    if (_disposed) return null;
     if (owned == null) {
       // The last answer may have run out in the meantime.
       _publish();
-      return false;
+      return null;
     }
 
     final entitlement = highestEntitlement(
@@ -123,46 +167,62 @@ class EntitlementService {
     );
     _last = last;
     _publish();
-    await _record.write(last);
+    await _guard(() => _record.write(last));
     for (final subscription in owned) {
       await _tell(subscription.acknowledge);
     }
-    return true;
+    return owned;
   }
 
   /// Null if the store gave no answer that can be trusted.
   Future<List<OwnedSubscription>?> _ask() async {
-    try {
-      final owned = await _store.owned().timeout(_timeout);
-      final hadPaid = (_last?.entitlement ?? Entitlement.free).index > 0;
-      if (owned.isEmpty && hadPaid) {
-        if (!await _store.canReach().timeout(_timeout)) return null;
-      }
-      return owned;
-    } on StoreUnavailable {
-      return null;
-    } on TimeoutException {
-      return null;
+    final owned = await _guard(_store.owned);
+    final hadPaid = (_last?.entitlement ?? Entitlement.free).index > 0;
+    if (owned != null && owned.isEmpty && hadPaid) {
+      if (await _guard(_store.canReach) != true) return null;
     }
+    return owned;
   }
 
   Future<void> _onEvent(StoreEvent event) async {
-    final answered = await refresh();
+    final purchase = _buying;
+    final mine =
+        purchase != null &&
+        (event.product == null || event.product == purchase.product);
+    if (mine) {
+      // These are certain at once, whatever the store lists.
+      switch (event.kind) {
+        case StoreEventKind.pending:
+          _settle(purchase, PurchaseOutcome.pending);
+        case StoreEventKind.cancelled:
+          _settle(purchase, PurchaseOutcome.cancelled);
+        case StoreEventKind.failed:
+          _settle(purchase, PurchaseOutcome.failed);
+        case StoreEventKind.changed:
+      }
+    }
+
+    final owned = await _enqueue();
     // An unfinished transaction comes back on the next start, so nothing is
     // lost if the store did not answer.
-    if (answered) await _tell(event.finish);
-    _finishBuying(switch (event.kind) {
-      StoreEventKind.changed => PurchaseOutcome.purchased,
-      StoreEventKind.pending => PurchaseOutcome.pending,
-      StoreEventKind.cancelled => PurchaseOutcome.cancelled,
-      StoreEventKind.failed => PurchaseOutcome.failed,
-    });
+    if (owned != null) await _tell(event.finish);
+
+    if (!mine || event.kind != StoreEventKind.changed) return;
+    if (_lists(owned, purchase.product)) {
+      _settle(purchase, PurchaseOutcome.purchased);
+    } else if (owned == null || event.product != null) {
+      _settle(purchase, PurchaseOutcome.unconfirmed);
+    }
+    // Otherwise the event was about something else: the purchase goes on.
   }
 
-  /// Renewals arrive as events too. Only a purchase of the user has a result.
-  void _finishBuying(PurchaseOutcome outcome) {
-    if (!_buying || _disposed) return;
-    _buying = false;
+  static bool _lists(List<OwnedSubscription>? owned, StoreProduct product) =>
+      owned?.any((subscription) => subscription.product == product) ?? false;
+
+  /// Each purchase has exactly one result. A later one is ignored.
+  void _settle(_Purchase purchase, PurchaseOutcome outcome) {
+    if (_buying != purchase || _disposed) return;
+    _buying = null;
     _outcomes.add(outcome);
   }
 
@@ -174,11 +234,26 @@ class EntitlementService {
   }
 
   /// If the store does not take the message, the next refresh sends it again.
-  static Future<void> _tell(Future<void> Function()? message) async {
+  Future<void> _tell(Future<void> Function()? message) async {
+    if (message != null) await _guard(message);
+  }
+
+  LastKnownEntitlement? _read() {
     try {
-      await message?.call();
-    } on StoreUnavailable {
-      return;
+      return _record.read();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Null if [action] fails or takes too long. Defects of the plugin count as
+  /// a store without an answer. The error itself is dropped, because its text
+  /// can name the account or the payment.
+  Future<T?> _guard<T>(Future<T> Function() action, {Duration? limit}) async {
+    try {
+      return await action().timeout(limit ?? _timeout);
+    } on Object {
+      return null;
     }
   }
 

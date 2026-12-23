@@ -33,7 +33,120 @@ ProductDetails _details(String id) => ProductDetails(
   currencyCode: '',
 );
 
+class _FakeAddition extends Fake
+    implements InAppPurchaseAndroidPlatformAddition {
+  _FakeAddition(this.plugin);
+
+  final _FakePlugin plugin;
+  List<GooglePlayPurchaseDetails> purchases = [];
+  IAPError? error;
+
+  @override
+  Future<QueryPurchaseDetailsResponse> queryPastPurchases({
+    String? applicationUserName,
+  }) async =>
+      QueryPurchaseDetailsResponse(pastPurchases: purchases, error: error);
+
+  @override
+  Future<void> setBillingChoice(BillingChoiceMode billingChoiceMode) async {
+    expect(billingChoiceMode, BillingChoiceMode.playBillingOnly);
+    plugin.connects++;
+    // A second connection attempt during the first one would hang the plugin.
+    expect(plugin.connecting, isFalse);
+    plugin.connecting = true;
+    await pumpEventQueue();
+    plugin
+      ..connecting = false
+      ..ready = plugin.playIsBack;
+  }
+}
+
+class _FakePlugin extends Fake implements InAppPurchase {
+  late final addition = _FakeAddition(this);
+  bool ready = true;
+  bool playIsBack = false;
+  bool connecting = false;
+  int connects = 0;
+
+  @override
+  Future<bool> isAvailable() async => ready;
+
+  // The bound of its type parameter is not exported by the plugin.
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      invocation.memberName == #getPlatformAddition
+      ? addition
+      : super.noSuchMethod(invocation);
+
+  @override
+  Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async =>
+      ProductDetailsResponse(
+        productDetails: [for (final id in ids) _details(id)],
+        notFoundIDs: [],
+      );
+}
+
 void main() {
+  group('asking Play', () {
+    late _FakePlugin plugin;
+    late PlayStoreGateway gateway;
+
+    setUp(() {
+      plugin = _FakePlugin();
+      gateway = PlayStoreGateway(plugin);
+      plugin.addition.purchases = [_purchase('regula_plus_yearly')];
+    });
+
+    test('reads the active subscriptions', () async {
+      expect((await gateway.owned()).single.product, StoreProduct.plusYearly);
+      expect(plugin.connects, 0);
+    });
+
+    test('an error is no answer, even with a list', () async {
+      plugin.addition.error = IAPError(
+        source: '',
+        code: 'secret',
+        message: 'secret',
+      );
+      await expectLater(gateway.owned, throwsA(isA<StoreUnavailable>()));
+    });
+
+    test('without Play it tries to connect once and gives up', () async {
+      plugin.ready = false;
+      await expectLater(gateway.owned, throwsA(isA<StoreUnavailable>()));
+      expect(plugin.connects, 1);
+      expect(await gateway.canReach(), isFalse);
+      await expectLater(
+        () => gateway.buy(StoreProduct.proYearly),
+        throwsA(isA<StoreUnavailable>()),
+      );
+    });
+
+    test('connects again when Play is back', () async {
+      plugin
+        ..ready = false
+        ..playIsBack = true;
+      expect(await gateway.owned(), hasLength(1));
+      expect(plugin.connects, 1);
+    });
+
+    test('restore connects again too', () async {
+      plugin
+        ..ready = false
+        ..playIsBack = true;
+      await gateway.sync();
+      expect(await gateway.owned(), hasLength(1));
+    });
+
+    test('calls at the same time share one attempt', () async {
+      plugin
+        ..ready = false
+        ..playIsBack = true;
+      await Future.wait([gateway.owned(), gateway.offers()]);
+      expect(plugin.connects, 1);
+    });
+  });
+
   Future<void> nothing() async {}
 
   test('an active subscription counts, also when it was cancelled', () {

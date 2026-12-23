@@ -24,6 +24,9 @@ class AppStoreGateway extends PluginGateway {
   });
 
   @override
+  bool get closesSheetFirst => true;
+
+  @override
   Future<void> sync() => guardStore(() => AppStore().sync());
 
   /// Plus and Pro share a subscription group, so the App Store itself replaces

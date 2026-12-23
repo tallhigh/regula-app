@@ -99,7 +99,7 @@ void main() {
 
   test('a purchase carries no user id', () async {
     answers['purchase'] = (_) => SK2ProductPurchaseResultMessage.success;
-    await gateway.buy(StoreProduct.proMonthly);
+    expect(await gateway.buy(StoreProduct.proMonthly), isTrue);
     final (_, arguments) = calls.singleWhere((call) => call.$1 == 'purchase');
     expect(arguments.first, 'regula_pro_monthly');
     final options = arguments[1]! as SK2ProductPurchaseOptionsMessage;
@@ -163,6 +163,9 @@ void main() {
       StoreEventKind.pending,
       StoreEventKind.cancelled,
     ]);
+    expect(events.map((event) => event.product).toSet(), {
+      StoreProduct.plusYearly,
+    });
     expect(events[1].finish, isNull);
     expect(events[2].finish, isNull);
     await events.first.finish!();
