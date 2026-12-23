@@ -2,6 +2,10 @@
 
 Testler cihazdaki kasayı siler. Kişisel veri olan kurulumda çalıştırılmaz. `<cihaz>` için `fvm flutter devices`.
 
+## Argon2id süresi, bu makinede
+
+`fvm flutter test test/services/key_vault/kdf_benchmark.dart`. Adı `_test.dart` ile bitmediği için olağan test koşusuna girmez. Her türetme 64 MiB, ikisi birlikte 128 MiB kullanır. Başka ağır iş çalışırken koşma. Cihazda aynı ölçüm `key_vault_test.dart` içindedir.
+
 ## Anahtar kasası, iOS
 
 1. `fvm flutter test integration_test/key_vault_test.dart -d <cihaz>`. Beklenen: geçer. `64 MiB, 3 tur` satırındaki "ikisi birlikte" süresini yaz, hedef yaklaşık 300 ms.
