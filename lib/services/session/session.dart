@@ -12,7 +12,7 @@ import 'package:regula/services/key_vault/key_vault.dart';
 import 'package:regula/services/key_vault/secure_store.dart';
 import 'package:regula/services/key_vault/vault_failure.dart';
 import 'package:regula/services/session/diary_files.dart';
-import 'package:regula/services/session/lock_delay.dart';
+import 'package:regula/services/session/lock_timeout.dart';
 
 // What screens need from the vault. They do not import it themselves.
 export 'package:regula/services/key_vault/key_vault.dart'
@@ -24,7 +24,7 @@ export 'package:regula/services/key_vault/key_vault.dart'
         WrongCurrentPin;
 export 'package:regula/services/key_vault/secure_store.dart'
     show BiometricOutcome, BiometricPromptText, BiometricState;
-export 'package:regula/services/session/lock_delay.dart';
+export 'package:regula/services/session/lock_timeout.dart';
 
 /// Whether a diary is open. Nothing here tells which of the two it is.
 sealed class SessionState {
@@ -242,7 +242,7 @@ class SessionController extends Notifier<SessionState>
       final appDataExists = files.hasData();
       files.erasing.forEach(files.delete);
       if (!ref.mounted) return;
-      ref.read(lockDelayProvider.notifier).load(root);
+      ref.read(lockTimeoutProvider.notifier).load(root);
 
       final vault = _vault = await _device.openVault();
       _pinSet = (await vault.prepare(appDataExists: appDataExists)).pinRequired;
@@ -412,12 +412,12 @@ class SessionController extends Notifier<SessionState>
   void appLeft() {
     _inBackground = true;
     _lockTimer?.cancel();
-    final delay = ref.read(lockDelayProvider).duration;
-    if (delay == Duration.zero) {
+    final timeout = ref.read(lockTimeoutProvider).duration;
+    if (timeout == Duration.zero) {
       lock();
     } else {
       // The system may stop the process, so [appReturned] checks again.
-      _lockTimer = Timer(delay, lock);
+      _lockTimer = Timer(timeout, lock);
     }
   }
 
@@ -437,7 +437,7 @@ class SessionController extends Notifier<SessionState>
       // Unknown counts as too long.
     }
     if (!ref.mounted) return;
-    if (away == null || away >= ref.read(lockDelayProvider).duration) lock();
+    if (away == null || away >= ref.read(lockTimeoutProvider).duration) lock();
   }
 
   // PrivacyControls.

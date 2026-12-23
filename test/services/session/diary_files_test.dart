@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/services/session/diary_files.dart';
-import 'package:regula/services/session/lock_delay.dart';
+import 'package:regula/services/session/lock_timeout.dart';
 
 import 'support.dart';
 
@@ -32,7 +32,7 @@ void main() {
 
   test('delays are the ones of the design', () {
     expect(
-      [for (final delay in LockDelay.values) delay.duration.inMinutes],
+      [for (final delay in LockTimeout.values) delay.duration.inMinutes],
       [0, 1, 5],
     );
   });

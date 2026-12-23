@@ -108,7 +108,7 @@ void main() {
   group('start', () {
     test('with a PIN the app starts locked, also after being killed', () async {
       final app = await phone.launchWithTwoPins();
-      await app.session.selectDelay(app, LockDelay.fiveMinutes);
+      await app.session.selectTimeout(app, LockTimeout.fiveMinutes);
       await app.unlock(ownPin);
       app.session.appLeft();
       expect(app.state, isA<SessionOpen>());
@@ -116,7 +116,10 @@ void main() {
       // No dispose: the process just ends.
       final again = await phone.launch();
       expect(again.state, isA<SessionLocked>());
-      expect(again.container.read(lockDelayProvider), LockDelay.fiveMinutes);
+      expect(
+        again.container.read(lockTimeoutProvider),
+        LockTimeout.fiveMinutes,
+      );
     });
 
     test('an unreadable folder never looks like a new install', () async {
@@ -229,7 +232,7 @@ void main() {
 
     test('with a delay the platform clock decides', () async {
       final app = await phone.launchWithTwoPins();
-      await app.session.selectDelay(app, LockDelay.oneMinute);
+      await app.session.selectTimeout(app, LockTimeout.oneMinute);
       for (final (away, open) in [
         (Duration.zero, true),
         (const Duration(seconds: 59), true),
@@ -328,7 +331,7 @@ void main() {
 
     test('from the first diary empties both, PINs and delay stay', () async {
       final app = await phone.launchWithTwoPins();
-      await app.session.selectDelay(app, LockDelay.oneMinute);
+      await app.session.selectTimeout(app, LockTimeout.oneMinute);
       await writeEverything(await app.unlock(otherPin), 'second');
       app.session.lock();
       await writeEverything(await app.unlock(ownPin), 'first');
@@ -340,7 +343,7 @@ void main() {
       // Afterwards nothing tells them apart.
       expect(own, other);
       expect(own['day_logs'], isEmpty);
-      expect(app.container.read(lockDelayProvider), LockDelay.oneMinute);
+      expect(app.container.read(lockTimeoutProvider), LockTimeout.oneMinute);
       expect(phone.diaryFiles, ['0.db', '1.db']);
     });
 
@@ -403,8 +406,8 @@ Future<List<String>> openFiles(TestPhone phone) async {
 }
 
 extension on SessionController {
-  Future<void> selectDelay(RunningApp app, LockDelay delay) async => expect(
-    await app.container.read(lockDelayProvider.notifier).select(delay),
+  Future<void> selectTimeout(RunningApp app, LockTimeout delay) async => expect(
+    await app.container.read(lockTimeoutProvider.notifier).select(delay),
     isTrue,
   );
 }

@@ -5,58 +5,58 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:regula/services/file_protection.dart';
 
 /// How long the app may stay in the background before it locks.
-enum LockDelay {
+enum LockTimeout {
   immediately(Duration.zero),
   oneMinute(Duration(minutes: 1)),
   fiveMinutes(Duration(minutes: 5));
 
-  const LockDelay(this.duration);
+  const LockTimeout(this.duration);
 
   final Duration duration;
 }
 
-/// The chosen delay. It belongs to the device, not to a diary: it is needed
+/// The chosen time. It belongs to the device, not to a diary: it is needed
 /// while everything is locked, and a value per diary would tell them apart.
-final lockDelayProvider = NotifierProvider<LockDelayNotifier, LockDelay>(
-  LockDelayNotifier.new,
+final lockTimeoutProvider = NotifierProvider<LockTimeoutNotifier, LockTimeout>(
+  LockTimeoutNotifier.new,
 );
 
-class LockDelayNotifier extends Notifier<LockDelay> {
+class LockTimeoutNotifier extends Notifier<LockTimeout> {
   Directory? _folder;
 
-  File get _file => File('${_folder!.path}/lock_delay');
+  File get _file => File('${_folder!.path}/lock_timeout');
 
   @override
-  LockDelay build() => LockDelay.immediately;
+  LockTimeout build() => LockTimeout.immediately;
 
   /// Called by the session at the start. Unreadable means the strictest value.
   void load(Directory appData) {
     _folder = Directory('${appData.path}/settings');
     try {
       state =
-          LockDelay.values.asNameMap()[_file.readAsStringSync()] ??
-          LockDelay.immediately;
+          LockTimeout.values.asNameMap()[_file.readAsStringSync()] ??
+          LockTimeout.immediately;
     } on FileSystemException {
-      state = LockDelay.immediately;
+      state = LockTimeout.immediately;
     }
   }
 
   /// False if the choice could not be stored. The old one then stays.
-  Future<bool> select(LockDelay delay) async {
+  Future<bool> select(LockTimeout timeout) async {
     final folder = _folder;
     if (folder == null) return false;
     try {
       await folder.create(recursive: true);
       await protectDirectory(folder);
       final draft = File('${_file.path}.new');
-      await draft.writeAsString(delay.name, flush: true);
+      await draft.writeAsString(timeout.name, flush: true);
       await draft.rename(_file.path);
     } on FileSystemException {
       return false;
     } on PlatformException {
       return false;
     }
-    if (ref.mounted) state = delay;
+    if (ref.mounted) state = timeout;
     return true;
   }
 }
