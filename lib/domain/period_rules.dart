@@ -17,6 +17,9 @@ bool isPeriodDay(Bleeding? recorded, {required bool marked}) =>
 /// - Period days with at most one other day between them are one period.
 /// - Spotting does not start a period. After the first day it belongs to the
 ///   period. On a marked day it counts like any other bleeding.
+///
+/// [bleeding] holds [DayLog.periodLevel], so bleeding that the user said is not
+/// a period is "none" here.
 List<DayRange> periodRanges({
   required Map<Day, Bleeding> bleeding,
   required Set<Day> marked,
@@ -166,6 +169,7 @@ class ConfirmationNeeded extends PeriodResult {
     required this.removed,
     required this.merged,
     required this.clearedDays,
+    this.unflaggedDays = const [],
   });
 
   /// Periods that would disappear together with their note or exclusion.
@@ -177,4 +181,8 @@ class ConfirmationNeeded extends PeriodResult {
   /// Days whose recorded bleeding contradicts the entered period. Their level
   /// would go back to "not recorded".
   final List<Day> clearedDays;
+
+  /// Days with bleeding marked as "not a period" that contradict the entered
+  /// period. Only the mark would go, the level stays.
+  final List<Day> unflaggedDays;
 }

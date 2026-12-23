@@ -81,18 +81,35 @@ class PeriodEntry {
   DayRange get range => DayRange(start, end);
 }
 
+/// Everything recorded on one day apart from labels and medication.
+///
+/// Saving a day replaces all of it. A screen that changes one value starts
+/// from the stored record with [copyWith]. If it builds a new one instead,
+/// every value it leaves out is lost. Without [notPeriod] the bleeding of that
+/// day can then start a period.
 class DayLog {
   const DayLog({
     required this.day,
     this.bleeding,
+    bool notPeriod = false,
     this.pain,
     this.mood,
     this.sleepMinutes,
     this.note,
-  });
+  }) : notPeriod = notPeriod && bleeding != null && bleeding != Bleeding.none;
 
   final Day day;
   final Bleeding? bleeding;
+
+  /// Whether the user said that this bleeding is not a period. The level stays
+  /// as it is. False means that the period rules decide.
+  ///
+  /// Always false on a day without bleeding, whatever was passed in.
+  final bool notPeriod;
+
+  /// The level that the period rules see. Bleeding that is not a period is
+  /// like "none" for them.
+  Bleeding? get periodLevel => notPeriod ? Bleeding.none : bleeding;
 
   /// 0 (none) to 5.
   final int? pain;
@@ -101,6 +118,25 @@ class DayLog {
   final int? mood;
   final int? sleepMinutes;
   final String? note;
+
+  /// The same day with other values. A value that is not given stays,
+  /// `() => null` makes it "not recorded".
+  DayLog copyWith({
+    Bleeding? Function()? bleeding,
+    bool? notPeriod,
+    int? Function()? pain,
+    int? Function()? mood,
+    int? Function()? sleepMinutes,
+    String? Function()? note,
+  }) => DayLog(
+    day: day,
+    bleeding: bleeding == null ? this.bleeding : bleeding(),
+    notPeriod: notPeriod ?? this.notPeriod,
+    pain: pain == null ? this.pain : pain(),
+    mood: mood == null ? this.mood : mood(),
+    sleepMinutes: sleepMinutes == null ? this.sleepMinutes : sleepMinutes(),
+    note: note == null ? this.note : note(),
+  );
 
   bool get isEmpty =>
       bleeding == null &&
