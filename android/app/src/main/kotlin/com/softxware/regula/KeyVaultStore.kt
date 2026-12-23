@@ -92,7 +92,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                 reply(null)
             }
             "delete" -> {
-                file(call.argument("item")!!).delete()
+                delete(call.argument("item")!!)
                 reply(null)
             }
             // Uninstalling removes both the files and the Keystore keys, so
@@ -130,27 +130,41 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         return open(item, decryptCipher(key, item), file(item).readFully())
     }
 
+    /** Clears [bytes], also when it fails. */
     private fun write(item: String, bytes: ByteArray) {
-        // A new key next to old files would lock them for good.
-        val key = key(ITEM_KEY)
-            ?: if (folder.list().isNullOrEmpty()) createItemKey() else throw Failure("damaged")
-        seal(item, encryptCipher(key), bytes)
+        try {
+            // A new key next to old files would lock them for good.
+            val key = key(ITEM_KEY)
+                ?: if (folder.list().isNullOrEmpty()) createItemKey() else throw Failure("damaged")
+            seal(item, encryptCipher(key), bytes)
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     private fun seal(item: String, cipher: Cipher, bytes: ByteArray) {
         cipher.updateAAD(item.toByteArray())
         val sealed = cipher.iv + cipher.doFinal(bytes)
-        bytes.fill(0)
         folder.mkdirs()
         val file = file(item)
         val stream = file.startWrite()
         try {
             stream.write(sealed)
-            file.finishWrite(stream)
+            stream.flush()
+            stream.fd.sync()
         } catch (error: Exception) {
             file.failWrite(stream)
             throw error
         }
+        file.finishWrite(stream)
+        // finishWrite only logs a failed close or rename, so the result is read back.
+        if (!file.readFully().contentEquals(sealed)) throw Failure("storage")
+    }
+
+    private fun delete(item: String) {
+        file(item).delete()
+        // AtomicFile does not report a failed delete.
+        if (exists(item)) throw Failure("storage")
     }
 
     private fun open(item: String, cipher: Cipher, sealed: ByteArray): ByteArray {
@@ -253,25 +267,48 @@ class KeyVaultStore private constructor(private val activity: Activity) :
     }
 
     private fun deleteBiometric() {
-        file(BIOMETRIC_ITEM).delete()
+        delete(BIOMETRIC_ITEM)
         keyStore.deleteEntry(BIOMETRIC_KEY)
     }
 
+    /** Clears the plain bytes on every way out: done, cancelled, refused or failed. */
     private fun writeBiometric(call: MethodCall, reply: (Any?) -> Unit) {
-        if (Build.VERSION.SDK_INT < 28 || !canUseBiometrics()) return reply("unavailable")
         val bytes = call.argument<ByteArray>("bytes")!!
-        deleteBiometric()
         val cipher = try {
-            encryptCipher(createBiometricKey())
-        } catch (_: GeneralSecurityException) {
-            return reply("unavailable")
-        } catch (_: ProviderException) {
+            if (Build.VERSION.SDK_INT >= 28 && canUseBiometrics()) {
+                deleteBiometric()
+                newBiometricCipher()
+            } else {
+                null
+            }
+        } catch (error: Exception) {
+            bytes.fill(0)
+            throw error
+        }
+        if (Build.VERSION.SDK_INT < 28 || cipher == null) {
+            bytes.fill(0)
             return reply("unavailable")
         }
         prompt(call, cipher) { outcome ->
-            if (outcome == "done") seal(BIOMETRIC_ITEM, cipher, bytes) else runCatching { deleteBiometric() }
+            try {
+                if (outcome == "done") {
+                    seal(BIOMETRIC_ITEM, cipher, bytes)
+                } else {
+                    runCatching { deleteBiometric() }
+                }
+            } finally {
+                bytes.fill(0)
+            }
             reply(outcome)
         }
+    }
+
+    private fun newBiometricCipher(): Cipher? = try {
+        encryptCipher(createBiometricKey())
+    } catch (_: GeneralSecurityException) {
+        null
+    } catch (_: ProviderException) {
+        null
     }
 
     private fun readBiometric(call: MethodCall, reply: (Any?) -> Unit) {

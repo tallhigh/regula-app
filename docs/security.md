@@ -6,6 +6,7 @@
 | `bio` | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` ve `.biometryCurrentSet` | Ayrı anahtar: `setUserAuthenticationRequired(true)`, her kullanımda yalnızca `AUTH_BIOMETRIC_STRONG`, `setInvalidatedByBiometricEnrollment(true)`. |
 
 - `setUnlockedDeviceRequired` Android 12-14'te kullanılmaz. Google belgesi bu sürümlerde ekran kilidi kaldırılınca anahtarın silindiğini yazar. Bu, günlüğün kaybı demektir.
+- Android'de dosya yazımı geri okunarak doğrulanır, çünkü `AtomicFile.finishWrite` hatayı bildirmez.
 - Cihaz parolasına düşme yoktur.
 - Android 8.1 ve öncesinde biyometri yoktur, PIN kullanılır.
 - Keychain erişim grubu yoktur. Widget ve bildirim uzantısı hiçbir kaydı okuyamaz.
