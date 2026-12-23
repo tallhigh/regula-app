@@ -18,6 +18,9 @@ class FakeNotifications implements NotificationChannel {
   /// Every call fails while set.
   bool broken = false;
 
+  /// Only [clear] fails while set.
+  bool clearBroken = false;
+
   /// Calls are never answered while set.
   bool silent = false;
 
@@ -68,6 +71,7 @@ class FakeNotifications implements NotificationChannel {
   Future<void> clear() async {
     clears++;
     await _check();
+    if (clearBroken) throw PlatformException(code: 'broken');
     plans.clear();
   }
 }

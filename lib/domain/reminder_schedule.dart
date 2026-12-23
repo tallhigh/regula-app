@@ -61,7 +61,7 @@ const reminderDays = 30;
 /// so the plan looks alike for both reasons.
 ///
 /// [planned] is the plan so far. The platform takes out what it has shown. So
-/// if today is still in it after [time], the alarm is late and must stay.
+/// if today is still in it after [time], the alarm has not come yet and must stay.
 List<LocalMoment> dailyReminders({
   required LocalMoment now,
   required ClockTime time,

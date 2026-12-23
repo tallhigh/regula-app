@@ -53,6 +53,11 @@ Set<String> findBannedPermissions(String manifest) {
   };
 }
 
+/// Açık olmasına izin verilen tek kütüphane parçası ve onu koruyan izin. Bu izin
+/// yalnızca sisteme ve `adb` kabuğuna verilir, başka uygulama alamaz.
+const _profileReceiver = 'androidx.profileinstaller.ProfileInstallReceiver';
+const _profilePermission = 'android.permission.DUMP';
+
 /// Başka uygulamaların çalıştırabildiği parçalar. Yalnızca başlatıcı ekran açık
 /// olabilir. `android:exported` yazmayan ama niyet süzgeci olan da açık sayılır.
 Set<String> findExportedComponents(String manifest) {
@@ -74,8 +79,10 @@ Set<String> findExportedComponents(String manifest) {
               ? match[3]?.contains('<intent-filter') ?? false
               : exported != 'false')
         if (!(match[1] == 'activity' &&
-            match[3] != null &&
-            match[3]!.contains('android.intent.category.LAUNCHER')))
+                match[3] != null &&
+                match[3]!.contains('android.intent.category.LAUNCHER')) &&
+            !(attribute(match[2]!, 'name') == _profileReceiver &&
+                attribute(match[2]!, 'permission') == _profilePermission))
           attribute(match[2]!, 'name') ?? match[1]!,
   };
 }

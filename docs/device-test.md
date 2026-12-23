@@ -87,6 +87,8 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 
 ### Simülatör ve emülatör sonuçları, 23 Aralık 2026
 
+Simülatör derlemesinde `--no-codesign` kullanma: anahtar zinciri çalışmaz ve günlük açılmaz.
+
 | Deneme | iOS 26.4 simülatörü | Android 16 emülatörü |
 | --- | --- | --- |
 | `notifications_test` | 2/2: 30 bekleyen, kayıttan sonra yarından başlar, silmeden sonra 0 | 2/2, aynı |
@@ -97,6 +99,9 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 | Yeniden başlatma, uygulama açılmadan | Denenmedi | Kilit açılınca alarmların hepsi geri geldi |
 | Dokunma | Denenmedi | Takvim sekmesi olduğu gibi durdu |
 | Başka uygulamadan bağlantı | Denenmedi, kayıtlı adres yok | Bağlantı açıkken Ayarlar'a gitti, kapalıyken Bugün'de kaldı |
+| Saati geçmiş, henüz gelmemiş bildirim | Böyle bir durum yok: istek saatinden en çok 7 ms sonra bekleyenlerden çıktı | 17.41'e kurulan alarm çalmadan uygulama öne geldi, alarm yerinde kaldı. Bildirim 17.42'de geldi, sonraki açılış onu geri getirmedi |
+| İzin sorusu açıkken ekranın yeniden kurulması | - | `denied` yanıtı geldi, uygulama kapanmadı |
+| Astronomik İslami takvim | `notifications_test` geçti, uygulama kapalıyken bildirim tam dakikasında geldi | - |
 
 Aşağıdaki adımlar hatırlatma ekranı eklendikten sonra yapılır.
 
@@ -109,10 +114,13 @@ Aşağıdaki adımlar hatırlatma ekranı eklendikten sonra yapılır.
 10. iOS'ta bölge takvimini Budist yap, uygulamayı bir kez aç, saati bekle. Beklenen: bildirim gelir.
 11. İki günlükte de `Tüm verileri sil`. Beklenen: hatırlatma kapalı, o akşam ve ertesi akşam bildirim gelmez, bildirim merkezindeki eski bildirim kalkar.
 12. Android'de bir Samsung ya da Xiaomi cihazda 7. adımı üç gün uygulamayı açmadan yap. Beklenen: üç bildirim. Üretici pil ayarları alarmı engelleyebilir, sonucu yaz.
+13. Android'de saat geçince, bildirim gelmeden uygulamayı aç ve kapat. Beklenen: bildirim yine gelir, bir kez.
+14. iOS'ta saat geçtikten hemen sonra uygulamayı aç. Beklenen: bildirim merkezindeki bildirim durur, ikincisi gelmez.
+15. iOS'ta hatırlatma açıkken telefonu yeniden başlat, kilidini açmadan 5 dakika bekle, aç ve uygulamaya gir. Beklenen: hatırlatma hâlâ açık. Kilitliyken okunamayan ayar dosyasının silinmediğini gösterir, simülatörde dosya koruması yoktur.
 
 Kayıt ekranı (RG-17) eklendikten sonra yapılır.
 
-13. Bugüne kayıt yap, saati bekle. Beklenen: bugün gelmez, ertesi gün gelir. İki günlükte de yap.
+16. Bugüne kayıt yap, saati bekle. Beklenen: bugün gelmez, ertesi gün gelir. İki günlükte de yap.
 
 ## Abonelik, mağaza hazırlığı
 

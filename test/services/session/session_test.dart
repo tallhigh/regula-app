@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -744,6 +745,33 @@ void main() {
         expect(phone.notifications.bodies.keys, [NotificationKind.daily]);
         expect(phone.diaryFiles, ['0.db', '1.db']);
         await expectNewChoiceStays();
+      });
+
+      test('nothing is planned while they cannot be cleared', () async {
+        phone.notifications.clearBroken = true;
+        await app.session.eraseData();
+        phone.notifications
+          ..plans.clear()
+          ..bodies.clear();
+        await app.reminders.refresh();
+        await app.reminders.planTrialEndReminder(Day(2027, 1, 20));
+        expect(
+          await app.reminders.enableDailyReminder(loggedToday: false),
+          ReminderChange.failed,
+        );
+        expect(phone.notifications.bodies, isEmpty);
+        expect(phone.diaryFiles, contains('erasing'));
+        phone.notifications.clearBroken = false;
+        await expectNewChoiceStays();
+      });
+
+      test('five seconds in all, whatever else waits for the phone', () async {
+        phone.notifications.silent = true;
+        unawaited(app.reminders.refresh());
+        final watch = Stopwatch()..start();
+        expect(await app.session.eraseData(), isTrue);
+        expect(watch.elapsed.inSeconds, inInclusiveRange(4, 7));
+        phone.notifications.silent = false;
       });
 
       test('and a phone without an answer costs five seconds', () async {

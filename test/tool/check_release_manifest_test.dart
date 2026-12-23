@@ -58,6 +58,7 @@ void main() {
   });
 
   test('finds components that are open to other apps', () {
+    const profile = 'androidx.profileinstaller.ProfileInstallReceiver';
     const launcher = '''
       <intent-filter>
         <category android:name="android.intent.category.LAUNCHER" />
@@ -70,8 +71,17 @@ void main() {
 <service android:name="a.Quiet" />
 <!-- <service android:name="a.Comment" android:exported="true" /> -->
 <activity android:name="a.Next" android:exported="false" />
+<receiver android:name="$profile" android:exported="true"
+    android:permission="android.permission.DUMP" />
 '''),
       isEmpty,
+    );
+    // Without its permission it is open like any other.
+    expect(
+      findExportedComponents(
+        '<receiver android:name="$profile" android:exported="true"/>',
+      ),
+      {profile},
     );
     expect(
       findExportedComponents('''
