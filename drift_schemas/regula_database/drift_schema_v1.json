@@ -224,6 +224,71 @@
       "references": [],
       "type": "table",
       "data": {
+        "name": "long_cycle_answers",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "start",
+            "getter_name": "start",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          },
+          {
+            "name": "next_start",
+            "getter_name": "nextStart",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          },
+          {
+            "name": "answer",
+            "getter_name": "answer",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<LongCycleAnswer>(LongCycleAnswer.values)",
+              "dart_type_name": "LongCycleAnswer"
+            }
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK (\"start\" IS date(\"start\"))",
+          "CHECK (next_start IS date(next_start))",
+          "CHECK (next_start > \"start\")",
+          "CHECK (answer IN ('include', 'exclude'))"
+        ],
+        "strict": true,
+        "explicit_pk": [
+          "start"
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "references": [],
+      "type": "table",
+      "data": {
         "name": "day_logs",
         "was_declared_in_moor": false,
         "columns": [
@@ -312,7 +377,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "references": [],
       "type": "table",
       "data": {
@@ -420,9 +485,9 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "references": [
-        4
+        5
       ],
       "type": "table",
       "data": {
@@ -505,7 +570,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "references": [],
       "type": "table",
       "data": {
@@ -586,9 +651,9 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "references": [
-        6
+        7
       ],
       "type": "table",
       "data": {
@@ -672,7 +737,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "references": [],
       "type": "table",
       "data": {
@@ -710,7 +775,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "references": [
         0
       ],
@@ -729,13 +794,13 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "references": [
-        7
+        8
       ],
       "type": "index",
       "data": {
-        "on": 7,
+        "on": 8,
         "name": "medication_logs_day",
         "sql": null,
         "unique": false,
@@ -773,6 +838,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"period_days\" (\"day\" TEXT NOT NULL, \"entry\" INTEGER NOT NULL REFERENCES period_entries (id) ON DELETE CASCADE, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\"))) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "long_cycle_answers",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"long_cycle_answers\" (\"start\" TEXT NOT NULL, \"next_start\" TEXT NOT NULL, \"answer\" TEXT NOT NULL, PRIMARY KEY (\"start\"), CHECK (\"start\" IS date(\"start\")), CHECK (next_start IS date(next_start)), CHECK (next_start > \"start\"), CHECK (answer IN ('include', 'exclude'))) STRICT;"
         }
       ]
     },

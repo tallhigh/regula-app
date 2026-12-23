@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/prediction.dart';
 import 'package:regula/domain/records.dart';
 
 class DayConverter extends TypeConverter<Day, String> {
@@ -67,6 +68,46 @@ class PeriodDays extends Table {
 
   @override
   List<String> get customConstraints => ['CHECK ("day" IS date("day"))'];
+}
+
+/// One stored answer. Outside the data layer answers are a map by cycle, see
+/// `RegulaDatabase.readLongCycleAnswers`.
+///
+/// Holds health data and has no `toString` on purpose, see `records.dart`.
+class LongCycleAnswerRow {
+  const LongCycleAnswerRow({
+    required this.start,
+    required this.nextStart,
+    required this.answer,
+  });
+
+  final Day start;
+  final Day nextStart;
+  final LongCycleAnswer answer;
+}
+
+/// Answers about long cycles. A cycle has no id, its two dates name it. SQLite
+/// cannot tie them to [Periods], so every change of periods drops the answers
+/// that fit no cycle any more.
+@UseRowClass(LongCycleAnswerRow)
+class LongCycleAnswers extends Table {
+  TextColumn get start => text().map(const DayConverter())();
+  TextColumn get nextStart => text().map(const DayConverter())();
+  TextColumn get answer => textEnum<LongCycleAnswer>()();
+
+  @override
+  Set<Column> get primaryKey => {start};
+
+  @override
+  bool get isStrict => true;
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ("start" IS date("start"))',
+    'CHECK (next_start IS date(next_start))',
+    'CHECK (next_start > "start")',
+    "CHECK (answer IN ('include', 'exclude'))",
+  ];
 }
 
 @UseRowClass(DayLog)

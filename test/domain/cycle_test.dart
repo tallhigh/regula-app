@@ -59,7 +59,7 @@ void main() {
     expect(lengths([Day(2026, 12, 10), Day(2027, 1, 14)]), [35]);
   });
 
-  test('a marked period excludes the cycle before and after it', () {
+  test('a marked period excludes only the cycle it starts', () {
     final cycles = completedCycles(
       periodsFrom(
         [
@@ -74,10 +74,28 @@ void main() {
     );
     expect(cycles.map((c) => c.excludedFromPrediction), [
       false,
-      true,
+      false,
       true,
       false,
     ]);
+  });
+
+  test('marks on the first, on the last and on two periods in a row', () {
+    List<bool> excluded(Set<int> marked) => [
+      for (final cycle in completedCycles(
+        periodsFrom([
+          Day(2026, 1, 1),
+          Day(2026, 2, 1),
+          Day(2026, 3, 1),
+          Day(2026, 4, 1),
+        ], excluded: marked),
+      ))
+        cycle.excludedFromPrediction,
+    ];
+    expect(excluded({0}), [true, false, false]);
+    // The cycle that the last period starts is still running.
+    expect(excluded({3}), [false, false, false]);
+    expect(excluded({1, 2}), [false, true, true]);
   });
 
   group('cycle day', () {

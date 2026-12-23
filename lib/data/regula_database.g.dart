@@ -553,6 +553,169 @@ class PeriodDaysCompanion extends UpdateCompanion<PeriodDay> {
   }
 }
 
+class $LongCycleAnswersTable extends LongCycleAnswers
+    with TableInfo<$LongCycleAnswersTable, LongCycleAnswerRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LongCycleAnswersTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> start =
+      GeneratedColumn<String>(
+        'start',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($LongCycleAnswersTable.$converterstart);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> nextStart =
+      GeneratedColumn<String>(
+        'next_start',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($LongCycleAnswersTable.$converternextStart);
+  @override
+  late final GeneratedColumnWithTypeConverter<LongCycleAnswer, String> answer =
+      GeneratedColumn<String>(
+        'answer',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<LongCycleAnswer>($LongCycleAnswersTable.$converteranswer);
+  @override
+  List<GeneratedColumn> get $columns => [start, nextStart, answer];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'long_cycle_answers';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {start};
+  @override
+  LongCycleAnswerRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LongCycleAnswerRow(
+      start: $LongCycleAnswersTable.$converterstart.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}start'],
+        )!,
+      ),
+      nextStart: $LongCycleAnswersTable.$converternextStart.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}next_start'],
+        )!,
+      ),
+      answer: $LongCycleAnswersTable.$converteranswer.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}answer'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $LongCycleAnswersTable createAlias(String alias) {
+    return $LongCycleAnswersTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Day, String> $converterstart = const DayConverter();
+  static TypeConverter<Day, String> $converternextStart = const DayConverter();
+  static JsonTypeConverter2<LongCycleAnswer, String, String> $converteranswer =
+      const EnumNameConverter<LongCycleAnswer>(LongCycleAnswer.values);
+  @override
+  bool get isStrict => true;
+}
+
+class LongCycleAnswersCompanion extends UpdateCompanion<LongCycleAnswerRow> {
+  final Value<Day> start;
+  final Value<Day> nextStart;
+  final Value<LongCycleAnswer> answer;
+  final Value<int> rowid;
+  const LongCycleAnswersCompanion({
+    this.start = const Value.absent(),
+    this.nextStart = const Value.absent(),
+    this.answer = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LongCycleAnswersCompanion.insert({
+    required Day start,
+    required Day nextStart,
+    required LongCycleAnswer answer,
+    this.rowid = const Value.absent(),
+  }) : start = Value(start),
+       nextStart = Value(nextStart),
+       answer = Value(answer);
+  static Insertable<LongCycleAnswerRow> custom({
+    Expression<String>? start,
+    Expression<String>? nextStart,
+    Expression<String>? answer,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (start != null) 'start': start,
+      if (nextStart != null) 'next_start': nextStart,
+      if (answer != null) 'answer': answer,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LongCycleAnswersCompanion copyWith({
+    Value<Day>? start,
+    Value<Day>? nextStart,
+    Value<LongCycleAnswer>? answer,
+    Value<int>? rowid,
+  }) {
+    return LongCycleAnswersCompanion(
+      start: start ?? this.start,
+      nextStart: nextStart ?? this.nextStart,
+      answer: answer ?? this.answer,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (start.present) {
+      map['start'] = Variable<String>(
+        $LongCycleAnswersTable.$converterstart.toSql(start.value),
+      );
+    }
+    if (nextStart.present) {
+      map['next_start'] = Variable<String>(
+        $LongCycleAnswersTable.$converternextStart.toSql(nextStart.value),
+      );
+    }
+    if (answer.present) {
+      map['answer'] = Variable<String>(
+        $LongCycleAnswersTable.$converteranswer.toSql(answer.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LongCycleAnswersCompanion(')
+          ..write('start: $start, ')
+          ..write('nextStart: $nextStart, ')
+          ..write('answer: $answer, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -1950,6 +2113,9 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
   late final $PeriodsTable periods = $PeriodsTable(this);
   late final $PeriodEntriesTable periodEntries = $PeriodEntriesTable(this);
   late final $PeriodDaysTable periodDays = $PeriodDaysTable(this);
+  late final $LongCycleAnswersTable longCycleAnswers = $LongCycleAnswersTable(
+    this,
+  );
   late final $DayLogsTable dayLogs = $DayLogsTable(this);
   late final $LabelsTable labels = $LabelsTable(this);
   late final $DayLabelsTable dayLabels = $DayLabelsTable(this);
@@ -1972,6 +2138,7 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
     periods,
     periodEntries,
     periodDays,
+    longCycleAnswers,
     dayLogs,
     labels,
     dayLabels,
@@ -2699,6 +2866,192 @@ typedef $$PeriodDaysTableProcessedTableManager =
       (PeriodDay, $$PeriodDaysTableReferences),
       PeriodDay,
       PrefetchHooks Function({bool entry})
+    >;
+typedef $$LongCycleAnswersTableCreateCompanionBuilder =
+    LongCycleAnswersCompanion Function({
+      required Day start,
+      required Day nextStart,
+      required LongCycleAnswer answer,
+      Value<int> rowid,
+    });
+typedef $$LongCycleAnswersTableUpdateCompanionBuilder =
+    LongCycleAnswersCompanion Function({
+      Value<Day> start,
+      Value<Day> nextStart,
+      Value<LongCycleAnswer> answer,
+      Value<int> rowid,
+    });
+
+class $$LongCycleAnswersTableFilterComposer
+    extends Composer<_$RegulaDatabase, $LongCycleAnswersTable> {
+  $$LongCycleAnswersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Day, Day, String> get start =>
+      $composableBuilder(
+        column: $table.start,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get nextStart =>
+      $composableBuilder(
+        column: $table.nextStart,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<LongCycleAnswer, LongCycleAnswer, String>
+  get answer => $composableBuilder(
+    column: $table.answer,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$LongCycleAnswersTableOrderingComposer
+    extends Composer<_$RegulaDatabase, $LongCycleAnswersTable> {
+  $$LongCycleAnswersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nextStart => $composableBuilder(
+    column: $table.nextStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get answer => $composableBuilder(
+    column: $table.answer,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LongCycleAnswersTableAnnotationComposer
+    extends Composer<_$RegulaDatabase, $LongCycleAnswersTable> {
+  $$LongCycleAnswersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Day, String> get start =>
+      $composableBuilder(column: $table.start, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day, String> get nextStart =>
+      $composableBuilder(column: $table.nextStart, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<LongCycleAnswer, String> get answer =>
+      $composableBuilder(column: $table.answer, builder: (column) => column);
+}
+
+class $$LongCycleAnswersTableTableManager
+    extends
+        RootTableManager<
+          _$RegulaDatabase,
+          $LongCycleAnswersTable,
+          LongCycleAnswerRow,
+          $$LongCycleAnswersTableFilterComposer,
+          $$LongCycleAnswersTableOrderingComposer,
+          $$LongCycleAnswersTableAnnotationComposer,
+          $$LongCycleAnswersTableCreateCompanionBuilder,
+          $$LongCycleAnswersTableUpdateCompanionBuilder,
+          (
+            LongCycleAnswerRow,
+            BaseReferences<
+              _$RegulaDatabase,
+              $LongCycleAnswersTable,
+              LongCycleAnswerRow
+            >,
+          ),
+          LongCycleAnswerRow,
+          PrefetchHooks Function()
+        > {
+  $$LongCycleAnswersTableTableManager(
+    _$RegulaDatabase db,
+    $LongCycleAnswersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LongCycleAnswersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LongCycleAnswersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LongCycleAnswersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<Day> start = const Value.absent(),
+                Value<Day> nextStart = const Value.absent(),
+                Value<LongCycleAnswer> answer = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LongCycleAnswersCompanion(
+                start: start,
+                nextStart: nextStart,
+                answer: answer,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Day start,
+                required Day nextStart,
+                required LongCycleAnswer answer,
+                Value<int> rowid = const Value.absent(),
+              }) => LongCycleAnswersCompanion.insert(
+                start: start,
+                nextStart: nextStart,
+                answer: answer,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LongCycleAnswersTable, LongCycleAnswerRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$RegulaDatabase,
+                    $LongCycleAnswersTable,
+                    LongCycleAnswerRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LongCycleAnswersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$RegulaDatabase,
+      $LongCycleAnswersTable,
+      LongCycleAnswerRow,
+      $$LongCycleAnswersTableFilterComposer,
+      $$LongCycleAnswersTableOrderingComposer,
+      $$LongCycleAnswersTableAnnotationComposer,
+      $$LongCycleAnswersTableCreateCompanionBuilder,
+      $$LongCycleAnswersTableUpdateCompanionBuilder,
+      (
+        LongCycleAnswerRow,
+        BaseReferences<
+          _$RegulaDatabase,
+          $LongCycleAnswersTable,
+          LongCycleAnswerRow
+        >,
+      ),
+      LongCycleAnswerRow,
+      PrefetchHooks Function()
     >;
 typedef $$DayLogsTableCreateCompanionBuilder = DayLogsCompanion Function({
   required Day day,
@@ -4297,6 +4650,8 @@ class $RegulaDatabaseManager {
       $$PeriodEntriesTableTableManager(_db, _db.periodEntries);
   $$PeriodDaysTableTableManager get periodDays =>
       $$PeriodDaysTableTableManager(_db, _db.periodDays);
+  $$LongCycleAnswersTableTableManager get longCycleAnswers =>
+      $$LongCycleAnswersTableTableManager(_db, _db.longCycleAnswers);
   $$DayLogsTableTableManager get dayLogs =>
       $$DayLogsTableTableManager(_db, _db.dayLogs);
   $$LabelsTableTableManager get labels =>

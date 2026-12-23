@@ -19,7 +19,8 @@ const minRangeDays = 3;
 const _lowerPercent = 20;
 const _upperPercent = 80;
 
-/// The user's answer about a cycle of more than [longCycleDays] days.
+/// The user's answer about a cycle of more than [longCycleDays] days. Stored
+/// by name. A cycle without an answer has no record.
 enum LongCycleAnswer { include, exclude }
 
 /// What the engine can say. Never a single expected day.
