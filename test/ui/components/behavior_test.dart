@@ -79,6 +79,23 @@ void main() {
     }
   });
 
+  testWidgets('a symptom without a severity: on, off', (tester) async {
+    for (final selected in [false, true]) {
+      expect(
+        await _tapOn(
+          tester,
+          find.byType(SeverityChip),
+          (f) => SeverityChip.presence(
+            label: 'Stres',
+            selected: selected,
+            onChanged: f,
+          ),
+        ),
+        !selected,
+      );
+    }
+  });
+
   testWidgets('duration: 15 minute steps between null and one day', (
     tester,
   ) async {

@@ -14,8 +14,8 @@ void main() {
   const tr = Locale('tr', 'TR');
 
   for (final (name, route) in [
-    // `Main.png` and `Dark-Home.png`, `Settings.png`, `Period-Edit.png`.
-    ('today', AppRoute.today),
+    // `Settings.png` and `Period-Edit.png`. Today has its own goldens in
+    // `test/features/today`.
     ('settings', AppRoute.settings),
     ('period_edit', AppRoute.periodEdit),
   ]) {

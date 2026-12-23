@@ -923,5 +923,242 @@
   "biometricPromptCancel": "Cancel",
   "@biometricPromptCancel": {
     "description": "Button of the system window that asks for face or finger."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that leaves a question without a change."
+  },
+  "lockDiary": "Lock the diary",
+  "@lockDiary": {
+    "description": "Screen reader name of the lock button on Today."
+  },
+  "dateSpan": "{start} - {end}",
+  "@dateSpan": {
+    "description": "Two days in different months, already formatted.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "todayCycleDay": "cycle day",
+  "@todayCycleDay": {
+    "description": "Beside the large day number on Today."
+  },
+  "todayCycleDaySpoken": "Day {day} of the cycle",
+  "@todayCycleDaySpoken": {
+    "description": "What the screen reader says for the large day number.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "todayLastPeriod": "Last period {dates}",
+  "@todayLastPeriod": {
+    "description": "Below the day number. dates is a day or a span of days.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "todayPeriodDay": "Day {day} of your period",
+  "@todayPeriodDay": {
+    "description": "Below the day number while a period goes on.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "todayRange": "May start between {start} and {end}",
+  "@todayRange": {
+    "description": "When the next period may start. Always two days, never one.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "todayNextRange": "The next one may start between {start} and {end}",
+  "@todayNextRange": {
+    "description": "Like todayRange, while a period goes on.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "todayRangeOpen": "The expected range has begun",
+  "@todayRangeOpen": {
+    "description": "Today is in the range. todayRange follows below."
+  },
+  "todayRangeEndedAgo": "The expected range ended {count, plural, one{{count} day ago} other{{count} days ago}}",
+  "@todayRangeEndedAgo": {
+    "description": "For the first 7 days after the range. Plain, without blame or worry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayRangeEnded": "The expected range has ended",
+  "@todayRangeEnded": {
+    "description": "More than 7 days after the range. No number on purpose."
+  },
+  "todayRangeEndedDetail": "The range is worked out again when you record a new period.",
+  "@todayRangeEndedDetail": {
+    "description": "Below todayRangeEnded and todayRangeEndedAgo."
+  },
+  "todayReason": "Your last {count, plural, one{{count} cycle} other{{count} cycles}} took {min} to {max} days, so we give a range instead of one date.",
+  "@todayReason": {
+    "description": "Why there is a range.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "todayReasonCounted": "{count, plural, one{The {count} cycle that counts} other{The {count} cycles that count}} took {min} to {max} days, so we give a range instead of one date.",
+  "@todayReasonCounted": {
+    "description": "Like todayReason, when some of the latest cycles do not count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "todayReasonSame": "{count, plural, one{The {count} cycle that counts} other{The {count} cycles that count}} took {days} days. The length can change, so we give a range instead of one date.",
+  "@todayReasonSame": {
+    "description": "Like todayReason, when all these cycles had the same length.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todayNotEnough": "A range needs {count, plural, one{{count} completed cycle} other{{count} completed cycles}}",
+  "@todayNotEnough": {
+    "description": "There are too few cycles for a range.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayCyclesSoFar": "{count, plural, =0{No cycle counts yet.} one{{count} cycle counts so far.} other{{count} cycles count so far.}}",
+  "@todayCyclesSoFar": {
+    "description": "Below todayNotEnough.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayPredictionsOff": "Predictions are off. You only see what you record.",
+  "@todayPredictionsOff": {
+    "description": "In place of the range."
+  },
+  "todayPredictionsOn": "Turn on",
+  "@todayPredictionsOn": {
+    "description": "Link beside todayPredictionsOff."
+  },
+  "todayPredictionsOnSpoken": "Turn on predictions",
+  "@todayPredictionsOnSpoken": {
+    "description": "What the screen reader says for todayPredictionsOn."
+  },
+  "todayEmptyTitle": "Your ruler starts with your first entry",
+  "@todayEmptyTitle": {
+    "description": "Heading of Today without any period."
+  },
+  "todayEmptyRuler": "Empty cycle ruler",
+  "@todayEmptyRuler": {
+    "description": "What the screen reader says for a ruler without a cycle."
+  },
+  "todayEmptyBody": "Add the day your last period started and you see your cycle day at once.",
+  "@todayEmptyBody": {
+    "description": "Today without any period, predictions off."
+  },
+  "todayEmptyBodyRange": "Add the day your last period started and you see your cycle day at once. A range needs {count, plural, one{{count} completed cycle} other{{count} completed cycles}}.",
+  "@todayEmptyBodyRange": {
+    "description": "Today without any period, predictions on.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayAddPeriod": "Add the start of a period",
+  "@todayAddPeriod": {
+    "description": "Button on Today without any period."
+  },
+  "todayBleedingQuestion": "Any bleeding today?",
+  "@todayBleedingQuestion": {
+    "description": "Heading of the card on Today."
+  },
+  "todayLogWholeDay": "Record the whole day",
+  "@todayLogWholeDay": {
+    "description": "Row that opens the daily log."
+  },
+  "todayNewPeriodTitle": "Did a new period start?",
+  "@todayNewPeriodTitle": {
+    "description": "Asked when bleeding is recorded on a day outside a period."
+  },
+  "todayNewPeriodYes": "Yes, a new period",
+  "@todayNewPeriodYes": {
+    "description": "Answer to todayNewPeriodTitle."
+  },
+  "todayNewPeriodNo": "No, bleeding in between",
+  "@todayNewPeriodNo": {
+    "description": "Answer to todayNewPeriodTitle."
+  },
+  "todayNewPeriodNoDetail": "Bleeding in between is recorded as spotting. It does not start a period.",
+  "@todayNewPeriodNoDetail": {
+    "description": "Below the answers, so that the user knows it before choosing. Uses the word of flowSpotting."
+  },
+  "todayPeriodChangeTitle": "This changes your recorded periods",
+  "@todayPeriodChangeTitle": {
+    "description": "Asked before a note or a setting of a period is lost."
+  },
+  "todayPeriodRemoved": "A period would be removed, with its note and its settings.",
+  "@todayPeriodRemoved": {
+    "description": "Below todayPeriodChangeTitle."
+  },
+  "todayPeriodMerged": "Periods would become one. Their notes stay.",
+  "@todayPeriodMerged": {
+    "description": "Below todayPeriodChangeTitle."
+  },
+  "todayPeriodChange": "Change it",
+  "@todayPeriodChange": {
+    "description": "Button that agrees to todayPeriodChangeTitle."
+  },
+  "todayLoading": "Opening your diary",
+  "@todayLoading": {
+    "description": "Shown on Today only if reading the diary takes a while."
   }
 }

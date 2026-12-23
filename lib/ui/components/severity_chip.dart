@@ -12,7 +12,18 @@ class SeverityChip extends StatelessWidget {
     required this.severity,
     required this.onChanged,
     super.key,
-  }) : assert(severity == null || (severity >= 1 && severity <= _max));
+  }) : assert(severity == null || (severity >= 1 && severity <= _max)),
+       _presence = null;
+
+  /// A symptom without a severity. Each tap records it or takes it away.
+  SeverityChip.presence({
+    required this.label,
+    required bool selected,
+    required ValueChanged<bool> onChanged,
+    super.key,
+  }) : severity = null,
+       onChanged = ((_) => onChanged(!selected)),
+       _presence = selected;
 
   static const _max = 3;
 
@@ -20,19 +31,22 @@ class SeverityChip extends StatelessWidget {
   final int? severity;
   final ValueChanged<int?> onChanged;
 
+  /// Null for a symptom with a severity.
+  final bool? _presence;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     final severity = this.severity;
-    final selected = severity != null;
+    final selected = _presence ?? severity != null;
     final foreground = selected ? colors.onBlue : colors.ink;
     return Semantics(
       container: true,
       button: true,
       selected: selected,
       value: switch (severity) {
-        null => l10n.severityOff,
+        null => selected ? null : l10n.severityOff,
         1 => l10n.severityMild,
         2 => l10n.severityModerate,
         _ => l10n.severityStrong,
@@ -77,7 +91,7 @@ class SeverityChip extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (selected)
+                  if (severity != null)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 2,

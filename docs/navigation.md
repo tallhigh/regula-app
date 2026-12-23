@@ -80,6 +80,7 @@ Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama de
 
 ## Sonraki ekran görevlerine
 
+- **Yeniden okuma:** `Bugün` görünür olunca günlüğü yeniden okur (`TickerMode`, `docs/today.md`). Başka sekmede ya da üstteki ekranda yapılan kayıt için ayrıca haber vermek gerekmez.
 - **Çift dokunma:** art arda iki `push` aynı ekranı iki kez açar. Gerçek ekranlarda buna izin verilmez. Öneri, uygulanmadı: `lib/app` içinde ortak bir `openScreen(context, yol)`. Çağıran ekran artık en üstte değilse (`ModalRoute.of(context)?.isCurrent` `false`) bir şey yapmaz. Yeni ekran bir sonraki karede geldiği için aynı karedeki ikinci dokunma ayrıca engellenir, örneğin ilk `push` bitene kadar açık kalan bir işaretle.
 - **Olmayan regl:** `/period/:period` satırı açık günlükte bulunmayabilir. Ekran genel bir "bulunamadı" metni ve geri düğmesi gösterir. Metin iki günlükte aynıdır, kaydın başka yerde olabileceğini söylemez, numarayı göstermez.
 - **Olmayan örüntü ve rehber yazısı:** aynı kural geçerlidir. Yönlendirici yalnızca biçime bakar.
