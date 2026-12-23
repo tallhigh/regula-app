@@ -13,7 +13,9 @@ import Security
 /// Errors carry a code only, never a value or a system message.
 enum KeyVaultStore {
   private static let service = "com.softxware.regula.vault"
-  private static let biometricItem = "bio"
+  /// Two names, one in use. A new item takes the free one, so the old item
+  /// stays until the new one is stored. Both open the same vault.
+  private static let biometricItems = ["bio", "bio2"]
   private static let queue = DispatchQueue(label: "regula.key_vault")
 
   private struct Failure: Error {
@@ -69,7 +71,7 @@ enum KeyVaultStore {
         title: arguments["title"] as? String ?? "",
         cancel: arguments["cancel"] as? String ?? "")
     case "deleteBiometric":
-      try delete(biometricItem)
+      try deleteBiometric()
     default:
       return FlutterMethodNotImplemented
     }
@@ -146,13 +148,23 @@ enum KeyVaultStore {
       .deviceOwnerAuthenticationWithBiometrics, error: &error)
     guard ready || error?.code == LAError.biometryLockout.rawValue else { return "unavailable" }
 
-    let silent = LAContext()
-    silent.interactionNotAllowed = true
-    var query = query(biometricItem)
-    query[kSecUseAuthenticationContext] = silent
-    let status = SecItemCopyMatching(query as CFDictionary, nil)
-    return status == errSecSuccess || status == errSecInteractionNotAllowed
-      ? "enabled" : "available"
+    return currentBiometricItem() == nil ? "available" : "enabled"
+  }
+
+  /// Looks without showing a prompt.
+  private static func currentBiometricItem() -> String? {
+    biometricItems.first { item in
+      let silent = LAContext()
+      silent.interactionNotAllowed = true
+      var query = query(item)
+      query[kSecUseAuthenticationContext] = silent
+      let status = SecItemCopyMatching(query as CFDictionary, nil)
+      return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
+  }
+
+  private static func deleteBiometric() throws {
+    for item in biometricItems { try delete(item) }
   }
 
   private static func writeBiometric(_ data: Data) throws -> String {
@@ -162,12 +174,18 @@ enum KeyVaultStore {
         nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, nil)
     else { return "unavailable" }
 
-    try delete(biometricItem)
-    var item = query(biometricItem)
+    let old = currentBiometricItem()
+    let new = biometricItems.first { $0 != old }!
+    // May hold an item that a changed face or finger set made unreadable.
+    try delete(new)
+    var item = query(new)
     item[kSecValueData] = data
     item[kSecAttrAccessControl] = access
     let status = SecItemAdd(item as CFDictionary, nil)
     guard status == errSecSuccess else { throw Failure(status) }
+    // If this fails the old item stays. It opens the same vault and is deleted
+    // with the new one.
+    if let old { try? delete(old) }
     return "done"
   }
 
@@ -184,11 +202,16 @@ enum KeyVaultStore {
       return ["outcome": "lockedOut"]
     }
 
-    var query = query(biometricItem)
-    query[kSecReturnData] = true
-    query[kSecUseAuthenticationContext] = context
+    // A missing item answers at once, without a prompt.
     var found: CFTypeRef?
-    switch SecItemCopyMatching(query as CFDictionary, &found) {
+    var status = errSecItemNotFound
+    for item in biometricItems where status == errSecItemNotFound {
+      var query = query(item)
+      query[kSecReturnData] = true
+      query[kSecUseAuthenticationContext] = context
+      status = SecItemCopyMatching(query as CFDictionary, &found)
+    }
+    switch status {
     case errSecSuccess:
       guard let data = found as? Data else { return ["outcome": "unavailable"] }
       return ["outcome": "done", "bytes": FlutterStandardTypedData(bytes: data)]
