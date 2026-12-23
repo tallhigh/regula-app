@@ -10,9 +10,11 @@ import 'package:regula/app/router.dart';
 import 'package:regula/data/database_key.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/custom_labels.dart';
+import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_rules.dart';
+import 'package:regula/domain/prediction.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/services/key_vault/key_vault.dart';
 import 'package:regula/services/notifications/notification_channel.dart';
@@ -234,6 +236,15 @@ Future<void> writeEverything(RegulaDatabase diary, String word) async {
     (period as PeriodsSaved).periods.single.id,
     note: 'period $word',
     excludedFromPrediction: true,
+  );
+  final long = await diary.addPeriod(Day(2026, 6, 1), Day(2026, 6, 4));
+  await diary.saveLongCycleAnswer(
+    Cycle(
+      start: (long as PeriodsSaved).periods.single.start,
+      nextStart: Day(2026, 10, 1),
+      excludedFromPrediction: false,
+    ),
+    LongCycleAnswer.include,
   );
   final custom = await diary.insertCustomLabel(
     'label $word',
