@@ -45,6 +45,8 @@ void main() {
       expect(await store.read(StoreItem.vault), isNot(old));
       expect(await vault.remainingWait(), Duration.zero);
       expect(await vault.openWithoutPin(), isNotNull);
+      // Sonraki çalıştırma 1. adımdan başlasın.
+      await store.delete(StoreItem.vault);
     }
   });
 }

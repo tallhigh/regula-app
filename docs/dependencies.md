@@ -15,6 +15,7 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | `go_router` | Ekranlar arası gezinme. | Hayır |
 | `intl` | Tarih, sayı ve çoğul biçimleri. `gen_l10n` çıktısı kullanır. | Hayır |
 | `material_ui` | `ThemeData` ve `ThemeExtension` ile açık ve karanlık tema. Flutter ekibinin paketi, Flutter 3.50 ile SDK'dan ayrıldı. | Hayır |
+| `sodium` | Anahtar kasası: Argon2id, HKDF-SHA256, XChaCha20-Poly1305 ve güvenli rastgele bayt (libsodium). | Uygulamada hayır. `InternetAddress` kullanmadığımız IP şifreleme işlevinin türüdür. `HttpClient` yalnızca elle çalıştırılan web aracında (`bin/update_web.dart`) geçer. |
 
 ## Yalnızca geliştirme
 
@@ -22,6 +23,17 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | --- | --- | --- |
 | `flutter_test` | Birim ve widget testleri. Flutter SDK ile gelir. | Hayır |
 | `flutter_lints` | `analysis_options.yaml` için temel kural kümesi. | Hayır |
+| `integration_test` | Anahtar kasasını gerçek Keychain ve Keystore ile dener. Flutter SDK ile gelir. | Hayır |
+
+## `sodium` derleme kancası
+
+- Ne derlenir: paketin içindeki `3rdparty/libsodium-1.0.22-stable.tar.gz` kaynağı, hedef platform için makinede derlenir. Hazır ikili yoktur.
+- İndirme: yok. Kaynak, paketle birlikte pub.dev'den gelir. Paketin özeti `pubspec.lock` dosyasındadır.
+- Doğrulama: 4.1.5+3 içindeki arşivin minisign imzası libsodium'un yayımlanan anahtarıyla elle doğrulandı. Paket sürümü yükselince yeniden bakılır.
+- Gereken araçlar: `make`, macOS'ta Xcode, Android için NDK. İlk derleme yaklaşık 25 saniye uzar.
+- Boyut: Android arm64 yayın derlemesinde 341 KB (`libsodium.so`), iOS arm64 yayın derlemesinde 517 KB (`sodium.framework`). İkisi de sıkıştırılmamış.
+- Lisans: paket BSD-3-Clause, libsodium ISC.
+- Keychain, Keystore ve biyometri için paket yoktur. `KeyVaultStore.swift` ve `KeyVaultStore.kt` sistem API'lerini doğrudan kullanır.
 
 ## Dolaylı gelenler
 
