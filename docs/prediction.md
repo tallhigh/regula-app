@@ -18,6 +18,8 @@ Kod `lib/domain/cycle.dart` ve `lib/domain/prediction.dart` içindedir. Saf işl
 
 **`Tahmine katma`.** İşaret regldedir. Yalnızca işaretli reglle başlayan döngü çıkar: o reglin ilk gününden sonraki reglin ilk gününe kadar. İşaretli reglle biten, yani bir önceki döngü hesapta kalır. Son regl işaretliyse başlattığı döngü sürüyordur, o an hiçbir uzunluk çıkmaz. Aralık yine onun ilk gününden sayılır, çünkü o gün gerçekten başlamıştır.
 
+Sonucu: uzun bir aradan sonraki ilk regli işaretlemek aradaki uzun döngüyü çıkarmaz, çünkü o döngü işaretli reglle biter. 90 günü aşıyorsa kullanıcıya sorulur. 90 gün ya da daha kısaysa hesaba girer.
+
 Bir işaret tek döngü çıkarır, tasarımdaki "alışılmadık bir döngüyse" metni de tek döngüden söz eder. Davranış yalnızca `cycle.dart` içindeki `_isExcluded` işlevindedir.
 
 **Son 12.** İşaretli ve katılmayan döngüler çıktıktan sonra sayılır. Böylece bir işaret, hesaptaki döngü sayısını azaltmaz. Bedeli: çok işaret varsa daha eski döngüler hesaba girer.
@@ -38,6 +40,23 @@ Bir işaret tek döngü çıkarır, tasarımdaki "alışılmadık bir döngüyse
 - `Tahmine katma` işareti yanıtı silmez. İşaret kalkınca yanıt yeniden geçerlidir.
 - Yanıt da sağlık verisidir. Loga, hata metnine ve `toString` çıktısına girmez.
 
+**Ekranda kullanım.** `readPeriods()` bütün reglleri eskiden yeniye verir. Sonuç olduğu gibi motora gider:
+
+```dart
+final prediction = predictIfEnabled(
+  enabled: predictionsOn,
+  periods: await diary.readPeriods(),
+  today: today,
+  longCycleAnswers: await diary.readLongCycleAnswers(),
+);
+// Sorulacak döngüler: prediction?.unansweredLongCycles
+await diary.saveLongCycleAnswer(cycle, LongCycleAnswer.include);
+```
+
+Regl ya da yanıt değişince ikisi de yeniden okunur. İki okuma arasında bir tarih değişirse eski döngünün yanıtı hiçbir döngüyle eşleşmez ve yok sayılır.
+
+**Geliştirme cihazları.** Uygulama yayınlanmadığı için tablo geçiş kodu olmadan eklendi, şema sürümü 1'de kaldı. Bu tablodan önce oluşturulmuş günlük dosyasında tablo yoktur ve regl yazmak hata verir. Böyle bir cihazda uygulama verisi silinmelidir. Yayından sonra her şema değişikliği geçiş kodu ister.
+
 **Gelecek tarihli regl.** Bugünden sonra başlayan regl yok sayılır. Henüz olmamış bir başlangıç ne uzunluk verir ne de aralığın başı olur. Kaydın kendisi değişmez.
 
 **Durum.** Aralık başlamadı (ilk ve son gününe kaç gün var), bugün aralığın içinde, ya da aralık kaç gün önce bitti. Aralığın ilk ve son günü içeridedir. Bittikten sonraki ilk gün 1 sayılır.
@@ -51,6 +70,8 @@ Aralık başlamadıysa ekran iki sayıyı birlikte gösterir, tek sayı gösterm
 Veri gerçek kişilerden gelmez. Üç profil tohumlu bir üreteçle üretilir. Her reglin ilk gününde yalnızca o güne kadarki regllerle aralık kurulur, sonra sonraki reglin gerçek başlangıcına bakılır. Oranlar aralık verilen adımlara göredir. Genişlik ilk ve son gün dahil gün sayısıdır.
 
 "Aralık bitti" durumu, aralığın son gününden sonra yeni regl başlamadan geçen tam günlerle sayılır. Regl aralık bittikten hemen sonraki gün başlarsa durum görülmemiş sayılır. Bu yüzden oranı "aralıktan sonra" oranından küçük olabilir.
+
+Profillerde işaretli regl yoktur. Bu yüzden tablo `Tahmine katma` kuralını ölçmez: kural iki döngü yerine tek döngü çıkaracak biçimde değişince sayıların hiçbiri değişmedi.
 
 Aşağıdaki bölümü `dart tool/prediction_backtest.dart` yazar. Elle değiştirilmez, `test/domain/prediction_backtest_test.dart` belgeyi çıktıyla karşılaştırır.
 

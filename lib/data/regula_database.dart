@@ -237,6 +237,13 @@ class RegulaDatabase extends _$RegulaDatabase {
     );
   });
 
+  /// All periods, oldest first, as `predictIfEnabled` takes them.
+  Future<List<Period>> readPeriods() => _run(
+    () => (select(
+      periods,
+    )..orderBy([(t) => OrderingTerm(expression: t.start)])).get(),
+  );
+
   /// Stores the answer about a cycle of more than [longCycleDays] days, or
   /// replaces the earlier one.
   ///
@@ -244,7 +251,7 @@ class RegulaDatabase extends _$RegulaDatabase {
   /// for example because a date changed while the question was on the screen.
   Future<void> saveLongCycleAnswer(Cycle cycle, LongCycleAnswer answer) =>
       _run(() async {
-        final cycles = completedCycles(await select(periods).get());
+        final cycles = completedCycles(await readPeriods());
         if (cycle.length <= longCycleDays || !cycles.contains(cycle)) {
           throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
         }
@@ -265,7 +272,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     };
     if (rows.isEmpty) return const {};
     return {
-      for (final cycle in completedCycles(await select(periods).get()))
+      for (final cycle in completedCycles(await readPeriods()))
         if (rows[cycle.start] case final row?
             when row.nextStart == cycle.nextStart)
           cycle: row.answer,

@@ -115,6 +115,32 @@ void main() {
     );
     expect(times.last, lessThan(50000));
   });
+
+  test('all periods of ten years are read in under 50 ms', () async {
+    final file = tempDatabaseFile();
+    final filling = await RegulaDatabase.open(file, testKey());
+    await fillTenYears(filling);
+    await filling.close();
+
+    final times = <int>[];
+    for (var i = 0; i < 10; i++) {
+      // A new connection each time, so every read finds an empty page cache.
+      final database = await RegulaDatabase.open(file, testKey());
+      final watch = Stopwatch()..start();
+      final periods = await database.readPeriods();
+      times.add(watch.elapsedMicroseconds);
+      await database.close();
+      expect(periods, hasLength(118));
+      expect(periods.first.start, Day(2017, 1, 1));
+      expect(periods.last.start, Day(2017, 1, 1).addDays(117 * 31));
+    }
+    times.sort();
+    report(
+      'file ${file.lengthSync() ~/ 1024} KiB, all periods: '
+      'median ${times[5]} us, slowest ${times.last} us',
+    );
+    expect(times.last, lessThan(50000));
+  });
 }
 
 /// Shows the measurement in the test output. It holds no user data.
