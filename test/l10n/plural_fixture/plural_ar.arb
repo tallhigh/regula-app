@@ -1,0 +1,4 @@
+{
+  "@@locale": "ar",
+  "sampleDays": "{count, plural, zero{صفر} one{يوم} two{يومان} few{{count} أيام} many{{count} يومًا} other{{count} يوم}}"
+}

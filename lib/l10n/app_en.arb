@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "appTitle": "Regula",
+  "@appTitle": {
+    "description": "App name. Do not translate. Shown in the Android app switcher."
+  },
+  "dayCount": "{count, plural, one{{count} day} other{{count} days}}",
+  "@dayCount": {
+    "description": "A length in days, for example a cycle length.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  }
+}

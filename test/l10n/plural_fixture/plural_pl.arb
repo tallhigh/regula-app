@@ -1,0 +1,4 @@
+{
+  "@@locale": "pl",
+  "sampleDays": "{count, plural, one{{count} dzień} few{{count} dni} many{{count} dni (many)} other{{count} dnia}}"
+}
