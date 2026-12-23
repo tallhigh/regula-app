@@ -1,0 +1,476 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:regula/data/database_failure.dart';
+import 'package:regula/data/database_key.dart';
+import 'package:regula/data/regula_database.dart';
+import 'package:regula/services/app_shell.dart' as app_shell;
+import 'package:regula/services/key_vault/key_vault.dart';
+import 'package:regula/services/key_vault/secure_store.dart';
+import 'package:regula/services/key_vault/vault_failure.dart';
+import 'package:regula/services/session/diary_files.dart';
+import 'package:regula/services/session/lock_timeout.dart';
+import 'package:regula/services/session/session_types.dart';
+
+/// The device behind the session. Tests replace it.
+final class SessionDevice {
+  const SessionDevice({
+    this.openVault = KeyVault.open,
+    this.dataDirectory = app_shell.appDataDirectory,
+    this.takeBackgroundTime = app_shell.takeBackgroundTime,
+    this.openDiary = RegulaDatabase.open,
+  });
+
+  final Future<KeyVault> Function() openVault;
+  final Future<Directory> Function() dataDirectory;
+  final Future<Duration?> Function() takeBackgroundTime;
+  final Future<RegulaDatabase> Function(File file, DatabaseKey key) openDiary;
+}
+
+final sessionDeviceProvider = Provider<SessionDevice>(
+  (ref) => const SessionDevice(),
+);
+
+final sessionControllerProvider =
+    NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+/// Opens the diary that belongs to a PIN and drops everything on locking.
+///
+/// Rules and reasons: `docs/session.md`. Nothing here is ever logged.
+///
+/// Only `session.dart` and tests import this file.
+class SessionController extends Notifier<SessionState>
+    implements LockControls, LifecycleControls, PrivacyControls {
+  late SessionDevice _device;
+  KeyVault? _vault;
+  DiaryFiles? _files;
+  VaultSession? _session;
+  bool _pinSet = false;
+
+  bool _inBackground = false;
+  Timer? _lockTimer;
+
+  /// Done when every return so far has been decided. Null if none is open.
+  Future<void>? _returns;
+
+  /// Grows with every lock. Work that began before a lock must not open a
+  /// diary after it.
+  int _locks = 0;
+
+  Future<void> _last = Future.value();
+
+  /// Opening, closing and erasing never overlap.
+  Future<T> _inOrder<T>(Future<T> Function() action) {
+    final result = _last.then((_) => action());
+    _last = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  @override
+  SessionState build() {
+    _device = ref.watch(sessionDeviceProvider);
+    // Both diaries are open for a moment, each with its own file.
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    RegulaDatabase? diary;
+    listenSelf((_, next) => diary = next is SessionOpen ? next.diary : null);
+    ref.onDispose(() {
+      _locks++;
+      _lockTimer?.cancel();
+      _session?.close();
+      if (diary case final diary?) unawaited(_close(diary));
+    });
+    unawaited(_inOrder(_start));
+    return const SessionStarting();
+  }
+
+  @override
+  Future<void> retry() async {
+    if (state is! SessionFailed) return;
+    state = const SessionStarting();
+    await _inOrder(_start);
+  }
+
+  Future<void> _start() async {
+    if (!ref.mounted || state is! SessionStarting) return;
+    final locks = _locks;
+    try {
+      final root = await _device.dataDirectory();
+      final files = _files = DiaryFiles(root);
+      final appDataExists = files.hasData();
+      files.erasing.forEach(files.delete);
+      if (!ref.mounted) return;
+      ref.read(lockTimeoutProvider.notifier).load(root);
+
+      final vault = _vault = await _device.openVault();
+      final prepared = await vault.prepare(appDataExists: appDataExists);
+      _pinSet = prepared.pinRequired;
+      // A mark next to a new vault is a leftover, from a phone backup maybe.
+      if (prepared.created) files.forgetMade();
+      if (!ref.mounted) return;
+      final session = _pinSet ? null : await vault.openWithoutPin();
+      if (session == null) {
+        _pinSet = true;
+        state = const SessionLocked();
+      } else {
+        await _show(session, locks);
+      }
+    } on Object catch (error) {
+      if (ref.mounted) state = SessionFailed(SessionProblem.of(error));
+    }
+  }
+
+  // Lock screen.
+
+  @override
+  Future<UnlockAttempt> unlockWithPin(Uint8List pin) => _unlock((vault) async {
+    return switch (await vault.unlockWithPin(pin)) {
+      Unlocked(:final session) => (session, const UnlockDone()),
+      WrongPin(:final wait) => (null, UnlockWrongPin(wait)),
+      MustWait(:final remaining) => (null, UnlockMustWait(remaining)),
+    };
+  }).whenComplete(() => pin.fillRange(0, pin.length, 0));
+
+  @override
+  Future<UnlockAttempt> unlockWithBiometrics(BiometricPromptText text) =>
+      _unlock((vault) async {
+        final read = await vault.unlockWithBiometrics(text);
+        return (read.session, UnlockNoBiometrics(read.outcome));
+      });
+
+  Future<UnlockAttempt> _unlock(
+    Future<(VaultSession?, UnlockAttempt)> Function(KeyVault vault) ask,
+  ) {
+    final locks = _locks;
+    return _inOrder(() async {
+      if (!ref.mounted || state is! SessionLocked || locks != _locks) {
+        return const UnlockInterrupted();
+      }
+      try {
+        final (session, answer) = await ask(_vault!);
+        if (session == null) return answer;
+        return await _show(session, locks)
+            ? const UnlockDone()
+            : const UnlockInterrupted();
+      } on Object catch (error) {
+        return UnlockFailed(SessionProblem.of(error));
+      }
+    });
+  }
+
+  @override
+  Future<Duration> remainingWait() async =>
+      await _vault?.remainingWait() ?? Duration.zero;
+
+  /// Opens the diary of [session]. False if the app was locked meanwhile.
+  Future<bool> _show(VaultSession session, int locks) async {
+    RegulaDatabase? diary;
+    try {
+      if (locks == _locks) diary = await _openDiary(session);
+    } on Object {
+      session.close();
+      rethrow;
+    }
+    if (diary == null || locks != _locks) {
+      session.close();
+      if (diary != null) await _close(diary);
+      return false;
+    }
+    _session = session;
+    state = SessionOpen(diary);
+    return true;
+  }
+
+  Future<RegulaDatabase> _openDiary(VaultSession session) async {
+    final files = _files!;
+    final own = session.diary;
+    final diary = await _openSlot(
+      own.slot,
+      DatabaseKey(own.bytes),
+      // The welcome screens run only in the first diary. In the other one
+      // they would show up right after a PIN.
+      skipWelcome: !session.isPrimary,
+    );
+    if (session.otherDiary case final other?) {
+      try {
+        if (files.erasing.contains(other.slot) ||
+            !files.made && !files.has(other.slot)) {
+          await _close(
+            await _openSlot(
+              other.slot,
+              DatabaseKey(other.bytes),
+              skipWelcome: true,
+            ),
+          );
+        }
+        if (!files.made) await files.markMade();
+      } on Object {
+        // This diary is fine. The next opening tries again.
+      }
+    }
+    return diary;
+  }
+
+  /// Opens one diary and finishes an erasure that was cut short. Creates the
+  /// file only then and on the first start: a file that is lost later is an
+  /// error, never a new empty diary. Clears [key].
+  Future<RegulaDatabase> _openSlot(
+    int slot,
+    DatabaseKey key, {
+    required bool skipWelcome,
+  }) async {
+    final files = _files!;
+    final RegulaDatabase diary;
+    final bool erased;
+    try {
+      erased = files.erasing.contains(slot);
+      if (erased) {
+        files.delete(slot);
+      } else if (files.made && !files.has(slot)) {
+        throw SessionProblem.damaged;
+      }
+      diary = await _device.openDiary(files.database(slot), key);
+    } finally {
+      key.clear();
+    }
+    if (erased) {
+      try {
+        await diary.setUpLabels(const {});
+        files.finishErasing(slot);
+      } on Object {
+        await _close(diary);
+        rethrow;
+      }
+      return diary;
+    }
+    try {
+      // On a diary with a label list both calls do the same.
+      await (skipWelcome
+          ? diary.setUpLabels(const {})
+          : diary.updateLabelCatalog());
+    } on DatabaseFailure {
+      // A full phone must not keep the user from reading the diary.
+    }
+    return diary;
+  }
+
+  static Future<void> _close(RegulaDatabase diary) async {
+    try {
+      await diary.close();
+    } on DatabaseFailure {
+      // Nothing the user could do. The diary is not used again.
+    }
+  }
+
+  // Locking.
+
+  @override
+  void lock() {
+    if (!_pinSet) return;
+    _locks++;
+    _session?.close();
+    _session = null;
+    if (state case SessionOpen(:final diary)) {
+      state = const SessionLocked();
+      unawaited(_inOrder(() => _close(diary)));
+    }
+  }
+
+  @override
+  void appLeft() {
+    // Without a return in between it is still the same absence.
+    if (_inBackground) return;
+    _inBackground = true;
+    final timeout = ref.read(lockTimeoutProvider).duration;
+    if (timeout == Duration.zero) {
+      lock();
+    } else {
+      // The system may stop the process, so the return is checked again.
+      _lockTimer = Timer(timeout, lock);
+    }
+  }
+
+  @override
+  Future<void> appReturned() {
+    if (_inBackground) {
+      _inBackground = false;
+      _lockTimer?.cancel();
+      // One after the other, and none is dropped: an answer still decides when
+      // the app has already left again.
+      final earlier = _returns;
+      final all = earlier == null
+          ? _decideReturn()
+          : earlier.then((_) => _decideReturn());
+      _returns = all;
+      unawaited(
+        all.whenComplete(() {
+          if (identical(all, _returns)) _returns = null;
+        }),
+      );
+    }
+    return _returns ?? Future.value();
+  }
+
+  Future<void> _decideReturn() async {
+    Duration? away;
+    try {
+      // Asked without a PIN too, because the platform starts anew after it.
+      away = await _device.takeBackgroundTime().timeout(
+        const Duration(seconds: 2),
+      );
+    } on Object {
+      // Unknown counts as too long.
+    }
+    if (!ref.mounted) return;
+    if (away == null || away >= ref.read(lockTimeoutProvider).duration) lock();
+    await retry();
+  }
+
+  // PrivacyControls.
+
+  static const _notAccepted = ChangeNotAccepted(Duration.zero);
+
+  Future<T> _withSession<T>(
+    Future<T> Function(KeyVault vault, VaultSession session) action, {
+    required T ifLocked,
+  }) async {
+    final session = _session;
+    if (session == null) return ifLocked;
+    try {
+      return await action(_vault!, session);
+    } on VaultFailure catch (failure) {
+      if (failure != VaultFailure.staleSession) rethrow;
+      lock();
+      return ifLocked;
+    } on StateError {
+      // The lock closed the session while the vault was working.
+      if (identical(session, _session)) rethrow;
+      return ifLocked;
+    }
+  }
+
+  Future<VaultChange> _change(
+    List<Uint8List?> pins,
+    Future<VaultChange> Function(KeyVault vault, VaultSession session) action,
+  ) => _withSession(action, ifLocked: _notAccepted).whenComplete(() {
+    for (final pin in pins) {
+      pin?.fillRange(0, pin.length, 0);
+    }
+  });
+
+  @override
+  Future<bool> hasOtherPin() => _withSession(
+    (vault, session) => vault.hasOtherPin(session),
+    ifLocked: false,
+  );
+
+  @override
+  Future<VaultChange> setPin(Uint8List pin, {Uint8List? currentPin}) =>
+      _change([pin, currentPin], (vault, session) async {
+        final change = await vault.setPin(session, pin, currentPin: currentPin);
+        if (change is ChangeDone) _pinSet = true;
+        return change;
+      });
+
+  @override
+  Future<VaultChange> removePin(Uint8List currentPin) =>
+      _change([currentPin], (vault, session) async {
+        final change = await vault.removePin(session, currentPin: currentPin);
+        if (change is ChangeDone) {
+          _pinSet = false;
+          // Locked while the vault was writing: no PIN opens it any more.
+          if (ref.mounted && state is SessionLocked) {
+            state = const SessionStarting();
+            await _inOrder(_start);
+          }
+        }
+        return change;
+      });
+
+  @override
+  Future<VaultChange> setOtherPin(Uint8List pin, {Uint8List? currentPin}) =>
+      _change(
+        [pin, currentPin],
+        (vault, session) =>
+            vault.setOtherPin(session, pin, currentPin: currentPin),
+      );
+
+  @override
+  Future<VaultChange> removeOtherPin(Uint8List currentPin) => _change([
+    currentPin,
+  ], (vault, session) => vault.removeOtherPin(session, currentPin: currentPin));
+
+  @override
+  Future<BiometricState> biometricState() async =>
+      await _vault?.biometricState() ?? BiometricState.unavailable;
+
+  @override
+  Future<BiometricOutcome> enableBiometrics(BiometricPromptText text) =>
+      _withSession(
+        (vault, session) => vault.enableBiometrics(session, text),
+        ifLocked: BiometricOutcome.unavailable,
+      );
+
+  @override
+  Future<void> disableBiometrics() => _withSession(
+    (vault, session) => vault.disableBiometrics(session),
+    ifLocked: null,
+  );
+
+  /// Erases the open diary. From the first diary also the other one, whose key
+  /// it holds. The other way round nothing outside the open diary is touched.
+  @override
+  Future<bool> eraseData() async {
+    final session = _session;
+    final open = state;
+    if (session == null || open is! SessionOpen) return false;
+    final files = _files!;
+    final own = session.diary;
+    final other = session.otherDiary;
+    try {
+      files.startErasing({own.slot, ?other?.slot});
+    } on FileSystemException {
+      return false;
+    }
+    // Copies, because a lock zeroes the session while this goes on.
+    final ownKey = DatabaseKey(own.bytes);
+    final otherKey = other == null ? null : DatabaseKey(other.bytes);
+    final locks = _locks;
+    state = const SessionErasing();
+
+    return _inOrder(() async {
+      await _close(open.diary);
+      // Side by side, so both diaries take about the same time.
+      final otherDone = other == null
+          ? Future<void>.value()
+          : _openSlot(other.slot, otherKey!, skipWelcome: true).then(
+              _close,
+              // The mark stays, so the next opening finishes it.
+              onError: (Object _) {},
+            );
+      RegulaDatabase? diary;
+      Object? problem;
+      try {
+        diary = await _openSlot(own.slot, ownKey, skipWelcome: true);
+      } on Object catch (error) {
+        problem = error;
+      }
+      await otherDone;
+
+      if (diary != null && locks == _locks) {
+        state = SessionOpen(diary, afterErasing: true);
+        return true;
+      }
+      if (diary != null) await _close(diary);
+      if (!ref.mounted) return false;
+      _session?.close();
+      _session = null;
+      state = problem == null
+          ? const SessionLocked()
+          : SessionFailed(SessionProblem.of(problem));
+      return diary != null;
+    });
+  }
+}

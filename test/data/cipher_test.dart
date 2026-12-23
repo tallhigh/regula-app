@@ -224,4 +224,24 @@ void main() {
       );
     });
   });
+
+  test('a cleared key opens nothing', () {
+    final key = testKey()..clear();
+    expect(key.toSqlLiteral, throwsStateError);
+    expect(key.clear, returnsNormally);
+  });
+
+  // This runs in the isolate of the database, on its own copy of the key.
+  test('unlocking clears the key, also when it fails', () {
+    final used = testKey();
+    final file = tempDatabaseFile()..parent.createSync();
+    final database = sqlite3.open(file.path);
+    unlock(database, used);
+    database.close();
+    expect(used.toSqlLiteral, throwsStateError);
+
+    final refused = testKey();
+    expect(() => unlock(_PlainSqlite(), refused), throwsA(anything));
+    expect(refused.toSqlLiteral, throwsStateError);
+  });
 }

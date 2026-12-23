@@ -3,13 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/appearance.dart';
 import 'package:regula/app/language.dart';
+import 'package:regula/app/privacy_cover.dart';
 import 'package:regula/app/router.dart';
+import 'package:regula/app/session_scope.dart';
 import 'package:regula/core/app_locales.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/theme/regula_theme.dart';
 
-class RegulaApp extends ConsumerWidget {
+/// The scope lies above [MaterialApp], so every opening and every lock starts
+/// with a new one: navigator, overlay, snack bars, focus and scroll positions.
+/// Nothing that can show a diary may be placed above it.
+class RegulaApp extends StatelessWidget {
   const RegulaApp({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const PrivacyCover(child: SessionScope(child: _App()));
+}
+
+class _App extends ConsumerWidget {
+  const _App();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
