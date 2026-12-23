@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/ui/components/duration_stepper.dart';
 import 'package:regula/ui/components/flow_picker.dart';
+import 'package:regula/ui/components/list_group.dart';
 import 'package:regula/ui/components/mood_picker.dart';
 import 'package:regula/ui/components/pain_scale.dart';
+import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/segmented_control.dart';
 import 'package:regula/ui/components/severity_chip.dart';
 
@@ -125,6 +127,42 @@ void main() {
         ),
         expected,
       );
+    }
+  });
+
+  testWidgets('text starts where the design has it', (tester) async {
+    final controller = TextEditingController(text: 'Migren');
+    addTearDown(controller.dispose);
+    // The border and the padding in `design/html`.
+    for (final (field, start) in [
+      (RegulaTextField(label: 'Ad', controller: controller), 1.5 + 16),
+      (RegulaTextField.search(label: 'Ara', controller: controller), 1.5 + 16),
+      (
+        RegulaTextField(label: 'Not', controller: controller, multiline: true),
+        1.5 + 12,
+      ),
+    ]) {
+      await pumpComponent(tester, field);
+      expect(
+        tester.getTopLeft(find.byType(EditableText)).dx -
+            tester.getTopLeft(find.byType(TextField)).dx,
+        start,
+      );
+    }
+  });
+
+  testWidgets('rows have room at the sides in a group, not in a card', (
+    tester,
+  ) async {
+    const row = RegulaListRow(title: 'Magnezyum', value: 'Açık');
+    for (final (group, room) in const [
+      (RegulaListGroup(children: [row]), 16.0),
+      (RegulaListGroup.inCard(children: [row]), 0.0),
+    ]) {
+      await pumpComponent(tester, group);
+      final box = tester.getRect(find.byWidget(row));
+      expect(tester.getTopLeft(find.text('Magnezyum')).dx - box.left, room);
+      expect(box.right - tester.getTopRight(find.text('Açık')).dx, room);
     }
   });
 }

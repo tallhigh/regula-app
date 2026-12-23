@@ -10,13 +10,17 @@ const _heights = {
   'buttons': 570.0,
   'pickers': 1360.0,
   'lists': 640.0,
-  'text_fields': 500.0,
+  'text_fields': 510.0,
   'top_bar': 160.0,
   'notice': 200.0,
   'section_card': 340.0,
   'delete_text': 146.0,
   'icon_rows': 230.0,
   'search_field': 152.0,
+  'period_edit': 520.0,
+  'privacy_rows': 450.0,
+  'log_cards': 400.0,
+  'small_links': 84.0,
 };
 
 void main() {
@@ -53,7 +57,7 @@ void main() {
     await pumpComponent(
       tester,
       all,
-      size: const Size(390, 3840),
+      size: const Size(390, 5190),
       locale: const Locale('ar'),
     );
     await expectLater(
@@ -63,7 +67,7 @@ void main() {
   }, variant: ios);
 
   testWidgets('all components golden: text 200%', (tester) async {
-    await pumpComponent(tester, all, size: const Size(390, 6430), textScale: 2);
+    await pumpComponent(tester, all, size: const Size(390, 8590), textScale: 2);
     await expectLater(
       captureScreen(tester),
       matchesGoldenFile('goldens/all_light_text_200.png'),

@@ -8,6 +8,7 @@ import 'package:regula/ui/components/mood_picker.dart';
 import 'package:regula/ui/components/notice_card.dart';
 import 'package:regula/ui/components/pain_scale.dart';
 import 'package:regula/ui/components/regula_button.dart';
+import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
@@ -43,6 +44,7 @@ Map<String, Widget> _components(String Function(String) text) {
       ('delete button', RegulaButton.delete),
       ('delete text button', RegulaButton.deleteText),
       ('link', RegulaButton.link),
+      ('small link', RegulaButton.smallLink),
     ])
       name: build(label: text('Bütün kayıtları kalıcı sil'), onPressed: _tap),
     'flow picker': const FlowPicker(value: 4, onChanged: _ignore),
@@ -94,6 +96,42 @@ Map<String, Widget> _components(String Function(String) text) {
           onChanged: _ignore,
         ),
       ],
+    ),
+    'delete row': RegulaListGroup(
+      children: [
+        RegulaListRow.delete(
+          title: text('Bu telefondaki tüm verileri sil'),
+          onTap: _tap,
+        ),
+      ],
+    ),
+    'flow row': RegulaListGroup(
+      children: [
+        for (final flow in [null, 4])
+          RegulaListRow.flow(
+            title: text('28 Kasım Cumartesi'),
+            flow: flow,
+            onTap: _tap,
+          ),
+      ],
+    ),
+    'date field': RegulaDateField(
+      label: text('Başlangıç'),
+      value: text('28 Kasım Cumartesi'),
+      onTap: _tap,
+    ),
+    'rows in a card': RegulaSectionCard(
+      title: text('İlaç ve takviye'),
+      child: RegulaListGroup.inCard(
+        children: [
+          RegulaSwitchRow(
+            title: text('Magnezyum'),
+            subtitle: text('Henüz alınmadı'),
+            value: false,
+            onChanged: _ignore,
+          ),
+        ],
+      ),
     ),
     'section card': RegulaSectionCard(
       title: text('İlaç ve takviye'),
