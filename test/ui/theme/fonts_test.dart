@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,7 +6,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-import 'load_app_fonts.dart';
+import '../../support/golden.dart';
+
+typedef BundledFont = ({String family, int weight, String asset});
+
+/// The fonts declared in the FontManifest of the app bundle.
+Future<List<BundledFont>> bundledFonts() async {
+  final manifest = jsonDecode(
+    await rootBundle.loadString('FontManifest.json'),
+  ) as List<dynamic>;
+  return [
+    for (final entry in manifest.cast<Map<String, dynamic>>())
+      for (final font
+          in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>())
+        (
+          family: entry['family'] as String,
+          weight: font['weight'] as int? ?? 400,
+          asset: font['asset'] as String,
+        ),
+  ];
+}
 
 /// Reads the advance width of [text] from the font file itself, so the
 /// expected value does not depend on the text engine under test.

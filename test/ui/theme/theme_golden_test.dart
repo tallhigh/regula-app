@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/ui/theme/regula_theme.dart';
 
-import 'load_app_fonts.dart';
+import '../../support/golden.dart';
 import 'sample.dart';
 
 void main() {
@@ -18,31 +18,22 @@ void main() {
   for (final MapEntry(key: name, value: (theme, scale, direction))
       in cases.entries) {
     testWidgets('token sheet: $name', (tester) async {
-      tester.view
-        ..physicalSize = const Size(780, 1688)
-        ..devicePixelRatio = 2;
-      addTearDown(tester.view.reset);
+      useGoldenDevice(tester, brightness: theme.brightness);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
 
       await tester.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: theme,
-          home: MediaQuery(
-            data: MediaQueryData(
-              size: const Size(390, 844),
-              devicePixelRatio: 2,
-              textScaler: TextScaler.linear(scale),
-            ),
-            child: Directionality(
-              textDirection: direction,
-              child: const ThemeSample(),
-            ),
+          home: Directionality(
+            textDirection: direction,
+            child: const ThemeSample(),
           ),
         ),
       );
       expect(tester.takeException(), isNull);
       await expectLater(
-        find.byType(ThemeSample),
+        captureScreen(tester),
         matchesGoldenFile('goldens/token_sheet_$name.png'),
       );
     });
