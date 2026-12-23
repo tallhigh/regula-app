@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/appearance.dart';
 import 'package:regula/app/language.dart';
+import 'package:regula/app/privacy_cover.dart';
 import 'package:regula/app/router.dart';
+import 'package:regula/app/session_scope.dart';
 import 'package:regula/core/app_locales.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/theme/regula_theme.dart';
@@ -39,7 +41,7 @@ class RegulaApp extends ConsumerWidget {
           ),
           child: Theme(
             data: RegulaTheme.localized(theme, Localizations.localeOf(context)),
-            child: child!,
+            child: PrivacyCover(child: SessionScope(child: child!)),
           ),
         );
       },

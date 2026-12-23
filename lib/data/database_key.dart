@@ -12,9 +12,17 @@ class DatabaseKey {
   static const length = 32;
 
   final Uint8List _bytes;
+  bool _cleared = false;
+
+  /// Zeroes the bytes. The key cannot open anything afterwards.
+  void clear() {
+    _cleared = true;
+    _bytes.fillRange(0, length, 0);
+  }
 
   /// SQL literal of a raw key. SQLCipher derives nothing from this form.
   String toSqlLiteral() {
+    if (_cleared) throw StateError('The database key was cleared');
     final hex = StringBuffer();
     for (final byte in _bytes) {
       hex.write(byte.toRadixString(16).padLeft(2, '0'));

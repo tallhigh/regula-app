@@ -1,11 +1,30 @@
 package com.softxware.regula
 
+import android.os.Bundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Blank preview in the app switcher. Also blocks screenshots and casting.
+        // Set in every diary and without a lock, see docs/session.md.
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE,
+        )
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onStop() {
+        // Before Flutter hears of it, so that Dart always finds the time.
+        AppShell.enteredBackground()
+        super.onStop()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         KeyVaultStore.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        AppShell.register(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 }

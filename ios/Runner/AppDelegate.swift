@@ -13,6 +13,7 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     KeyVaultStore.register(with: engineBridge.applicationRegistrar.messenger())
+    AppShell.register(with: engineBridge.applicationRegistrar.messenger())
     FlutterMethodChannel(
       name: "regula/file_protection",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
