@@ -176,6 +176,94 @@ void main() {
     });
   });
 
+  group('A3 işlem yarıda kalırsa', () {
+    int failures() =>
+        Attempts.tryDecode(store.items[StoreItem.attempts])!.failures;
+
+    test('oturum kapansa da sınanan her PIN sayılır', () async {
+      // Her sınama kendi oturumunu ister, hepsi önceden açılır.
+      final sessions = [for (var i = 0; i < 8; i++) await unlock('9999')];
+      final before = vaultBytes();
+      var tested = 0;
+      for (final (i, session) in sessions.indexed) {
+        // Tahminlerden biri doğrudur, o da öyle sayılır.
+        final guess = i == 2 ? '0042' : '100$i';
+        crypto.duringStretch = session.close;
+        try {
+          final result = await vault.setPin(
+            session,
+            pin(guess),
+            currentPin: pin('9999'),
+          );
+          if (result is ChangeMustWait) continue;
+          expect(result, isA<ChangeNotAccepted>());
+          expect(guess, '0042');
+        } on StateError {
+          expect(guess, isNot('0042'));
+        }
+        tested++;
+        expect(failures(), tested);
+      }
+      expect(tested, 5);
+      expect(await vault.remainingWait(), const Duration(seconds: 30));
+      expect(vaultBytes(), before);
+    });
+
+    test('şimdiki PIN istemeyen ilk kurmada da sayılır', () async {
+      await start(withOther: false);
+      await unlock('0042');
+      crypto.duringStretch = own.close;
+      await expectLater(vault.setOtherPin(own, pin('5555')), throwsStateError);
+      expect(failures(), 1);
+    });
+
+    test('kasa yazılamazsa sınanan PIN sayılı kalır', () async {
+      final before = vaultBytes();
+      store.failNextWrite = StoreItem.vault;
+      await expectLater(
+        vault.setPin(own, pin('5555'), currentPin: pin('0042')),
+        throwsA(VaultFailure.storage),
+      );
+      expect(failures(), 1);
+      expect(vaultBytes(), before);
+    });
+
+    test('PIN hiç sınanamadıysa sayılmaz', () async {
+      addTearDown(() => crypto.failure = null);
+      crypto.failure = VaultFailure.storage;
+      await expectLater(
+        vault.setPin(own, pin('5555'), currentPin: pin('0042')),
+        throwsA(VaultFailure.storage),
+      );
+      await expectLater(
+        vault.setOtherPin(other, pin('5555')),
+        throwsA(VaultFailure.storage),
+      );
+      expect(failures(), 0);
+    });
+  });
+
+  test('biyometriyle açmak sayacı sıfırlamaz, PIN sıfırlar', () async {
+    await vault.enableBiometrics(own, promptText);
+    var current = '0042';
+    final waits = <int>[];
+    for (var month = 0; month < 9; month++) {
+      final session = (await vault.unlockWithBiometrics(promptText)).session!;
+      final next = '200$month';
+      expect(
+        await vault.setPin(session, pin(next), currentPin: pin(current)),
+        isA<ChangeDone>(),
+      );
+      current = next;
+      final wait = await vault.remainingWait();
+      waits.add(wait.inSeconds);
+      store.clock += wait;
+    }
+    expect(waits, [0, 0, 0, 0, 30, 60, 300, 900, 900]);
+    await unlock(current);
+    expect(Attempts.tryDecode(store.items[StoreItem.attempts])!.failures, 0);
+  });
+
   group('A2 ikinci günlükte ikinci PIN', () {
     test('kurma, değiştirme ve kaldırma normal görünür', () async {
       expect(await vault.hasOtherPin(other), isFalse);
@@ -362,6 +450,7 @@ void main() {
         pin('1212'),
         currentPin: pin('0042'),
       );
+      final singleOther = await vault.setOtherPin(single, pin('0042'));
       final singleRemoved = await vault.removePin(
         single,
         currentPin: pin('1212'),
@@ -375,7 +464,22 @@ void main() {
         currentPin: pin('9999'),
       );
       expect(singleTaken, isA<ChangeDone>());
+      expect(singleOther, isA<ChangeDone>());
       expect(taken, isA<ChangeNotAccepted>());
+      // İkinci PIN kurarken de, şimdiki PIN istenmeyen ilk kurmada da.
+      for (final current in [null, pin('9999')]) {
+        await unlock('9999');
+        final result = await vault.setOtherPin(
+          other,
+          pin('0042'),
+          currentPin: current,
+        );
+        expect(result, isA<ChangeNotAccepted>());
+        expect(
+          Attempts.tryDecode(store.items[StoreItem.attempts])!.failures,
+          1,
+        );
+      }
       // 2. Kilit kaldırılamaz.
       final removed = await vault.removePin(other, currentPin: pin('9999'));
       expect(singleRemoved, isA<ChangeDone>());
