@@ -130,6 +130,10 @@
   "@flowHeavy": {
     "description": "Bleeding option, the strongest. Short, it sits in a narrow cell."
   },
+  "flowNotRecorded": "Not recorded",
+  "@flowNotRecorded": {
+    "description": "Shown instead of the bleeding of a day when nothing is recorded. Different from none."
+  },
   "painLabel": "Pain",
   "@painLabel": {
     "description": "Screen reader name of the group of pain levels."

@@ -7,6 +7,7 @@ import 'package:regula/ui/components/mood_picker.dart';
 import 'package:regula/ui/components/notice_card.dart';
 import 'package:regula/ui/components/pain_scale.dart';
 import 'package:regula/ui/components/regula_button.dart';
+import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
@@ -39,6 +40,10 @@ class ComponentGallery extends StatelessWidget {
     'delete_text': _DeleteText(),
     'icon_rows': _IconRows(),
     'search_field': _SearchField(),
+    'period_edit': _PeriodEdit(),
+    'privacy_rows': _PrivacyRows(),
+    'log_cards': _LogCards(),
+    'small_links': _SmallLinks(),
   };
 
   @override
@@ -480,6 +485,161 @@ class _SearchFieldState extends State<_SearchField> {
     children: [
       RegulaTextField.search(label: 'Etiket ara', controller: _empty),
       RegulaTextField.search(label: 'Etiket ara', controller: _filled),
+    ],
+  );
+}
+
+class _PeriodEdit extends StatelessWidget {
+  const _PeriodEdit();
+
+  @override
+  Widget build(BuildContext context) => const _Stack(
+    gap: RegulaSpace.x16,
+    children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          Expanded(
+            child: RegulaDateField(
+              label: 'Başlangıç',
+              value: '24 Kasım',
+              onTap: _nothing,
+            ),
+          ),
+          Expanded(
+            child: RegulaDateField(
+              label: 'Bitiş',
+              value: '28 Kasım',
+              onTap: _nothing,
+            ),
+          ),
+        ],
+      ),
+      RegulaListGroup(
+        title: 'Günlük yoğunluk',
+        children: [
+          RegulaListRow.flow(title: '24 Kasım', flow: 2, onTap: _nothing),
+          RegulaListRow.flow(title: '25 Kasım', flow: 4, onTap: _nothing),
+          RegulaListRow.flow(title: '26 Kasım', flow: 3, onTap: _nothing),
+          RegulaListRow.flow(title: '27 Kasım', flow: 2, onTap: _nothing),
+          RegulaListRow.flow(title: '28 Kasım', flow: 1, onTap: _nothing),
+          RegulaListRow.flow(title: '29 Kasım', flow: null, onTap: _nothing),
+        ],
+      ),
+    ],
+  );
+}
+
+class _PrivacyRows extends StatelessWidget {
+  const _PrivacyRows();
+
+  @override
+  Widget build(BuildContext context) => const _Stack(
+    gap: RegulaSpace.card,
+    children: [
+      RegulaListGroup(
+        title: 'Taşıma ve yedek',
+        children: [
+          RegulaListRow(
+            icon: RegulaGlyph.export,
+            title: 'Yedek dosyası oluştur',
+            subtitle: 'Parolayla şifrelenir. Son yedek 6 Aralık',
+            trailing: RegulaIcon.chevron(),
+            onTap: _nothing,
+          ),
+          RegulaListRow(
+            icon: RegulaGlyph.import,
+            title: 'Yedekten geri yükle',
+            trailing: RegulaIcon.chevron(),
+            onTap: _nothing,
+          ),
+          RegulaListRow(
+            icon: RegulaGlyph.document,
+            title: 'CSV olarak dışa aktar',
+            subtitle: 'Şifresizdir, tabloda açılır',
+            trailing: RegulaIcon.chevron(),
+            onTap: _nothing,
+          ),
+        ],
+      ),
+      RegulaListGroup(
+        title: 'Silme',
+        children: [
+          RegulaListRow(
+            icon: RegulaGlyph.clock,
+            title: 'Eski kayıtları otomatik sil',
+            value: 'Kapalı',
+            onTap: _nothing,
+          ),
+          RegulaListRow.delete(title: 'Tüm verileri sil', onTap: _nothing),
+        ],
+      ),
+    ],
+  );
+}
+
+class _LogCards extends StatefulWidget {
+  const _LogCards();
+
+  @override
+  State<_LogCards> createState() => _LogCardsState();
+}
+
+class _LogCardsState extends State<_LogCards> {
+  final _note = TextEditingController();
+  bool _magnesium = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Stack(
+    children: [
+      RegulaSectionCard(
+        title: 'İlaç ve takviye',
+        child: RegulaListGroup.inCard(
+          children: [
+            const RegulaListRow(
+              title: 'İbuprofen 400 mg',
+              subtitle: '09.10',
+              trailing: RegulaIcon(RegulaGlyph.check, semanticLabel: 'Alındı'),
+            ),
+            RegulaSwitchRow(
+              title: 'Magnezyum',
+              subtitle: 'Henüz alınmadı',
+              value: _magnesium,
+              onChanged: (v) => setState(() => _magnesium = v),
+            ),
+          ],
+        ),
+      ),
+      RegulaSectionCard(
+        child: RegulaTextField(
+          label: 'Not',
+          controller: _note,
+          hint: 'Bugünü etkileyen bir şey var mıydı?',
+          multiline: true,
+        ),
+      ),
+    ],
+  );
+}
+
+class _SmallLinks extends StatelessWidget {
+  const _SmallLinks();
+
+  @override
+  Widget build(BuildContext context) => const Wrap(
+    alignment: WrapAlignment.center,
+    spacing: RegulaSpace.x8,
+    children: [
+      RegulaButton.smallLink(label: 'Geri yükle', onPressed: _nothing),
+      RegulaButton.smallLink(label: 'Koşullar', onPressed: _nothing),
+      RegulaButton.smallLink(label: 'Gizlilik', onPressed: _nothing),
     ],
   );
 }

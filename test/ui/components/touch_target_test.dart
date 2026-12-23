@@ -30,6 +30,10 @@ const _parts = {
   'delete_text': 2,
   'icon_rows': 3,
   'search_field': 2,
+  'period_edit': 8,
+  'privacy_rows': 5,
+  'log_cards': 2,
+  'small_links': 3,
 };
 
 void _tap() {}
@@ -96,6 +100,7 @@ void main() {
     for (final (part, height) in <(Widget, double)>[
       (const RegulaButton.link(label: 'Düzenle', onPressed: _tap), 44),
       (const RegulaButton.deleteText(label: 'Sil', onPressed: _tap), 44),
+      (const RegulaButton.smallLink(label: 'Koşullar', onPressed: _tap), 44),
       (RegulaTextField.search(label: 'Ara', controller: controller), 50),
     ]) {
       await pumpComponent(tester, part);

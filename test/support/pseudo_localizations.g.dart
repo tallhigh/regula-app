@@ -61,6 +61,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get flowHeavy => pseudo(super.flowHeavy);
 
   @override
+  String get flowNotRecorded => pseudo(super.flowNotRecorded);
+
+  @override
   String get painLabel => pseudo(super.painLabel);
 
   @override

@@ -10,6 +10,7 @@ import 'package:regula/ui/components/mood_picker.dart';
 import 'package:regula/ui/components/notice_card.dart';
 import 'package:regula/ui/components/pain_scale.dart';
 import 'package:regula/ui/components/regula_button.dart';
+import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_switch.dart';
@@ -69,6 +70,7 @@ void main() {
           RegulaButton.delete(label: 'Sil', onPressed: _tap),
           RegulaButton.deleteText(label: 'Bu regli sil', onPressed: _tap),
           RegulaButton.link(label: 'Düzenle', onPressed: _tap),
+          RegulaButton.smallLink(label: 'Koşullar', onPressed: _tap),
           RegulaButton.primary(label: 'Devam', onPressed: null),
         ],
       ),
@@ -80,6 +82,7 @@ void main() {
       'Sil',
       'Bu regli sil',
       'Düzenle',
+      'Koşullar',
       'Devam',
     ]) {
       final data = _data(tester, label);
@@ -283,6 +286,82 @@ void main() {
     final hide = _data(tester, 'Gizle');
     expect(hide.flagsCollection.isButton, isTrue);
     expect(_hasTap(hide), isTrue);
+  });
+
+  testWidgets('date field is one button with its name and date', (
+    tester,
+  ) async {
+    var taps = 0;
+    await pumpComponent(
+      tester,
+      RegulaDateField(
+        label: 'Başlangıç',
+        value: '24 Kasım',
+        onTap: () => taps++,
+      ),
+    );
+    const name = 'Başlangıç\n24 Kasım';
+    final data = _data(tester, name);
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.flagsCollection.isImage, isFalse);
+    _perform(tester, name, SemanticsAction.tap);
+    expect(taps, 1);
+  });
+
+  testWidgets('flow row says the bleeding in words', (tester) async {
+    const names = ['Yok', 'Leke', 'Hafif', 'Orta', 'Yoğun'];
+    for (final flow in [null, 0, 1, 2, 3, 4]) {
+      await pumpComponent(
+        tester,
+        RegulaListGroup(
+          children: [
+            RegulaListRow.flow(title: '24 Kasım', flow: flow, onTap: _tap),
+          ],
+        ),
+      );
+      final data = _data(
+        tester,
+        '24 Kasım\n${flow == null ? 'Kayıt yok' : names[flow]}',
+      );
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(_hasTap(data), isTrue);
+    }
+  });
+
+  testWidgets('delete row', (tester) async {
+    await pumpComponent(
+      tester,
+      const RegulaListGroup(
+        children: [
+          RegulaListRow.delete(title: 'Tüm verileri sil', onTap: _tap),
+        ],
+      ),
+    );
+    final data = _data(tester, 'Tüm verileri sil');
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(_hasTap(data), isTrue);
+  });
+
+  testWidgets('rows in a card keep their name and role', (tester) async {
+    await pumpComponent(
+      tester,
+      const RegulaSectionCard(
+        title: 'İlaç ve takviye',
+        child: RegulaListGroup.inCard(
+          children: [
+            RegulaSwitchRow(
+              title: 'Magnezyum',
+              value: true,
+              onChanged: _ignore,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(_data(tester, 'İlaç ve takviye').flagsCollection.isHeader, isTrue);
+    final data = _data(tester, 'Magnezyum');
+    expect(data.flagsCollection.isToggled.toBoolOrNull(), isTrue);
+    expect(_hasTap(data), isTrue);
   });
 
   testWidgets('section card', (tester) async {
