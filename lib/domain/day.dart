@@ -78,6 +78,18 @@ class DayRange {
 
   bool overlaps(DayRange other) => start <= other.end && end >= other.start;
 
+  /// The common days. Both ranges must overlap.
+  DayRange intersection(DayRange other) => DayRange(
+    start > other.start ? start : other.start,
+    end < other.end ? end : other.end,
+  );
+
+  /// From the earlier start to the later end.
+  DayRange span(DayRange other) => DayRange(
+    start < other.start ? start : other.start,
+    end > other.end ? end : other.end,
+  );
+
   Iterable<Day> get days sync* {
     for (var day = start; day <= end; day = day.addDays(1)) {
       yield day;

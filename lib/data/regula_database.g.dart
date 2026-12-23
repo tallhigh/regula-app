@@ -243,6 +243,168 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
   }
 }
 
+class $PeriodEntriesTable extends PeriodEntries
+    with TableInfo<$PeriodEntriesTable, PeriodEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PeriodEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> start =
+      GeneratedColumn<String>(
+        'start',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($PeriodEntriesTable.$converterstart);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> end =
+      GeneratedColumn<String>(
+        'end',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($PeriodEntriesTable.$converterend);
+  @override
+  List<GeneratedColumn> get $columns => [id, start, end];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'period_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PeriodEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PeriodEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PeriodEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      start: $PeriodEntriesTable.$converterstart.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}start'],
+        )!,
+      ),
+      end: $PeriodEntriesTable.$converterend.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}end'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $PeriodEntriesTable createAlias(String alias) {
+    return $PeriodEntriesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Day, String> $converterstart = const DayConverter();
+  static TypeConverter<Day, String> $converterend = const DayConverter();
+  @override
+  bool get isStrict => true;
+}
+
+class PeriodEntriesCompanion extends UpdateCompanion<PeriodEntry> {
+  final Value<int> id;
+  final Value<Day> start;
+  final Value<Day> end;
+  const PeriodEntriesCompanion({
+    this.id = const Value.absent(),
+    this.start = const Value.absent(),
+    this.end = const Value.absent(),
+  });
+  PeriodEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    required Day start,
+    required Day end,
+  }) : start = Value(start),
+       end = Value(end);
+  static Insertable<PeriodEntry> custom({
+    Expression<int>? id,
+    Expression<String>? start,
+    Expression<String>? end,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (start != null) 'start': start,
+      if (end != null) 'end': end,
+    });
+  }
+
+  PeriodEntriesCompanion copyWith({
+    Value<int>? id,
+    Value<Day>? start,
+    Value<Day>? end,
+  }) {
+    return PeriodEntriesCompanion(
+      id: id ?? this.id,
+      start: start ?? this.start,
+      end: end ?? this.end,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (start.present) {
+      map['start'] = Variable<String>(
+        $PeriodEntriesTable.$converterstart.toSql(start.value),
+      );
+    }
+    if (end.present) {
+      map['end'] = Variable<String>(
+        $PeriodEntriesTable.$converterend.toSql(end.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PeriodEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('start: $start, ')
+          ..write('end: $end')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PeriodDaysTable extends PeriodDays
     with TableInfo<$PeriodDaysTable, PeriodDay> {
   @override
@@ -266,6 +428,9 @@ class $PeriodDaysTable extends PeriodDays
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES period_entries (id) ON DELETE CASCADE',
+    ),
   );
   @override
   List<GeneratedColumn> get $columns => [day, entry];
@@ -1783,6 +1948,7 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
   _$RegulaDatabase(QueryExecutor e) : super(e);
   $RegulaDatabaseManager get managers => $RegulaDatabaseManager(this);
   late final $PeriodsTable periods = $PeriodsTable(this);
+  late final $PeriodEntriesTable periodEntries = $PeriodEntriesTable(this);
   late final $PeriodDaysTable periodDays = $PeriodDaysTable(this);
   late final $DayLogsTable dayLogs = $DayLogsTable(this);
   late final $LabelsTable labels = $LabelsTable(this);
@@ -1804,6 +1970,7 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     periods,
+    periodEntries,
     periodDays,
     dayLogs,
     labels,
@@ -1814,6 +1981,16 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
     periodsStart,
     medicationLogsDay,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'period_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('period_days', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
@@ -2015,6 +2192,262 @@ typedef $$PeriodsTableProcessedTableManager =
       Period,
       PrefetchHooks Function()
     >;
+typedef $$PeriodEntriesTableCreateCompanionBuilder =
+    PeriodEntriesCompanion Function({
+      Value<int> id,
+      required Day start,
+      required Day end,
+    });
+typedef $$PeriodEntriesTableUpdateCompanionBuilder =
+    PeriodEntriesCompanion Function({
+      Value<int> id,
+      Value<Day> start,
+      Value<Day> end,
+    });
+
+final class $$PeriodEntriesTableReferences
+    extends BaseReferences<_$RegulaDatabase, $PeriodEntriesTable, PeriodEntry> {
+  $$PeriodEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$PeriodDaysTable, List<PeriodDay>>
+  _periodDaysRefsTable(_$RegulaDatabase db) => MultiTypedResultKey.fromTable(
+    db.periodDays,
+    aliasName: 'period_entries__id__period_days__entry',
+  );
+
+  $$PeriodDaysTableProcessedTableManager get periodDaysRefs {
+    final manager = $$PeriodDaysTableTableManager(
+      $_db,
+      $_db.periodDays,
+    ).filter((f) => f.entry.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_periodDaysRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PeriodEntriesTableFilterComposer
+    extends Composer<_$RegulaDatabase, $PeriodEntriesTable> {
+  $$PeriodEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get start =>
+      $composableBuilder(
+        column: $table.start,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get end =>
+      $composableBuilder(
+        column: $table.end,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  Expression<bool> periodDaysRefs(
+    Expression<bool> Function($$PeriodDaysTableFilterComposer f) f,
+  ) {
+    final $$PeriodDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.periodDays,
+      getReferencedColumn: (t) => t.entry,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.periodDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PeriodEntriesTableOrderingComposer
+    extends Composer<_$RegulaDatabase, $PeriodEntriesTable> {
+  $$PeriodEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get end => $composableBuilder(
+    column: $table.end,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PeriodEntriesTableAnnotationComposer
+    extends Composer<_$RegulaDatabase, $PeriodEntriesTable> {
+  $$PeriodEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day, String> get start =>
+      $composableBuilder(column: $table.start, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day, String> get end =>
+      $composableBuilder(column: $table.end, builder: (column) => column);
+
+  Expression<T> periodDaysRefs<T extends Object>(
+    Expression<T> Function($$PeriodDaysTableAnnotationComposer a) f,
+  ) {
+    final $$PeriodDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.periodDays,
+      getReferencedColumn: (t) => t.entry,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.periodDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PeriodEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$RegulaDatabase,
+          $PeriodEntriesTable,
+          PeriodEntry,
+          $$PeriodEntriesTableFilterComposer,
+          $$PeriodEntriesTableOrderingComposer,
+          $$PeriodEntriesTableAnnotationComposer,
+          $$PeriodEntriesTableCreateCompanionBuilder,
+          $$PeriodEntriesTableUpdateCompanionBuilder,
+          (PeriodEntry, $$PeriodEntriesTableReferences),
+          PeriodEntry,
+          PrefetchHooks Function({bool periodDaysRefs})
+        > {
+  $$PeriodEntriesTableTableManager(
+    _$RegulaDatabase db,
+    $PeriodEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PeriodEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PeriodEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PeriodEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<Day> start = const Value.absent(),
+            Value<Day> end = const Value.absent(),
+          }) => PeriodEntriesCompanion(id: id, start: start, end: end),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required Day start,
+            required Day end,
+          }) => PeriodEntriesCompanion.insert(id: id, start: start, end: end),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PeriodEntriesTable, PeriodEntry>(table),
+                  $$PeriodEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({periodDaysRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (periodDaysRefs) db.periodDays],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (periodDaysRefs)
+                    await $_getPrefetchedDataByColumns<
+                      PeriodEntry,
+                      $PeriodEntriesTable,
+                      PeriodDay,
+                      $PeriodDaysTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$PeriodEntriesTableReferences
+                          ._periodDaysRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$PeriodEntriesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).periodDaysRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'entry',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PeriodEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$RegulaDatabase,
+      $PeriodEntriesTable,
+      PeriodEntry,
+      $$PeriodEntriesTableFilterComposer,
+      $$PeriodEntriesTableOrderingComposer,
+      $$PeriodEntriesTableAnnotationComposer,
+      $$PeriodEntriesTableCreateCompanionBuilder,
+      $$PeriodEntriesTableUpdateCompanionBuilder,
+      (PeriodEntry, $$PeriodEntriesTableReferences),
+      PeriodEntry,
+      PrefetchHooks Function({bool periodDaysRefs})
+    >;
 typedef $$PeriodDaysTableCreateCompanionBuilder = PeriodDaysCompanion Function({
   required Day day,
   required int entry,
@@ -2025,6 +2458,28 @@ typedef $$PeriodDaysTableUpdateCompanionBuilder = PeriodDaysCompanion Function({
   Value<int> entry,
   Value<int> rowid,
 });
+
+final class $$PeriodDaysTableReferences
+    extends BaseReferences<_$RegulaDatabase, $PeriodDaysTable, PeriodDay> {
+  $$PeriodDaysTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PeriodEntriesTable _entryTable(_$RegulaDatabase db) =>
+      db.periodEntries.createAlias('period_days__entry__period_entries__id');
+
+  $$PeriodEntriesTableProcessedTableManager get entry {
+    final $_column = $_itemColumn<int>('entry')!;
+
+    final manager = $$PeriodEntriesTableTableManager(
+      $_db,
+      $_db.periodEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_entryTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
 
 class $$PeriodDaysTableFilterComposer
     extends Composer<_$RegulaDatabase, $PeriodDaysTable> {
@@ -2041,10 +2496,28 @@ class $$PeriodDaysTableFilterComposer
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
-  ColumnFilters<int> get entry => $composableBuilder(
-    column: $table.entry,
-    builder: (column) => ColumnFilters(column),
-  );
+  $$PeriodEntriesTableFilterComposer get entry {
+    final $$PeriodEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entry,
+      referencedTable: $db.periodEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.periodEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PeriodDaysTableOrderingComposer
@@ -2061,10 +2534,28 @@ class $$PeriodDaysTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get entry => $composableBuilder(
-    column: $table.entry,
-    builder: (column) => ColumnOrderings(column),
-  );
+  $$PeriodEntriesTableOrderingComposer get entry {
+    final $$PeriodEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entry,
+      referencedTable: $db.periodEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.periodEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PeriodDaysTableAnnotationComposer
@@ -2079,8 +2570,28 @@ class $$PeriodDaysTableAnnotationComposer
   GeneratedColumnWithTypeConverter<Day, String> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
 
-  GeneratedColumn<int> get entry =>
-      $composableBuilder(column: $table.entry, builder: (column) => column);
+  $$PeriodEntriesTableAnnotationComposer get entry {
+    final $$PeriodEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entry,
+      referencedTable: $db.periodEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.periodEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$PeriodDaysTableTableManager
@@ -2094,12 +2605,9 @@ class $$PeriodDaysTableTableManager
           $$PeriodDaysTableAnnotationComposer,
           $$PeriodDaysTableCreateCompanionBuilder,
           $$PeriodDaysTableUpdateCompanionBuilder,
-          (
-            PeriodDay,
-            BaseReferences<_$RegulaDatabase, $PeriodDaysTable, PeriodDay>,
-          ),
+          (PeriodDay, $$PeriodDaysTableReferences),
           PeriodDay,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool entry})
         > {
   $$PeriodDaysTableTableManager(_$RegulaDatabase db, $PeriodDaysTable table)
     : super(
@@ -2131,15 +2639,49 @@ class $$PeriodDaysTableTableManager
               .map(
                 (e) => (
                   e.readTable<$PeriodDaysTable, PeriodDay>(table),
-                  BaseReferences<_$RegulaDatabase, $PeriodDaysTable, PeriodDay>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$PeriodDaysTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({entry = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (entry) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.entry,
+                        referencedTable: $$PeriodDaysTableReferences
+                            ._entryTable(db),
+                        referencedColumn: $$PeriodDaysTableReferences
+                            ._entryTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -2154,12 +2696,9 @@ typedef $$PeriodDaysTableProcessedTableManager =
       $$PeriodDaysTableAnnotationComposer,
       $$PeriodDaysTableCreateCompanionBuilder,
       $$PeriodDaysTableUpdateCompanionBuilder,
-      (
-        PeriodDay,
-        BaseReferences<_$RegulaDatabase, $PeriodDaysTable, PeriodDay>,
-      ),
+      (PeriodDay, $$PeriodDaysTableReferences),
       PeriodDay,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool entry})
     >;
 typedef $$DayLogsTableCreateCompanionBuilder = DayLogsCompanion Function({
   required Day day,
@@ -3754,6 +4293,8 @@ class $RegulaDatabaseManager {
   $RegulaDatabaseManager(this._db);
   $$PeriodsTableTableManager get periods =>
       $$PeriodsTableTableManager(_db, _db.periods);
+  $$PeriodEntriesTableTableManager get periodEntries =>
+      $$PeriodEntriesTableTableManager(_db, _db.periodEntries);
   $$PeriodDaysTableTableManager get periodDays =>
       $$PeriodDaysTableTableManager(_db, _db.periodDays);
   $$DayLogsTableTableManager get dayLogs =>

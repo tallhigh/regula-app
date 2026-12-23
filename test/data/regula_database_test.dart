@@ -97,6 +97,20 @@ void main() {
             "(\"group\", kind, position) VALUES ('g', 'presence', 0)",
       ),
       (
+        'an entry that ends before it starts',
+        'INSERT INTO period_entries (start, "end") VALUES '
+            "('2026-12-02', '2026-12-01')",
+      ),
+      (
+        'an entry on a day that does not exist',
+        'INSERT INTO period_entries (start, "end") VALUES '
+            "('2026-02-28', '2026-02-29')",
+      ),
+      (
+        'a mark without an entry',
+        "INSERT INTO period_days (day, entry) VALUES ('2026-12-01', 99)",
+      ),
+      (
         'a record for an unknown label',
         'INSERT INTO day_labels '
             "(day, label_id) VALUES ('2026-12-01', 99)",
@@ -114,6 +128,13 @@ void main() {
         );
       });
     }
+
+    test('deleting an entry deletes its marks', () async {
+      await database.addPeriod(day, day.addDays(2));
+      expect(await raw('SELECT count(*) FROM period_days'), [3]);
+      await insert('DELETE FROM period_entries');
+      expect(await raw('SELECT count(*) FROM period_days'), [0]);
+    });
 
     test('accept a leap day', () async {
       await insert("INSERT INTO day_logs (day, pain) VALUES ('2028-02-29', 1)");

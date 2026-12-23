@@ -43,7 +43,12 @@ void main() {
 
   /// Every stored byte of the diary, to show that nothing was written.
   Future<List<Object?>> everything() async => [
-    for (final table in ['day_logs', 'period_days', 'periods'])
+    for (final table in [
+      'day_logs',
+      'period_entries',
+      'period_days',
+      'periods',
+    ])
       for (final row
           in await database.customSelect('SELECT * FROM $table').get())
         row.data.toString(),
@@ -293,6 +298,14 @@ void main() {
       row.day.difference(day(1)) + 1,
   ]..sort();
 
+  /// The ranges of all entries, as day numbers.
+  Future<List<(int, int)>> ranges() async => [
+    for (final entry in await (database.select(
+      database.periodEntries,
+    )..orderBy([(t) => OrderingTerm(expression: t.start)])).get())
+      (entry.start.difference(day(1)) + 1, entry.end.difference(day(1)) + 1),
+  ];
+
   group('a deleted or moved period does not come back', () {
     for (final note in [null, 'N']) {
       test('deleted, with a "none" on its last day, note $note', () async {
@@ -424,6 +437,50 @@ void main() {
       });
     }
 
+    for (final edit in [false, true]) {
+      for (final move in [false, true]) {
+        test(
+          '${edit ? 'lengthening' : 'entering'} over recorded days, then '
+          '${move ? 'moving' : 'deleting'} what is left without a mark',
+          () async {
+            for (final number in [1, 2, 3]) {
+              await bleed(number, medium);
+            }
+            edit
+                ? await database.editPeriod(await idOf(1), day(1), day(5))
+                : await database.addPeriod(day(1), day(5));
+            await bleed(4, none);
+            await bleed(5, none);
+            expect(await shown(), ['1..3']);
+            final id = await idOf(1);
+            move
+                ? await database.editPeriod(
+                    id,
+                    day(20),
+                    day(22),
+                    confirmed: true,
+                  )
+                : await database.deletePeriod(id, confirmed: true);
+            await bleed(4, null);
+            await bleed(5, null);
+            expect(await shown(), [if (move) '20..22']);
+          },
+        );
+      }
+    }
+
+    test('entering next to and over a recorded period covers it', () async {
+      for (final number in [1, 2, 3]) {
+        await bleed(number, medium);
+      }
+      await database.addPeriod(day(3), day(5));
+      for (final number in [3, 4, 5]) {
+        await bleed(number, none);
+      }
+      await database.deletePeriod(await idOf(1), confirmed: true);
+      expect(await marks(), isEmpty);
+    });
+
     test('a joined period takes the marks of both entries along', () async {
       await database.addPeriod(day(1), day(5));
       await database.addPeriod(day(7), day(12));
@@ -464,19 +521,47 @@ void main() {
       expect(await marks(), isEmpty);
     });
 
-    test('a new entry on hidden days leaves the rest to the old one', () async {
+    test('entering over hidden days joins the older entry', () async {
       await database.addPeriod(day(1), day(10));
       for (var number = 1; number <= 5; number++) {
         await bleed(number, none);
       }
       await database.addPeriod(day(1), day(2), confirmed: true);
       expect(await shown(), ['1..2', '6..10']);
+      expect(await ranges(), [(1, 10)]);
+      // An undo still works while nothing is deleted.
+      await bleed(5, null);
+      expect(await shown(), ['1..2', '5..10']);
+      await bleed(5, none);
       await database.deletePeriod(await idOf(1));
-      expect(await marks(), [3, 4, 5, 6, 7, 8, 9, 10]);
-      for (final number in [3, 4, 5]) {
-        await bleed(number, null);
+      expect(await marks(), [6, 7, 8, 9, 10]);
+      expect(await ranges(), [(6, 10)]);
+    });
+
+    test('a neighbour that does not overlap is an entry of its own', () async {
+      await database.addPeriod(day(1), day(3));
+      await database.addPeriod(day(4), day(6));
+      expect(await shown(), ['1..6']);
+      expect(await ranges(), [(1, 3), (4, 6)]);
+      await database.addPeriod(day(3), day(4));
+      expect(await ranges(), [(1, 6)]);
+    });
+
+    test('an entry is dropped once nothing is left of it', () async {
+      for (final number in [1, 2, 3]) {
+        await bleed(number, medium);
       }
-      expect(await shown(), ['3..10']);
+      await database.addPeriod(day(1), day(3));
+      expect(await ranges(), [(1, 3)]);
+      await bleed(1, none);
+      await bleed(2, none);
+      expect(await ranges(), [(1, 3)]);
+      await bleed(3, none);
+      expect(await ranges(), isEmpty);
+      // Hidden marks keep an entry, so an undo is possible.
+      await database.addPeriod(day(10), day(10));
+      await bleed(10, none);
+      expect(await ranges(), [(10, 10)]);
     });
 
     test('a moved part of a split period is an entry of its own', () async {
@@ -612,7 +697,7 @@ void main() {
 
     Future<void> clear() => database.transaction(() async {
       await database.delete(database.dayLogs).go();
-      await database.delete(database.periodDays).go();
+      await database.delete(database.periodEntries).go();
       await database.delete(database.periods).go();
     });
 
@@ -713,36 +798,66 @@ void main() {
     });
 
     test('clearing every "none" never brings a removed period back, and '
-        'other entries keep their marks', () async {
-      Future<Map<Day, int>> entries() async => {
+        'other entries stay as they were', () async {
+      Future<Map<Day, int>> marked() async => {
         for (final row in await database.select(database.periodDays).get())
           row.day: row.entry,
       };
+      Future<List<PeriodEntry>> entries() =>
+          database.select(database.periodEntries).get();
       Future<Map<Day, Bleeding?>> levels() async => {
         for (final log in await database.select(database.dayLogs).get())
           log.day: log.bleeding,
       };
 
       var diaries = 0;
-      var withHidden = 0;
-      var withNeighbour = 0;
       var moves = 0;
-      for (var seed = 0; seed < 500; seed++) {
+      var withHidden = 0;
+      var withOthers = 0;
+      var withoutMark = 0;
+      for (var seed = 0; seed < 600; seed++) {
         final random = Random(seed);
         int anyDay() => random.nextInt(days) + 1;
         await clear();
-        // Records from before the first entry.
+        // Records from before the first entry, half of the time with a period
+        // made of records alone.
         for (var i = 0; i < 8; i++) {
           await bleed(anyDay(), [none, spotting, medium][random.nextInt(3)]);
         }
-        for (var step = 0; step < 4; step++) {
-          final first = anyDay();
-          await database.addPeriod(
-            day(first),
-            day(first + random.nextInt(9)),
-            confirmed: true,
-          );
-          for (var i = 0; i < 4; i++) {
+        final run = seed.isEven ? anyDay() : null;
+        final length = random.nextInt(3) + 1;
+        if (run != null) {
+          for (var i = 0; i <= length; i++) {
+            await bleed(run + i, medium);
+          }
+        }
+        for (var step = 0; step < 3; step++) {
+          // The first entry lies over the run or next to it.
+          final near = run != null && step == 0;
+          final first = near ? run + random.nextInt(length + 2) : anyDay();
+          final last = first + random.nextInt(near ? 5 : 9);
+          final under = (await periods())
+              .where((p) => p.range.contains(day(first)))
+              .firstOrNull;
+          if (near && under != null && random.nextBool()) {
+            await database.editPeriod(
+              under.id,
+              under.start,
+              day(last),
+              confirmed: true,
+            );
+          } else {
+            await database.addPeriod(day(first), day(last), confirmed: true);
+          }
+          if (near) {
+            // Leaves the records and hides the marks.
+            for (final d in (await marked()).keys.toList()) {
+              if (random.nextInt(5) > 0) {
+                await bleed(d.difference(day(1)) + 1, none, confirmed: true);
+              }
+            }
+          }
+          for (var i = 0; i < 3; i++) {
             await bleed(
               anyDay(),
               random.nextInt(4) == 0 ? level(random) : none,
@@ -752,58 +867,85 @@ void main() {
         final before = await periods();
         if (before.isEmpty) continue;
         diaries++;
-        final old = before[random.nextInt(before.length)];
-        final marksBefore = await entries();
+        final marksBefore = await marked();
+        final entriesBefore = await entries();
+        final reason = 'seed $seed';
+        for (final a in entriesBefore) {
+          for (final b in entriesBefore) {
+            expect(a.id != b.id && a.range.overlaps(b.range), isFalse);
+          }
+        }
 
-        // What belongs to the period, straight from the stored entries.
-        final own = {
-          for (final MapEntry(key: d, value: entry) in marksBefore.entries)
-            if (old.range.contains(d)) entry,
-        };
+        bool hasOwnMark(Period p) => p.range.days.any(marksBefore.containsKey);
+        bool hasEntry(Period p) =>
+            entriesBefore.any((e) => e.range.overlaps(p.range));
+        // Prefer a period whose entry left no mark on its days.
+        final bare = before.where((p) => hasEntry(p) && !hasOwnMark(p));
+        final old = bare.firstOrNull ?? before[random.nextInt(before.length)];
+        if (bare.isNotEmpty) withoutMark++;
+
+        // What belongs to the period, straight from the stored ranges.
+        final own = entriesBefore
+            .where((e) => e.range.overlaps(old.range))
+            .toList();
+        final ownIds = {for (final e in own) e.id};
         bool inOther(Day d) =>
             before.any((p) => p.id != old.id && p.range.contains(d));
-        final hidden = {
-          for (final MapEntry(key: d, value: entry) in marksBefore.entries)
-            if (own.contains(entry) && !old.range.contains(d) && !inOther(d)) d,
+        final gone = {
+          ...old.range.days,
+          for (final e in own) ...e.range.days.where((d) => !inOther(d)),
         };
-        final gone = {...old.range.days, ...hidden};
-        final foreign = {
-          for (final MapEntry(key: d, value: entry) in marksBefore.entries)
-            if (!own.contains(entry)) d,
-        };
-        if (hidden.isNotEmpty) withHidden++;
-        if (foreign.isNotEmpty) withNeighbour++;
+        if (marksBefore.keys.any(
+          (d) => gone.contains(d) && !old.range.contains(d),
+        )) {
+          withHidden++;
+        }
 
-        var target = <Day>{};
+        DayRange? target;
         final start = anyDay();
         final range = DayRange(day(start), day(start + random.nextInt(4)));
         final same = range.start == old.start && range.end == old.end;
         if (random.nextBool() && !same) {
           moves++;
-          target = range.days.toSet();
+          target = range;
           await database.editPeriod(
             old.id,
             range.start,
             range.end,
             confirmed: true,
           );
+          gone.removeAll(range.days);
         } else {
           await database.deletePeriod(old.id, confirmed: true);
         }
-        gone.removeAll(target);
 
-        final reason = 'seed $seed';
-        final marksAfter = await entries();
-        if (target.isEmpty) {
+        // Entries that neither the old nor the new place touches.
+        final covered = [
+          ?target,
+          for (final p in before)
+            if (p.id != old.id && (target?.overlaps(p.range) ?? false)) p.range,
+        ];
+        final foreign = entriesBefore.where(
+          (e) => !ownIds.contains(e.id) && !covered.any(e.range.overlaps),
+        );
+        if (foreign.isNotEmpty) withOthers++;
+        final marksAfter = await marked();
+        final entriesAfter = {for (final e in await entries()) e.id: e.range};
+        for (final e in foreign) {
+          expect(entriesAfter[e.id]?.start, e.start, reason: reason);
+          expect(entriesAfter[e.id]?.end, e.end, reason: reason);
           expect(
-            marksAfter,
-            {...marksBefore}..removeWhere((d, _) => gone.contains(d)),
+            marksAfter.keys.where((d) => marksAfter[d] == e.id).toSet(),
+            marksBefore.keys.where((d) => marksBefore[d] == e.id).toSet(),
             reason: reason,
           );
         }
+        // Everything else that had a mark still has one.
         expect(
-          marksAfter.keys.toSet().difference(target),
-          marksBefore.keys.toSet().difference(gone).difference(target),
+          marksAfter.keys.toSet().difference({...?target?.days}),
+          marksBefore.keys.toSet().difference(gone).difference({
+            ...?target?.days,
+          }),
           reason: reason,
         );
 
@@ -813,33 +955,43 @@ void main() {
         ]..shuffle(random);
         for (final d in nones) {
           await database.saveDayLog(DayLog(day: d), confirmed: true);
-          final marked = (await entries()).keys.toSet();
           final recorded = await levels();
-          for (final g in gone) {
+          expect(
+            (await marked()).keys.toSet().intersection(gone),
+            isEmpty,
+            reason: reason,
+          );
+          for (final p in await periods()) {
+            expect(gone, isNot(contains(p.start)), reason: reason);
+            // Older spotting may still follow the period of another entry.
+            if (recorded[p.end] != spotting) {
+              expect(gone, isNot(contains(p.end)), reason: reason);
+            }
+          }
+        }
+        // Nothing hides the others any more, so all their days are back.
+        final last = await periods();
+        for (final e in foreign) {
+          for (final d in marksBefore.keys.where(
+            (d) => marksBefore[d] == e.id,
+          )) {
             expect(
-              isPeriodDay(recorded[g], marked: marked.contains(g)),
-              isFalse,
+              last.any((p) => p.range.contains(d)),
+              isTrue,
               reason: reason,
             );
           }
-          for (final p in await periods()) {
-            expect(gone, isNot(contains(p.start)), reason: reason);
-            expect(gone, isNot(contains(p.end)), reason: reason);
-          }
-        }
-        // Nothing hides the neighbours any more, so all their days are back.
-        final last = await periods();
-        for (final d in foreign) {
-          expect(last.any((p) => p.range.contains(d)), isTrue, reason: reason);
         }
       }
       report(
         '$diaries diaries, $moves moved, $withHidden with hidden marks, '
-        '$withNeighbour with marks of other entries',
+        '$withoutMark without a mark on the days of the period, '
+        '$withOthers with other entries',
       );
-      expect(diaries, greaterThan(400));
+      expect(diaries, greaterThan(500));
       expect(withHidden, greaterThan(100));
-      expect(withNeighbour, greaterThan(100));
+      expect(withoutMark, greaterThan(100));
+      expect(withOthers, greaterThan(100));
     });
   });
 }

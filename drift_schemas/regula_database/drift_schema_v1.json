@@ -99,6 +99,71 @@
       "references": [],
       "type": "table",
       "data": {
+        "name": "period_entries",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "start",
+            "getter_name": "start",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          },
+          {
+            "name": "end",
+            "getter_name": "end",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK (\"start\" IS date(\"start\"))",
+          "CHECK (\"end\" IS date(\"end\"))",
+          "CHECK (\"end\" >= \"start\")"
+        ],
+        "strict": true
+      }
+    },
+    {
+      "id": 2,
+      "references": [
+        1
+      ],
+      "type": "table",
+      "data": {
         "name": "period_days",
         "was_declared_in_moor": false,
         "columns": [
@@ -122,9 +187,25 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
+            "defaultConstraints": "REFERENCES period_entries (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES period_entries (id) ON DELETE CASCADE"
+            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": []
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "period_entries",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
           }
         ],
         "is_virtual": false,
@@ -139,7 +220,7 @@
       }
     },
     {
-      "id": 2,
+      "id": 3,
       "references": [],
       "type": "table",
       "data": {
@@ -231,7 +312,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "references": [],
       "type": "table",
       "data": {
@@ -339,9 +420,9 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "references": [
-        3
+        4
       ],
       "type": "table",
       "data": {
@@ -424,7 +505,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "references": [],
       "type": "table",
       "data": {
@@ -505,9 +586,9 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "references": [
-        5
+        6
       ],
       "type": "table",
       "data": {
@@ -591,7 +672,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "references": [],
       "type": "table",
       "data": {
@@ -629,7 +710,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "references": [
         0
       ],
@@ -648,13 +729,13 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "references": [
-        6
+        7
       ],
       "type": "index",
       "data": {
-        "on": 6,
+        "on": 7,
         "name": "medication_logs_day",
         "sql": null,
         "unique": false,
@@ -678,11 +759,20 @@
       ]
     },
     {
+      "name": "period_entries",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"period_entries\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"start\" TEXT NOT NULL, \"end\" TEXT NOT NULL, CHECK (\"start\" IS date(\"start\")), CHECK (\"end\" IS date(\"end\")), CHECK (\"end\" >= \"start\")) STRICT;"
+        }
+      ]
+    },
+    {
       "name": "period_days",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"period_days\" (\"day\" TEXT NOT NULL, \"entry\" INTEGER NOT NULL, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\"))) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"period_days\" (\"day\" TEXT NOT NULL, \"entry\" INTEGER NOT NULL REFERENCES period_entries (id) ON DELETE CASCADE, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\"))) STRICT;"
         }
       ]
     },

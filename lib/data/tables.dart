@@ -36,10 +36,28 @@ class Periods extends Table {
   ];
 }
 
+@UseRowClass(PeriodEntry)
+class PeriodEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get start => text().map(const DayConverter())();
+  TextColumn get end => text().map(const DayConverter())();
+
+  @override
+  bool get isStrict => true;
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ("start" IS date("start"))',
+    'CHECK ("end" IS date("end"))',
+    'CHECK ("end" >= "start")',
+  ];
+}
+
 @UseRowClass(PeriodDay)
 class PeriodDays extends Table {
   TextColumn get day => text().map(const DayConverter())();
-  IntColumn get entry => integer()();
+  IntColumn get entry =>
+      integer().references(PeriodEntries, #id, onDelete: KeyAction.cascade)();
 
   @override
   Set<Column> get primaryKey => {day};

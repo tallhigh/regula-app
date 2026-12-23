@@ -43,8 +43,19 @@ class PeriodDay {
 
   final Day day;
 
-  /// Days entered together share a number.
+  /// Id of the [PeriodEntry] that made the mark.
   final int entry;
+}
+
+/// A range the user entered as a period by hand.
+class PeriodEntry {
+  const PeriodEntry({required this.id, required this.start, required this.end});
+
+  final int id;
+  final Day start;
+  final Day end;
+
+  DayRange get range => DayRange(start, end);
 }
 
 class DayLog {

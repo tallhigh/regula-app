@@ -89,6 +89,67 @@ class Periods extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class PeriodEntries extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PeriodEntries(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<String> start = GeneratedColumn<String>(
+    'start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> end = GeneratedColumn<String>(
+    'end',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, start, end];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'period_entries';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  PeriodEntries createAlias(String alias) {
+    return PeriodEntries(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'CHECK (start IS date(start))',
+    'CHECK ("end" IS date("end"))',
+    'CHECK ("end" >= start)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class PeriodDays extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -108,7 +169,8 @@ class PeriodDays extends Table with TableInfo {
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints:
+        'NOT NULL REFERENCES period_entries(id) ON DELETE CASCADE',
   );
   @override
   List<GeneratedColumn> get $columns => [day, entry];
@@ -604,6 +666,7 @@ class Settings extends Table with TableInfo {
 class DatabaseAtV1 extends GeneratedDatabase {
   DatabaseAtV1(QueryExecutor e) : super(e);
   late final Periods periods = Periods(this);
+  late final PeriodEntries periodEntries = PeriodEntries(this);
   late final PeriodDays periodDays = PeriodDays(this);
   late final DayLogs dayLogs = DayLogs(this);
   late final Labels labels = Labels(this);
@@ -625,6 +688,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     periods,
+    periodEntries,
     periodDays,
     dayLogs,
     labels,
@@ -635,6 +699,16 @@ class DatabaseAtV1 extends GeneratedDatabase {
     periodsStart,
     medicationLogsDay,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'period_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('period_days', kind: UpdateKind.delete)],
+    ),
+  ]);
   @override
   int get schemaVersion => 1;
 }
