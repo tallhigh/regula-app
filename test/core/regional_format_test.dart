@@ -15,6 +15,24 @@ void main() {
     expect(format('ja').date(2026, 3, 9), '2026年3月9日');
   });
 
+  test('a day with the whole month name, alone and with its weekday', () {
+    final turkish = format('tr', 'TR');
+    expect(turkish.dayMonthLong(11, 24), '24 Kasım');
+    expect(turkish.weekdayDayMonth(2026, 12, 22), '22 Aralık Salı');
+    final english = format('en', 'US');
+    expect(english.dayMonthLong(11, 24), 'November 24');
+    expect(english.weekdayDayMonth(2026, 12, 22), 'Tuesday, December 22');
+    final arabic = format('ar', 'EG');
+    expect(arabic.dayMonthLong(11, 24), '٢٤ نوفمبر');
+    expect(arabic.weekdayDayMonth(2026, 12, 22), 'الثلاثاء، ٢٢ ديسمبر');
+    expect(format('he', 'IL').dayMonthLong(11, 24), '24 בנובמבר');
+
+    // Both sides of a new year, and the leap day.
+    expect(turkish.weekdayDayMonth(2026, 12, 31), '31 Aralık Perşembe');
+    expect(turkish.weekdayDayMonth(2027, 1, 1), '1 Ocak Cuma');
+    expect(turkish.dayMonthLong(2, 29), '29 Şubat');
+  });
+
   test('the device region refines the language when intl knows the pair', () {
     expect(format('en', 'GB').date(2026, 3, 9), '9 Mar 2026');
     expect(format('en', 'TR').intlLocale, 'en');

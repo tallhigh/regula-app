@@ -60,7 +60,7 @@ void main() {
     await pumpComponent(
       tester,
       all,
-      size: const Size(390, 6450),
+      size: const Size(390, 6570),
       locale: const Locale('ar'),
     );
     await expectLater(
@@ -73,7 +73,7 @@ void main() {
     await pumpComponent(
       tester,
       all,
-      size: const Size(390, 10300),
+      size: const Size(390, 10500),
       textScale: 2,
     );
     await expectLater(

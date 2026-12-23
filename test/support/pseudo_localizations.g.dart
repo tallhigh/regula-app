@@ -615,4 +615,128 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get biometricPromptCancel => pseudo(super.biometricPromptCancel);
+
+  @override
+  String get cancel => pseudo(super.cancel);
+
+  @override
+  String get lockDiary => pseudo(super.lockDiary);
+
+  @override
+  String dateSpan(String start, String end) =>
+      pseudo(super.dateSpan(start, end));
+
+  @override
+  String get todayCycleDay => pseudo(super.todayCycleDay);
+
+  @override
+  String todayCycleDaySpoken(int day) =>
+      pseudo(super.todayCycleDaySpoken(day));
+
+  @override
+  String todayLastPeriod(String dates) =>
+      pseudo(super.todayLastPeriod(dates));
+
+  @override
+  String todayPeriodDay(int day) =>
+      pseudo(super.todayPeriodDay(day));
+
+  @override
+  String todayRange(String start, String end) =>
+      pseudo(super.todayRange(start, end));
+
+  @override
+  String todayNextRange(String start, String end) =>
+      pseudo(super.todayNextRange(start, end));
+
+  @override
+  String get todayRangeOpen => pseudo(super.todayRangeOpen);
+
+  @override
+  String todayRangeEndedAgo(int count) =>
+      pseudo(super.todayRangeEndedAgo(count));
+
+  @override
+  String get todayRangeEnded => pseudo(super.todayRangeEnded);
+
+  @override
+  String get todayRangeEndedDetail => pseudo(super.todayRangeEndedDetail);
+
+  @override
+  String todayReason(int count, int min, int max) =>
+      pseudo(super.todayReason(count, min, max));
+
+  @override
+  String todayReasonCounted(int count, int min, int max) =>
+      pseudo(super.todayReasonCounted(count, min, max));
+
+  @override
+  String todayReasonSame(int count, int days) =>
+      pseudo(super.todayReasonSame(count, days));
+
+  @override
+  String todayNotEnough(int count) =>
+      pseudo(super.todayNotEnough(count));
+
+  @override
+  String todayCyclesSoFar(int count) =>
+      pseudo(super.todayCyclesSoFar(count));
+
+  @override
+  String get todayPredictionsOff => pseudo(super.todayPredictionsOff);
+
+  @override
+  String get todayPredictionsOn => pseudo(super.todayPredictionsOn);
+
+  @override
+  String get todayPredictionsOnSpoken => pseudo(super.todayPredictionsOnSpoken);
+
+  @override
+  String get todayEmptyTitle => pseudo(super.todayEmptyTitle);
+
+  @override
+  String get todayEmptyRuler => pseudo(super.todayEmptyRuler);
+
+  @override
+  String get todayEmptyBody => pseudo(super.todayEmptyBody);
+
+  @override
+  String todayEmptyBodyRange(int count) =>
+      pseudo(super.todayEmptyBodyRange(count));
+
+  @override
+  String get todayAddPeriod => pseudo(super.todayAddPeriod);
+
+  @override
+  String get todayBleedingQuestion => pseudo(super.todayBleedingQuestion);
+
+  @override
+  String get todayLogWholeDay => pseudo(super.todayLogWholeDay);
+
+  @override
+  String get todayNewPeriodTitle => pseudo(super.todayNewPeriodTitle);
+
+  @override
+  String get todayNewPeriodYes => pseudo(super.todayNewPeriodYes);
+
+  @override
+  String get todayNewPeriodNo => pseudo(super.todayNewPeriodNo);
+
+  @override
+  String get todayInBetweenDetail => pseudo(super.todayInBetweenDetail);
+
+  @override
+  String get todayPeriodChangeTitle => pseudo(super.todayPeriodChangeTitle);
+
+  @override
+  String get todayPeriodRemoved => pseudo(super.todayPeriodRemoved);
+
+  @override
+  String get todayPeriodMerged => pseudo(super.todayPeriodMerged);
+
+  @override
+  String get todayPeriodChange => pseudo(super.todayPeriodChange);
+
+  @override
+  String get todayLoading => pseudo(super.todayLoading);
 }

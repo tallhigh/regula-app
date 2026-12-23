@@ -141,6 +141,8 @@ class _PickersState extends State<_Pickers> {
     'Bel ağrısı': null,
   };
 
+  final _present = {'Stres'};
+
   @override
   Widget build(BuildContext context) => _Stack(
     children: [
@@ -206,6 +208,23 @@ class _PickersState extends State<_Pickers> {
               minutes: _emptySleep,
               onChanged: (v) => setState(() => _emptySleep = v),
             ),
+          ],
+        ),
+      ),
+      RegulaSectionCard(
+        title: 'Şiddeti olmayan belirti',
+        child: Wrap(
+          spacing: RegulaSpace.x8,
+          runSpacing: RegulaSpace.x8,
+          children: [
+            for (final name in const ['Yağlı cilt', 'Stres'])
+              SeverityChip.presence(
+                label: name,
+                selected: _present.contains(name),
+                onChanged: (on) => setState(
+                  () => on ? _present.add(name) : _present.remove(name),
+                ),
+              ),
           ],
         ),
       ),

@@ -54,7 +54,10 @@ Set<String> _listed({required bool welcome}) => {
     if ((route.place == RoutePlace.welcome) == welcome) route.path,
 };
 
-final _anyScreen = find.byType(PlaceholderScreen, skipOffstage: false);
+final _anyScreen = find.byWidgetPredicate(
+  (widget) => widget is PlaceholderScreen || widget is TodayScreen,
+  skipOffstage: false,
+);
 
 void main() {
   group('the list of screens', () {

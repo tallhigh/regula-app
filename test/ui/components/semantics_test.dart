@@ -171,6 +171,24 @@ void main() {
     }
   });
 
+  testWidgets('severity chip without a severity', (tester) async {
+    for (final selected in [false, true]) {
+      await pumpComponent(
+        tester,
+        SeverityChip.presence(
+          label: 'Stres',
+          selected: selected,
+          onChanged: _ignore,
+        ),
+      );
+      final data = _data(tester, 'Stres');
+      expect(data.value, selected ? '' : 'seçili değil');
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isSelected.toBoolOrNull(), selected);
+      expect(_hasTap(data), isTrue);
+    }
+  });
+
   testWidgets('duration stepper', (tester) async {
     int? changed = -1;
     Future<void> show(int? minutes) => pumpComponent(
