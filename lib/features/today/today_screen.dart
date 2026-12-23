@@ -25,6 +25,15 @@ class TodayScreen extends ConsumerStatefulWidget {
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
 }
 
+/// A tapped bleeding level, null to remove the record. The diary and the clock
+/// are the ones of the tap, so a tap still counts if the screen goes away.
+typedef _BleedingTap = ({
+  RegulaDatabase diary,
+  Day Function() today,
+  Day day,
+  Bleeding? level,
+});
+
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// How often the day is compared with the clock. Waiting for midnight itself
   /// would go wrong when the clock, the time zone or the summer time changes.
@@ -33,7 +42,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// Reading takes a few milliseconds. Only a slow phone gets to see a text.
   static const _slow = Duration(milliseconds: 500);
 
-  /// A second tap this soon is part of a double tap, not a wish to clear.
+  /// A second tap on the same level this soon is part of a double tap, not a
+  /// wish to clear.
   static const _doubleTap = Duration(milliseconds: 300);
 
   late final AppLifecycleListener _lifecycle;
@@ -55,13 +65,29 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   int _writes = 0;
   Future<void> _labelWrites = Future.value();
   bool _bleedingBusy = false;
+
+  /// The newest tap that has not been written. An older one does not matter
+  /// any more.
+  _BleedingTap? _nextBleeding;
+
+  /// Where the last tap on the bleeding levels went.
+  int? _lastTapped;
+
+  /// While a question sheet is open.
+  bool _asking = false;
   bool _opening = false;
 
   /// The day the reminders know about.
   Day? _noted;
 
   RegulaDatabase get _diary => ref.read(diaryProvider);
-  Day get _today => ref.read(localNowProvider)().day;
+  Day get _today => _dayOfClock()();
+
+  /// Can still be asked when the screen has gone.
+  Day Function() _dayOfClock() {
+    final now = ref.read(localNowProvider);
+    return () => now().day;
+  }
 
   @override
   void initState() {
@@ -86,6 +112,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     _visible = visible;
     if (visible) {
       _opening = false;
+      _saveFailed = false;
       _startClock();
       unawaited(_read());
     } else {
@@ -112,9 +139,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     _clock = null;
   }
 
+  /// Shows the new day if there is one. An open question is about the old day,
+  /// so it closes without an answer.
   void _checkDay() {
     final data = _data;
-    if (data != null && data.day != _today) unawaited(_read());
+    if (data == null || data.day == _today) return;
+    if (_asking) Navigator.of(context, rootNavigator: true).pop();
+    unawaited(_read());
+  }
+
+  Future<T> _ask<T>(Future<T> Function() question) async {
+    _asking = true;
+    try {
+      return await question();
+    } finally {
+      _asking = false;
+    }
   }
 
   Future<void> _read({bool keepLabels = false}) async {
@@ -144,6 +184,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       _data = next;
       _readFailed = next == null;
       _isSlow = false;
+      if (shown?.day != day) _saveFailed = false;
     });
     if (next != null && next.hasRecord && _noted != day) _noteRecord(day);
   }
@@ -161,10 +202,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   /// Runs [write] and shows what the diary holds after it. [write] returns
-  /// whether it left a record for [day].
+  /// whether it left a record for [day]. It looks at the clock right before it
+  /// writes, and writes nothing if [day] is over.
   Future<void> _write(Day day, Future<bool> Function() write) async {
     _writes++;
-    if (_saveFailed) setState(() => _saveFailed = false);
+    if (_saveFailed && mounted) setState(() => _saveFailed = false);
     var failed = false;
     try {
       if (await write() && mounted) _noteRecord(day);
@@ -177,21 +219,47 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     if (_writes == 0) await _read(keepLabels: true);
   }
 
-  Future<void> _setBleeding(int? value) async {
-    final day = _data?.day;
-    if (day == null || _bleedingBusy || (_tapTimer?.isActive ?? false)) return;
-    _bleedingBusy = true;
+  /// [value] is null for a tap on the level that is shown as chosen.
+  void _setBleeding(int? value) {
+    final data = _data;
+    final tapped = value ?? data?.log.bleeding?.index;
+    if (data == null || tapped == null) return;
+    final repeated =
+        tapped == _lastTapped &&
+        (_bleedingBusy || (_tapTimer?.isActive ?? false));
+    _lastTapped = tapped;
+    _tapTimer?.cancel();
     _tapTimer = Timer(_doubleTap, () {});
-    final level = value == null ? null : Bleeding.values[value];
+    if (repeated) return;
+    if (data.day != _today) return _checkDay();
+    _nextBleeding = (
+      diary: _diary,
+      today: _dayOfClock(),
+      day: data.day,
+      // While another level is on its way, the shown one is no longer chosen.
+      level: value == null && !_bleedingBusy ? null : Bleeding.values[tapped],
+    );
+    if (!_bleedingBusy) unawaited(_saveBleedingTaps());
+  }
+
+  Future<void> _saveBleedingTaps() async {
+    _bleedingBusy = true;
     try {
-      await _write(day, () => _saveBleeding(day, level));
+      while (true) {
+        final tap = _nextBleeding;
+        if (tap == null) break;
+        _nextBleeding = null;
+        await _write(tap.day, () => _saveBleeding(tap));
+      }
     } finally {
       _bleedingBusy = false;
     }
   }
 
-  Future<bool> _saveBleeding(Day day, Bleeding? level) async {
-    final diary = _diary;
+  Future<bool> _saveBleeding(_BleedingTap tap) async {
+    final (:diary, :today, :day, :level) = tap;
+    // Nothing is asked for a tap that a newer one has replaced.
+    bool canAsk() => mounted && _nextBleeding == null && today() == day;
     // Saving replaces the whole day, so it starts from what is stored now.
     final log = await readDayLog(diary, day);
     var save = ({required bool confirmed}) => diary.saveDayLog(
@@ -203,8 +271,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         // Answered before. The answer goes when the bleeding does.
         !log.notPeriod &&
         !joinsPeriod(await diary.readPeriods(), day)) {
-      if (!mounted) return false;
-      switch (await askBleedingMeaning(context)) {
+      if (!canAsk()) return false;
+      switch (await _ask(() => askBleedingMeaning(context))) {
         case null:
           return false;
         case BleedingMeaning.newPeriod:
@@ -214,11 +282,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               saveBleedingInBetween(diary, log, level, confirmed: confirmed);
       }
     }
+    if (today() != day) return false;
     final result = await save(confirmed: false);
     if (result is ConfirmationNeeded) {
-      if (!mounted || !await askPeriodChange(context, result)) return false;
+      if (!canAsk()) return false;
+      if (!await _ask(() => askPeriodChange(context, result))) return false;
+      if (today() != day) return false;
       await save(confirmed: true);
     }
+    if (mounted) setState(() => _data = _data?.withBleeding(level));
     return level != null;
   }
 
@@ -227,7 +299,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   void _setLabel(Label label, {required bool on, int? severity}) {
     final data = _data;
     if (data == null) return;
+    if (data.day != _today) return _checkDay();
     final diary = _diary;
+    final today = _dayOfClock();
     final record = on
         ? DayLabel(
             day: data.day,
@@ -240,6 +314,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final before = _labelWrites;
     _labelWrites = _write(data.day, () async {
       await before;
+      if (today() != data.day) return false;
       await (record == null
           ? diary.removeDayLabel(data.day, label.id)
           : diary.saveDayLabel(record));
@@ -286,6 +361,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     onShowPredictions: _showPredictions,
     onBleeding: _setBleeding,
     onLabel: _setLabel,
-    onWholeDay: () => _open(AppRoute.logOf(_data?.day ?? _today)),
+    onWholeDay: () => _open(AppRoute.logOf(_today)),
   );
 }

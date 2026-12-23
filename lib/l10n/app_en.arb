@@ -1050,7 +1050,7 @@
       }
     }
   },
-  "todayReasonSame": "{count, plural, one{The {count} cycle that counts} other{The {count} cycles that count}} took {days} days. The length can change, so we give a range instead of one date.",
+  "todayReasonSame": "{count, plural, one{The {count} cycle that counts took {days} days} other{The {count} cycles that count each took {days} days}}. The length can change, so we give a range instead of one date.",
   "@todayReasonSame": {
     "description": "Like todayReason, when all these cycles had the same length.",
     "placeholders": {

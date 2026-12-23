@@ -185,7 +185,15 @@ class TodayView extends StatelessWidget {
           null => l10n.todayLastPeriod(daysText(l10n, format, period.range)),
         },
       ),
-      if (data.ruler case final ruler?) _ruler(l10n, ruler),
+      if (data.ruler case final ruler?)
+        _ruler(
+          l10n,
+          ruler,
+          rangeEnded: switch (prediction) {
+            ExpectedRange(status: RangeEnded()) => true,
+            _ => false,
+          },
+        ),
       if (prediction == null)
         Row(
           spacing: RegulaSpace.x12,
@@ -209,11 +217,24 @@ class TodayView extends StatelessWidget {
     ];
   }
 
-  Widget _ruler(AppLocalizations l10n, CycleRulerData ruler) => CycleRuler(
+  /// Once the range has ended nothing is expected, so the sentence leaves the
+  /// range out. The drawing still shows where it was.
+  Widget _ruler(
+    AppLocalizations l10n,
+    CycleRulerData ruler, {
+    bool rangeEnded = false,
+  }) => CycleRuler(
     data: ruler,
     height: ruler.expectedRange == null ? 104 : 108,
     formatDay: format.number,
-    semanticsLabel: ruler.today == null ? (_) => l10n.todayEmptyRuler : null,
+    semanticsLabel: switch (ruler.today) {
+      null => (_) => l10n.todayEmptyRuler,
+      final today when rangeEnded => (summary) => l10n.rulerRunning(
+        today,
+        summary.bleedingDays,
+      ),
+      _ => null,
+    },
   );
 }
 

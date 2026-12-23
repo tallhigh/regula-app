@@ -28,7 +28,7 @@ Kod: `lib/features/today`. Tasarım: `Main`, `First-Use`, `Predictions-Off` ve k
 
 Regl, bugün reglin ilk ve son günü arasındaysa sürüyordur.
 
-Neden cümlesi `Son 6 döngün` der. Son döngülerden biri hesaba katılmıyorsa bu doğru olmaz, `Hesaba katılan 5 döngün` yazılır. Hepsi aynı uzunluktaysa tek sayı yazılır ve sürenin değişebileceği söylenir.
+Neden cümlesi `Son 6 döngün` der. Son döngülerden biri hesaba katılmıyorsa bu doğru olmaz, `Hesaba katılan 5 döngün` yazılır. Hepsi aynı uzunluktaysa her birinin o kadar sürdüğü yazılır ve sürenin değişebileceği söylenir.
 
 Bugünden sonraki bir gün yalnızca aralığın iki ucundan biri olarak yazılır. `texts_test.dart` bunu 500 rastgele günlükte sınar.
 
@@ -36,7 +36,7 @@ Bugünden sonraki bir gün yalnızca aralığın iki ucundan biri olarak yazıl�
 
 ## Kanama
 
-Dokunmak hemen kaydeder. Seçili düzeye yeniden dokunmak kaydı kaldırır (`null`). `Yok` bilerek seçilmiş bir kayıttır, kendiliğinden seçili gelmez. Yazmadan önce günün kaydı yeniden okunur, ağrı ve not gibi alanlar korunur.
+Dokunmak hemen kaydeder. Seçili düzeye yeniden dokunmak kaydı kaldırır (`null`). Aynı düzeye 300 ms içinde ya da yazma sürerken yeniden dokunmak sayılmaz, çift dokunuş kaydı silmez. Başka bir düzeye dokunmak her zaman sayılır: yazmalar sırayla yapılır, son dokunuş kalır. Yeni bir dokunuş varsa eskisi için soru sorulmaz. `Yok` bilerek seçilmiş bir kayıttır, kendiliğinden seçili gelmez. Yazmadan önce günün kaydı yeniden okunur, ağrı ve not gibi alanlar korunur.
 
 `Hafif`, `Orta` ya da `Yoğun` seçilince gün var olan bir regle bağlanmıyorsa sorulur: yeni regl mi, ara kanama mı. Bağlanma ölçüsü `periodReach` ile aynıdır, arada en çok bir boş gün olabilir. `Leke` sormaz ve regl başlatmaz. Vazgeçilirse bir şey yazılmaz.
 
@@ -54,11 +54,19 @@ Her dokunuş görünümü hemen değiştirir, yazmalar sırayla yapılır. Ekran
 
 - Ekran görünürken günü dakikada bir saatle karşılaştırır. Bu yüzden gece yarısından en çok bir dakika sonra yenilenir. Tek bir gece yarısı sayacı yaz saatinde ve saat değiştirilince yanlış çalışırdı.
 - Uygulama öne gelince gün hemen karşılaştırılır. Arka planda sayaç durur.
-- Kayıt, ekranda yazan güne yapılır.
+- Doğru güne yazmak bu sayaca bağlı değildir. Her kayıttan hemen önce saate bakılır. Ekrandaki gün bittiyse hiçbir şey yazılmaz, ekran yeni güne geçer ve kullanıcı yeniden dokunur.
+- Soru penceresi açıkken gün değişirse pencere kapanır, bir şey yazılmaz.
+- `Kaydedilemedi` yazısı yeni güne ve ekrana yeniden gelince taşınmaz.
+
+## Bilinen davranışlar
+
+- Kaydı kaldırmak o günün hatırlatmasını geri getirmez.
+- Cihazın saati geri alındıysa ilerideki bir regl bugüne çekilebilir. Bu, veri katmanının kuralıdır.
 
 ## Cetvel
 
 - Aralık yoksa cetvel en az 42 gündür. Bu yalnızca çizim ölçüsüdür, döngü uzunluğu varsayımı değildir.
+- Aralık bittiyse ekran okuyucu cümlesinde beklenen aralık geçmez. Taralı alan çizimde kalır.
 - 182 günden uzun cetvel çizilmez, çizgiler birbirine girerdi. Büyük sayı ve metin kalır.
 - Elle girilen regl gününün düzeyi yoktur. En alçak çubukla gösterilir, ekran okuyucu onu kanama günü sayar.
 - Ara kanama kendi düzeyinde kanama çubuğu olarak çizilir, ekran okuyucu onu kanama günü sayar. Döngü gününü ve `regl sürüyor` halini etkilemez, ikisi yalnızca regllerden hesaplanır.

@@ -69,19 +69,27 @@ class TodayData {
   };
 
   /// The same with [record] for the label [id], null for none.
-  TodayData withLabel(int id, DayLabel? record) => TodayData(
-    day: day,
-    periods: periods,
-    showPredictions: showPredictions,
-    prediction: prediction,
-    log: log,
-    hasRecord: hasRecord,
-    quickLabels: quickLabels,
+  TodayData withLabel(int id, DayLabel? record) => _with(
     recorded: {
       for (final old in recorded.values)
         if (old.labelId != id) old.labelId: old,
       id: ?record,
     },
+  );
+
+  /// The same with [level] as the bleeding of the day, null for no record.
+  TodayData withBleeding(Bleeding? level) =>
+      _with(log: log.copyWith(bleeding: () => level));
+
+  TodayData _with({DayLog? log, Map<int, DayLabel>? recorded}) => TodayData(
+    day: day,
+    periods: periods,
+    showPredictions: showPredictions,
+    prediction: prediction,
+    log: log ?? this.log,
+    hasRecord: hasRecord,
+    quickLabels: quickLabels,
+    recorded: recorded ?? this.recorded,
     ruler: ruler,
   );
 }

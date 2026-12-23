@@ -114,6 +114,17 @@ TodayView _view(TodayData data, {bool saveFailed = false}) => TodayView(
   onWholeDay: () {},
 );
 
+/// After the range nothing is expected any more. Only the title that says so
+/// has the word.
+void _expectNothingExpected(List<String> texts) {
+  for (final text in texts) {
+    if (RegExp(r'^Beklenen aralık (\d gün önce )?bitti$').hasMatch(text)) {
+      continue;
+    }
+    expect(text.toLowerCase(), isNot(contains('beklenen')));
+  }
+}
+
 /// Everything on the screen, also what only the screen reader says.
 List<String> _allTexts(WidgetTester tester) => [
   for (final text in tester.widgetList<Text>(find.byType(Text))) text.data!,
@@ -209,7 +220,7 @@ void main() {
     );
     expect(
       (await _textsOf([30, 30, 30])).details.single,
-      startsWith('Hesaba katılan 3 döngün 30 gün sürdü.'),
+      startsWith('Hesaba katılan 3 döngünün her biri 30 gün sürdü.'),
     );
   });
 
@@ -336,6 +347,9 @@ void main() {
       final texts = _allTexts(tester);
       expect(texts, contains(tr.todayBleedingQuestion));
       _expectNoSingleDay(texts, day);
+      if (data.prediction case ExpectedRange(status: RangeEnded())) {
+        _expectNothingExpected(texts);
+      }
       // The ruler too has two different ends.
       if (data.ruler?.expectedRange case final range?) {
         expect(range.endDay - range.startDay, greaterThanOrEqualTo(2));

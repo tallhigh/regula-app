@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -333,6 +334,79 @@ void main() {
       expect((await app.log(designDay))!.bleeding, Bleeding.spotting);
     });
 
+    testWidgets('three quick levels: the last one stays', (tester) async {
+      final app = await pumpToday(
+        tester,
+        prepare: (diary) =>
+            addPeriodOn(diary, designDay.addDays(-1), [Bleeding.light]),
+      );
+      await tester.ensureVisible(find.text(tr.flowHeavy));
+      await tester.pumpAndSettle();
+      for (final text in [tr.flowHeavy, tr.flowLight, tr.flowMedium]) {
+        await tester.tap(find.text(text));
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      await tester.pumpAndSettle();
+      expect((await app.log(designDay))!.bleeding, Bleeding.medium);
+      expect(_shownLevel(tester), Bleeding.medium.index);
+    });
+
+    for (var seed = 0; seed < 20; seed++) {
+      testWidgets('quick taps, the last one wins: $seed', (tester) async {
+        final random = Random(seed);
+        final app = await pumpToday(
+          tester,
+          prepare: (diary) =>
+              addPeriodOn(diary, designDay.addDays(-1), [Bleeding.light]),
+        );
+        app.diary.writeTime = Duration(milliseconds: random.nextInt(500));
+        await tester.ensureVisible(find.text(tr.flowHeavy));
+        await tester.pumpAndSettle();
+        final texts = [
+          tr.flowNone,
+          tr.flowSpotting,
+          tr.flowLight,
+          tr.flowMedium,
+          tr.flowHeavy,
+        ];
+        var tapped = 0;
+        for (var n = 2 + random.nextInt(8); n > 0; n--) {
+          tapped = random.nextInt(5);
+          await tester.tap(find.text(texts[tapped]));
+          await tester.pump(Duration(milliseconds: random.nextInt(250)));
+        }
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text(tr.todayNewPeriodTitle), findsNothing);
+        expect((await app.log(designDay))!.bleeding!.index, tapped);
+        expect(_shownLevel(tester), tapped);
+      });
+    }
+
+    testWidgets('only the last of quick taps is asked about', (tester) async {
+      final app = await pumpToday(tester, prepare: addExample);
+      await tester.ensureVisible(find.text(tr.flowHeavy));
+      await tester.pumpAndSettle();
+      app.diary.writeTime = const Duration(milliseconds: 400);
+      for (final text in [tr.flowSpotting, tr.flowHeavy, tr.flowLight]) {
+        await tester.tap(find.text(text));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(tr.todayNewPeriodTitle), findsOneWidget);
+      app.diary.writeTime = Duration.zero;
+      await app.press(tr.todayNewPeriodYes);
+      expect(find.text(tr.todayNewPeriodTitle), findsNothing);
+      expect(
+        [for (final log in app.diary.logs) log.bleeding],
+        [Bleeding.spotting, Bleeding.light],
+      );
+      expect(_shownLevel(tester), Bleeding.light.index);
+    });
+
     testWidgets('a double tap on an answer closes only the question', (
       tester,
     ) async {
@@ -497,15 +571,124 @@ void main() {
       expect(find.text('25 Aralık Cuma'), findsOneWidget);
     });
 
-    testWidgets('a record goes to the day that is shown', (tester) async {
-      final app = await pumpToday(tester);
+    /// Ten seconds after midnight, before the screen has looked at the clock.
+    Future<void> passMidnight(WidgetTester tester, TodayApp app) async {
       app.now = _at(designDay.addDays(1), 0, 0);
-      await app.press(tr.flowNone);
-      expect((await app.log(designDay))!.bleeding, Bleeding.none);
+      await tester.pump(const Duration(seconds: 10));
+    }
+
+    final nextDay = find.text('23 Aralık Çarşamba');
+
+    Future<void> expectNothingWritten(TodayApp app) async {
+      expect(app.diary.logs, isEmpty);
+      expect(app.diary.labelWrites, isEmpty);
       expect(await app.log(designDay.addDays(1)), isNull);
-      // It is no record of the new day.
-      expect(app.reminders.noted, 0);
-      expect(find.text('23 Aralık Çarşamba'), findsOneWidget);
+      expect(nextDay, findsOneWidget);
+    }
+
+    testWidgets('after midnight a bleeding tap only shows the new day', (
+      tester,
+    ) async {
+      final app = await pumpToday(tester);
+      await passMidnight(tester, app);
+      await app.press(tr.flowSpotting);
+      await expectNothingWritten(app);
+      expect(await app.log(designDay), isNull);
+      // The next tap counts, for the new day.
+      await app.wait();
+      await app.press(tr.flowSpotting);
+      expect(await app.log(designDay), isNull);
+      expect(
+        (await app.log(designDay.addDays(1)))!.bleeding,
+        Bleeding.spotting,
+      );
+    });
+
+    testWidgets('after midnight a label tap only shows the new day', (
+      tester,
+    ) async {
+      final app = await pumpToday(tester, prepare: addMain);
+      await passMidnight(tester, app);
+      await app.press(tr.labelAcne);
+      await expectNothingWritten(app);
+      expect(await app.diary.readDayLabels(designDay), hasLength(2));
+      expect(_chip(tester, tr.labelAcne).severity, isNull);
+    });
+
+    for (final answer in [tr.todayNewPeriodYes, tr.todayNewPeriodNo]) {
+      testWidgets('after midnight an answer writes nothing: $answer', (
+        tester,
+      ) async {
+        final app = await pumpToday(tester, prepare: addExample);
+        await app.press(tr.flowHeavy);
+        await passMidnight(tester, app);
+        await app.press(answer);
+        await expectNothingWritten(app);
+        expect(await app.diary.readPeriods(), hasLength(7));
+      });
+    }
+
+    testWidgets('after midnight agreeing to a loss writes nothing', (
+      tester,
+    ) async {
+      final app = await pumpToday(tester, prepare: addPeriodWithNote);
+      await app.press(tr.flowNone);
+      await passMidnight(tester, app);
+      await app.press(tr.todayPeriodChange);
+      expect((await app.log(designDay))!.bleeding, Bleeding.medium);
+      expect(await app.diary.readPeriods(), hasLength(8));
+      expect(nextDay, findsOneWidget);
+    });
+
+    testWidgets('an open question closes when the day changes', (tester) async {
+      for (final (prepare, level, question) in [
+        (addExample, tr.flowHeavy, tr.todayNewPeriodTitle),
+        (addPeriodWithNote, tr.flowNone, tr.todayPeriodChangeTitle),
+      ]) {
+        final app = await pumpToday(tester, prepare: prepare);
+        final before = (await app.log(designDay))?.bleeding;
+        await app.press(level);
+        expect(find.text(question), findsOneWidget);
+        app.now = _at(designDay.addDays(1), 0, 0);
+        await tester.pump(const Duration(minutes: 1));
+        await tester.pumpAndSettle();
+        expect(find.text(question), findsNothing);
+        expect(nextDay, findsOneWidget);
+        expect((await app.log(designDay))?.bleeding, before);
+        expect(await app.log(designDay.addDays(1)), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('after midnight the log opens on the new day', (tester) async {
+      final app = await pumpToday(tester);
+      await passMidnight(tester, app);
+      await app.press(tr.todayLogWholeDay);
+      expect(
+        tester.widget<LogScreen>(find.byType(LogScreen)).day,
+        designDay.addDays(1),
+      );
+    });
+
+    testWidgets('a failed write is not told on the next day', (tester) async {
+      final app = await pumpToday(tester);
+      app.diary.writeBroken = true;
+      await app.press(tr.flowNone);
+      expect(find.text(tr.saveFailed), findsOneWidget);
+      app.now = _at(designDay.addDays(1));
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(nextDay, findsOneWidget);
+      expect(find.text(tr.saveFailed), findsNothing);
+    });
+
+    testWidgets('a failed write is not told after coming back', (tester) async {
+      final app = await pumpToday(tester);
+      app.diary.writeBroken = true;
+      await app.press(tr.flowNone);
+      await app.press(tr.tabCalendar);
+      await app.press(tr.tabToday);
+      expect(find.text(tr.saveFailed), findsNothing);
     });
   });
 
@@ -692,6 +875,24 @@ void main() {
       );
       handle.dispose();
     });
+
+    for (final days in [1, 7, 8, 40]) {
+      testWidgets('the ruler expects nothing $days days after the range', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpToday(
+          tester,
+          day: Day(2027, 1, 4).addDays(days),
+          prepare: addExample,
+        );
+        expect(
+          find.bySemanticsLabel(tr.rulerRunning(42 + days, 5)),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+    }
 
     testWidgets('names the empty ruler', (tester) async {
       final handle = tester.ensureSemantics();

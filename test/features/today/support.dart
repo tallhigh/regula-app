@@ -42,6 +42,9 @@ class TestDiary extends RegulaDatabase {
   /// Writes wait for this.
   Completer<void>? writeGate;
 
+  /// How long writes take.
+  Duration writeTime = Duration.zero;
+
   int reads = 0;
   final logs = <DayLog>[];
   final labelWrites = <int?>[];
@@ -57,6 +60,7 @@ class TestDiary extends RegulaDatabase {
   @override
   Future<PeriodResult> saveDayLog(DayLog log, {bool confirmed = false}) async {
     logs.add(log);
+    if (writeTime > Duration.zero) await Future<void>.delayed(writeTime);
     await writeGate?.future;
     if (writeBroken) throw failure;
     return super.saveDayLog(log, confirmed: confirmed);

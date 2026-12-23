@@ -214,7 +214,7 @@
   "todayRangeEndedDetail": "Yeni bir regl kaydettiğinde aralık yeniden hesaplanır.",
   "todayReason": "Son {count} döngün {min} ile {max} gün sürdü, bu yüzden tek tarih yerine aralık veriyoruz.",
   "todayReasonCounted": "Hesaba katılan {count} döngün {min} ile {max} gün sürdü, bu yüzden tek tarih yerine aralık veriyoruz.",
-  "todayReasonSame": "Hesaba katılan {count} döngün {days} gün sürdü. Süre değişebilir, bu yüzden tek tarih yerine aralık veriyoruz.",
+  "todayReasonSame": "Hesaba katılan {count} döngünün her biri {days} gün sürdü. Süre değişebilir, bu yüzden tek tarih yerine aralık veriyoruz.",
   "todayNotEnough": "Tahmin aralığı için {count} tamamlanmış döngü gerekir",
   "todayCyclesSoFar": "{count, plural, =0{Hesaba katılan döngün henüz yok.} other{Şimdilik hesaba katılan {count} döngün var.}}",
   "todayPredictionsOff": "Tahminler kapalı. Yalnızca kaydettiklerini görürsün.",
