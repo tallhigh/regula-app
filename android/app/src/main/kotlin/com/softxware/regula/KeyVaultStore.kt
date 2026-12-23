@@ -42,7 +42,8 @@ import javax.crypto.spec.GCMParameterSpec
  * unlocked; Android 12 to 14 can lose such keys, so the flag is not set there.
  *
  * The biometric item has its own key: strong biometrics for every use, no device
- * credential, invalidated when a new biometric is enrolled.
+ * credential, invalidated when a new biometric is enrolled. A new item gets a
+ * second file and key, so the old ones stay until the new item is stored.
  *
  * Errors carry a code only, never a value or a system message.
  */
@@ -51,11 +52,17 @@ class KeyVaultStore private constructor(private val activity: Activity) :
 
     companion object {
         private const val ITEM_KEY = "regula.vault"
-        private const val BIOMETRIC_KEY = "regula.vault.bio"
-        private const val BIOMETRIC_ITEM = "bio"
+        private val BIOMETRIC_ITEMS = listOf("bio", "bio2")
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12
         private const val TAG_BITS = 128
+
+        /** `SlotContent.length` in Dart, and its sealed form: GCM adds no padding. */
+        private const val BIOMETRIC_LENGTH = 65
+        private const val SEALED_BIOMETRIC_LENGTH = IV_LENGTH + BIOMETRIC_LENGTH + TAG_BITS / 8
+
+        /** Sensors stop after about 30 seconds, but not every device reports it. */
+        private const val PROMPT_LIMIT_MS = 60_000L
 
         fun register(activity: Activity, messenger: BinaryMessenger) {
             MethodChannel(messenger, "regula/key_vault")
@@ -71,7 +78,16 @@ class KeyVaultStore private constructor(private val activity: Activity) :
     private val folder = File(activity.noBackupFilesDir, "kv")
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        val reply: (Any?) -> Unit = { value -> main.post { result.success(value) } }
+        val reply: (Any?) -> Unit = { value ->
+            main.post {
+                try {
+                    // Encodes, and so copies, before it returns.
+                    result.success(value)
+                } finally {
+                    wipe(value)
+                }
+            }
+        }
         worker.execute {
             try {
                 handle(call, result, reply)
@@ -81,6 +97,13 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                 val code = if (isDeviceLocked()) "locked" else "storage"
                 main.post { result.error(code, null, null) }
             }
+        }
+    }
+
+    private fun wipe(value: Any?) {
+        when (value) {
+            is ByteArray -> value.fill(0)
+            is Map<*, *> -> value.values.forEach(::wipe)
         }
     }
 
@@ -196,7 +219,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         if (Build.VERSION.SDK_INT >= 35) setUnlockedDeviceRequired(true)
     }
 
-    private fun createBiometricKey() = createKey(BIOMETRIC_KEY) {
+    private fun createBiometricKey(item: String) = createKey(biometricAlias(item)) {
         setUserAuthenticationRequired(true)
         setInvalidatedByBiometricEnrollment(true)
         // Before Android 11 the default is the same: every use, biometrics only.
@@ -262,22 +285,50 @@ class KeyVaultStore private constructor(private val activity: Activity) :
 
     private fun biometricState() = when {
         !canUseBiometrics() -> "unavailable"
-        exists(BIOMETRIC_ITEM) -> "enabled"
+        currentBiometricItem() != null -> "enabled"
         else -> "available"
     }
 
-    private fun deleteBiometric() {
-        delete(BIOMETRIC_ITEM)
-        keyStore.deleteEntry(BIOMETRIC_KEY)
+    private fun biometricAlias(item: String) = "regula.vault.$item"
+
+    /**
+     * False for the short file that is left if the app stops while writing. Up to
+     * Android 10 AtomicFile writes a new file in place, later ones rename it.
+     */
+    private fun isWhole(item: String) =
+        File(folder, item).let { it.isFile && it.length() == SEALED_BIOMETRIC_LENGTH.toLong() }
+
+    /**
+     * The newest whole item. Two are left if the app stopped before the old one
+     * was deleted, or deleting it failed. They open the same vault.
+     */
+    private fun currentBiometricItem() =
+        BIOMETRIC_ITEMS.filter(::isWhole).maxByOrNull { File(folder, it).lastModified() }
+
+    /** Tries both before it reports a failure. */
+    private fun deleteBiometric() =
+        BIOMETRIC_ITEMS.map { runCatching { deleteBiometric(it) } }.forEach { it.getOrThrow() }
+
+    /** Without its key a file that cannot be deleted opens nothing. */
+    private fun deleteBiometric(item: String) = try {
+        delete(item)
+    } finally {
+        keyStore.deleteEntry(biometricAlias(item))
     }
 
-    /** Clears the plain bytes on every way out: done, cancelled, refused or failed. */
+    /**
+     * Clears the plain bytes on every way out: done, cancelled, refused or failed.
+     * The other item is deleted only after the new one is stored and read back.
+     */
     private fun writeBiometric(call: MethodCall, reply: (Any?) -> Unit) {
         val bytes = call.argument<ByteArray>("bytes")!!
+        val new = BIOMETRIC_ITEMS.first { it != currentBiometricItem() }
         val cipher = try {
+            // Another length would never be read again.
+            check(bytes.size == BIOMETRIC_LENGTH)
             if (Build.VERSION.SDK_INT >= 28 && canUseBiometrics()) {
-                deleteBiometric()
-                newBiometricCipher()
+                deleteBiometric(new)
+                newBiometricCipher(new)
             } else {
                 null
             }
@@ -292,9 +343,11 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         prompt(call, cipher) { outcome ->
             try {
                 if (outcome == "done") {
-                    seal(BIOMETRIC_ITEM, cipher, bytes)
+                    seal(new, cipher, bytes)
+                    BIOMETRIC_ITEMS.filter { it != new }
+                        .forEach { runCatching { deleteBiometric(it) } }
                 } else {
-                    runCatching { deleteBiometric() }
+                    runCatching { deleteBiometric(new) }
                 }
             } finally {
                 bytes.fill(0)
@@ -303,8 +356,8 @@ class KeyVaultStore private constructor(private val activity: Activity) :
         }
     }
 
-    private fun newBiometricCipher(): Cipher? = try {
-        encryptCipher(createBiometricKey())
+    private fun newBiometricCipher(item: String): Cipher? = try {
+        encryptCipher(createBiometricKey(item))
     } catch (_: GeneralSecurityException) {
         null
     } catch (_: ProviderException) {
@@ -316,26 +369,39 @@ class KeyVaultStore private constructor(private val activity: Activity) :
             reply(mapOf("outcome" to outcome, "bytes" to bytes))
 
         if (Build.VERSION.SDK_INT < 28) return finish("unavailable")
-        val cipher = try {
-            val key = key(BIOMETRIC_KEY)
-            if (key == null || !exists(BIOMETRIC_ITEM)) return finish("invalidated")
-            decryptCipher(key, BIOMETRIC_ITEM)
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            return finish("invalidated")
-        } catch (_: UnrecoverableKeyException) {
-            return finish("invalidated")
-        }
+        val (item, cipher) = openableBiometricItem() ?: return finish("invalidated")
         prompt(call, cipher) { outcome ->
-            val bytes = if (outcome == "done") {
-                open(BIOMETRIC_ITEM, cipher, file(BIOMETRIC_ITEM).readFully())
-            } else {
-                null
+            if (outcome != "done") return@prompt finish(outcome)
+            val bytes = try {
+                open(item, cipher, file(item).readFully())
+            } catch (_: Failure) {
+                // Whole but damaged. The next try reads the other item, if any.
+                deleteBiometric(item)
+                val left = currentBiometricItem() != null
+                return@prompt finish(if (left) "unavailable" else "invalidated")
             }
             finish(outcome, bytes)
         }
     }
 
-    /** [done] runs once on the worker. Without it the caller would wait forever. */
+    /** Deletes unfinished items and those whose key is gone, then takes the next. */
+    private fun openableBiometricItem(): Pair<String, Cipher>? {
+        BIOMETRIC_ITEMS.filterNot(::isWhole).forEach { runCatching { deleteBiometric(it) } }
+        while (true) {
+            val item = currentBiometricItem() ?: return null
+            try {
+                key(biometricAlias(item))?.let { return item to decryptCipher(it, item) }
+            } catch (_: KeyPermanentlyInvalidatedException) {
+            } catch (_: UnrecoverableKeyException) {
+            }
+            deleteBiometric(item)
+        }
+    }
+
+    /**
+     * [done] runs once on the worker, at the latest after [PROMPT_LIMIT_MS]. The
+     * vault does nothing else until then, not even check a PIN.
+     */
     @RequiresApi(28)
     @SuppressLint("MissingPermission")
     private fun prompt(call: MethodCall, cipher: Cipher, done: (String) -> Unit) {
@@ -368,7 +434,14 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                 },
             )
         }
+        val signal = CancellationSignal()
         main.post {
+            main.postDelayed({
+                if (!answered.get()) {
+                    signal.cancel()
+                    finish("cancelled")
+                }
+            }, PROMPT_LIMIT_MS)
             try {
                 BiometricPrompt.Builder(activity)
                     .setTitle(call.argument<String>("title")!!)
@@ -383,7 +456,7 @@ class KeyVaultStore private constructor(private val activity: Activity) :
                     .build()
                     .authenticate(
                         BiometricPrompt.CryptoObject(cipher),
-                        CancellationSignal(),
+                        signal,
                         activity.mainExecutor,
                         callback,
                     )

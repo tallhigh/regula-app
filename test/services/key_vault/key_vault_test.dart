@@ -84,6 +84,8 @@ void main() {
       expect(slots, {0, 1});
     });
 
+    // İşaret ve günlükler birlikte kaybolunca da böyle olur. Kasa ikisini
+    // ayırt edemez, silmemek yeniden kuranı eski PIN'le kilitlerdi.
     test('önceki kurulumdan kalan kasa, sayaç ve biyometri silinir', () async {
       final session = await withPins('1234');
       await vault.enableBiometrics(session, promptText);

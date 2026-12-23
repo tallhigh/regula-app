@@ -275,8 +275,10 @@ final class KeyVault {
       throw ArgumentError('Şimdiki PIN gerekli.');
     }
 
-    return _counted(record, session, current, (wait) async {
-      final taken = await _isTaken(record, session, note, secret);
+    return _counted(record, session, current, newPin: secret, note: note, (
+      wait,
+      taken,
+    ) async {
       final salt = _crypto.randomBytes(VaultCrypto.saltLength);
       // İkinci günlükte kurulan PIN yuva açmaz, doğrulayıcısı nota yazılır.
       final decoyNote = other && !session.isPrimary;
@@ -337,7 +339,7 @@ final class KeyVault {
       } finally {
         key.dispose();
       }
-    }, testsNewPin: true);
+    });
   });
 
   Future<VaultChange> _setFirstPin(
@@ -392,7 +394,7 @@ final class KeyVault {
     _freshNote(record, session);
     if (!record.pinSet) return const ChangeDone();
 
-    final result = await _counted(record, session, current, (_) async {
+    final result = await _counted(record, session, current, (_, _) async {
       final content = session._open;
       if (!content.isPrimary) return const ChangeNotAccepted(Duration.zero);
       final slot = session._slot;
@@ -419,7 +421,7 @@ final class KeyVault {
         key.dispose();
       }
       return const ChangeDone();
-    }, testsNewPin: false);
+    });
 
     if (result is ChangeDone) {
       try {
@@ -440,7 +442,7 @@ final class KeyVault {
     final record = await _read();
     final note = _freshNote(record, session);
     if (!record.pinSet) return const ChangeDone();
-    return _counted(record, session, current, (_) async {
+    return _counted(record, session, current, (_, _) async {
       final content = session._open;
       final slot = session._slot;
       final own = record.slots[slot];
@@ -454,7 +456,7 @@ final class KeyVault {
         ),
       );
       return const ChangeDone();
-    }, testsNewPin: false);
+    });
   });
 
   /// Bu oturumdan kurulmuş ikinci PIN var mı. İkinci günlük, asıl günlüğün
@@ -483,7 +485,7 @@ final class KeyVault {
   });
 
   /// Oturum yalnızca sonuç [BiometricOutcome.done] ise doludur. Yanlış PIN
-  /// sayacına dokunmaz.
+  /// sayacına bakmaz ve onu sıfırlamaz. Nedeni: `docs/key-vault.md`, Bekleme.
   Future<({BiometricOutcome outcome, VaultSession? session})>
   unlockWithBiometrics(BiometricPromptText text) => _exclusive(() async {
     final record = await _read();
@@ -532,15 +534,20 @@ final class KeyVault {
     });
   }
 
-  /// [current] ile oturumun yuvasını açar, sonra [action] çalışır. Denemeyi
-  /// kilit ekranının sayacına önceden yazar. [testsNewPin] `false` ise doğru
-  /// şimdiki PIN'den sonra geri alır.
+  /// [current] ile oturumun yuvasını açar, [newPin] varsa onu sınar, sonra
+  /// [action] çalışır. Denemeyi kilit ekranının sayacına önceden yazar.
+  ///
+  /// [newPin] sınandıysa sayılı kalır: değişiklik başarılı olsa da, kasa
+  /// yazılamasa da, oturum arada kapansa da. Sonuç o yollarda da tahminin
+  /// doğru olup olmadığını belli eder. [newPin] yoksa doğru şimdiki PIN'den
+  /// sonra geri alınır. PIN sınanamadan çıkan hata sayılmaz.
   Future<VaultChange> _counted(
     VaultRecord record,
     VaultSession session,
     SecureKey? current,
-    Future<VaultChange> Function(Duration wait) action, {
-    required bool testsNewPin,
+    Future<VaultChange> Function(Duration wait, bool taken) action, {
+    SecureKey? newPin,
+    SlotNote? note,
   }) async {
     final uptime = await _store.uptime();
     final before = await _readAttempts(uptime);
@@ -550,17 +557,23 @@ final class KeyVault {
     final after = before.failed(uptime);
     final wait = waitAfter(after.failures);
     await _writeAttempts(after);
+    var tested = false;
     final VaultChange result;
     try {
       if (current != null && !await _opensOwnSlot(record, session, current)) {
         return WrongCurrentPin(wait);
       }
-      result = await action(wait);
+      var taken = false;
+      if (newPin != null) {
+        taken = await _isTaken(record, session, note!, newPin);
+        tested = true;
+      }
+      result = await action(wait, taken);
     } on Object {
-      await _restoreAttempts(before);
+      if (!tested) await _restoreAttempts(before);
       rethrow;
     }
-    if (!testsNewPin) await _restoreAttempts(before);
+    if (!tested) await _restoreAttempts(before);
     return result;
   }
 

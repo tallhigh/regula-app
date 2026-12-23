@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:regula/services/key_vault/key_vault.dart';
+import 'package:regula/services/key_vault/lockout.dart';
 import 'package:regula/services/key_vault/secure_store.dart';
 
 import '../test/services/key_vault/support.dart';
@@ -10,7 +11,8 @@ import '../test/services/key_vault/support.dart';
 /// adımda olduğunu depodan anlar ve yazar:
 ///
 /// 1. Kasa yok: kurar, PIN koyar, 5 yanlış deneme yapar, öyle bırakır.
-/// 2. Kasa ve işaret var: bekleme sürüyor mu ya da PIN açıyor mu bakar.
+/// 2. Kasa ve işaret var: sayacı yazar, bekleme sürüyor mu ya da PIN açıyor mu
+///    bakar. 1. adımdan hemen sonra sayaç 5'tir, PIN açınca 0 olur.
 /// 3. Kasa var, işaret yok (iOS'ta silip yeniden kurma): eski kasa silinir.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +34,8 @@ void main() {
       expect(await vault.remainingWait(), greaterThan(Duration.zero));
     } else if (marked) {
       debugPrint('ADIM 2: kasa duruyor');
+      final attempts = Attempts.tryDecode(await store.read(StoreItem.attempts));
+      debugPrint('Sayaç: ${attempts!.failures}');
       final state = await vault.prepare(appDataExists: false);
       expect(state, (created: false, pinRequired: true));
       final wait = await vault.remainingWait();
