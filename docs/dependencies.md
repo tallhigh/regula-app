@@ -12,6 +12,7 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | --- | --- | --- |
 | `flutter_riverpod` | Durum yönetimi ve bağımlılık verme. | Hayır |
 | `go_router` | Ekranlar arası gezinme. | Hayır |
+| `material_ui` | `ThemeData` ve `ThemeExtension` ile açık ve karanlık tema. Flutter ekibinin paketi, Flutter 3.50 ile SDK'dan ayrıldı. | Hayır |
 
 ## Yalnızca geliştirme
 
@@ -22,7 +23,16 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 
 ## Dolaylı gelenler
 
-`flutter_riverpod` ve `go_router`, Flutter 3.50 ile SDK'dan ayrılan `material_ui` ve `cupertino_ui` paketlerini kendileri getirir. Uygulama kodu bunları doğrudan kullanmaz. Kullanacak görev paketi `pubspec.yaml` dosyasına ve bu listeye ekler. Tam liste `pubspec.lock` dosyasındadır.
+Flutter 3.50 ile SDK'dan ayrılan `cupertino_ui` paketi dolaylı gelir. Uygulama kodu onu doğrudan kullanmaz. Kullanacak görev paketi `pubspec.yaml` dosyasına ve bu listeye ekler. Tam liste `pubspec.lock` dosyasındadır.
+
+## Gömülü yazı tipleri
+
+`assets/fonts` klasöründe durur, çalışma anında indirme yoktur. Kaynak: github.com/IBM/plex sürümleri. Lisans: SIL OFL 1.1, `assets/fonts/OFL.txt`. Ağırlıklar 400, 500 ve 600. Çince, Japonca ve Korece sistem yazı tipini kullanır.
+
+| Aile | Sürüm |
+| --- | --- |
+| IBM Plex Sans | `@ibm/plex-sans@1.3.6` |
+| IBM Plex Sans Arabic, Hebrew, Thai, Devanagari | `1.1.0` |
 
 ## Platform sürümleri
 
