@@ -20,11 +20,12 @@
 
 | Dosya | iOS | Android |
 | --- | --- | --- |
-| `diary/*.db` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
+| `diary/*.db`, `diary/*.key` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
 | `settings/lock_timeout`, `settings/diaries_made`, `settings/reminder` | Aynı | Aynı |
 | `reminders` | Yok, planı sistem tutar | `noBackupFilesDir`, sistem yedeklemez |
 
 - Kilit süresi ve hatırlatma saati sağlık verisi değildir, şifresiz durur. Hatırlatma planının ne söylediği: `docs/notifications.md`.
 - Bildirim alıcısı (`ReminderReceiver`) Flutter'ı başlatmaz, Keystore'a ve veritabanına erişmez, dışa açık değildir.
 - Android penceresi `FLAG_SECURE` taşır, iOS'ta örtü penceresi vardır. Ayrıntı: `docs/session.md`.
-- Günlük anahtarı kilitlenince sıfırlanır. Veritabanı açılırken oluşan onaltılık metin sıfırlanamaz, isolate ile birlikte gider. `Tüm verileri sil` anahtarı değiştirmez, bu yüzden kriptografik silme değildir. İkisi de `docs/session.md` içindedir.
+- Günlük anahtarı kilitlenince sıfırlanır. Veritabanı açılırken oluşan onaltılık metin sıfırlanamaz, isolate ile birlikte gider. İkisi de `docs/session.md` içindedir.
+- `diary/n.key`, `n.db` dosyasının anahtarıdır. Kasadaki günlük anahtarından HKDF-SHA256 ile türetilen anahtarla XChaCha20-Poly1305 kullanılarak mühürlenir. Kasa açılmadan işe yaramaz. `Tüm verileri sil` bu dosyayı siler ve yeni anahtar üretir. Neyi engellediği ve engellemediği: `docs/session.md`, Silmede anahtar.

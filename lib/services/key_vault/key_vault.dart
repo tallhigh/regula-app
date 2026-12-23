@@ -8,8 +8,9 @@ import 'package:regula/services/key_vault/vault_failure.dart';
 import 'package:regula/services/key_vault/vault_record.dart';
 import 'package:sodium/sodium_sumo.dart';
 
-/// Bir günlüğün veritabanı anahtarı. [slot] (0 veya 1) kurulumda rastgele
-/// seçilir ve hangi veritabanı dosyasının açılacağını söyler.
+/// Bir günlüğün kasadaki anahtarı. Veritabanını doğrudan açmaz, onun yanındaki
+/// mühürlü anahtarı açar (`docs/session.md`). [slot] (0 veya 1) kurulumda
+/// rastgele seçilir ve hangi veritabanı dosyasının açılacağını söyler.
 ///
 /// Kayıt türü değildir, çünkü onun `toString` çıktısı anahtarı yazardı.
 final class DiaryKey {

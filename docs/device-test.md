@@ -63,7 +63,11 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 7. Bir nota yazı yaz, kaydetmeden arka plana geç, dön ve aç. Beklenen: taslak ve klavye yok.
 8. İki PIN'le sırayla on kez aç. Beklenen: gözle fark edilen bir süre ya da görünüm farkı yok.
 9. Süre `1 dakika` iken 2 dakika arka planda kal, dönünce hemen bildirim perdesini indirip kaldır. Beklenen: günlük görünmeden kilit ekranı gelir.
-10. İki günlükte de `Tüm verileri sil` çalıştır. Beklenen: aynı ekranlar, aynı süre, ikincisinde asıl günlük olduğu gibi durur.
+10. İki günlükte de `Tüm verileri sil` çalıştır. Beklenen: aynı ekranlar, aynı süre, ikincisinde asıl günlük olduğu gibi durur. Biyometri açıkken de yap. Beklenen: silme sırasında yüz ya da parmak sorulmaz, sonra biyometriyle açılır ve günlük boştur.
+11. RG-62 öncesinden kalan geliştirme kurulumunu önce sil, sonra yeniden kur. Silmeden açılırsa beklenen: `damaged` hatası, çünkü `diary/n.key` yoktur.
+12. RG-62 yalnızca birim testinde denendi. 1. adımı gerçek cihazda yinele ve ortancayı RG-13 ölçümüyle (iPhone'da 108 ms) karşılaştır. Beklenen: belirgin fark yok.
+13. iOS'ta Xcode ile uygulama verisini indir (Devices > Download Container). Beklenen: `diary` içinde iki `.db` ve iki `.key`, `.key` dosyaları 73 bayt. Hata ayıklayıcıda `FileManager.default.attributesOfItem(atPath:)` ile bir `.key` dosyasına bak. Beklenen: `NSFileProtectionComplete`. Simülatörde dosya koruması yoktur.
+14. `Tüm verileri sil` sürerken uygulamayı uygulama değiştiriciden kapat, on kez yinele. Beklenen: her açılışta PIN çalışır, günlük boştur, hata yoktur.
 
 ## Önizleme, iOS
 
