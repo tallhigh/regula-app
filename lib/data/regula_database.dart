@@ -12,6 +12,7 @@ import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
+import 'package:regula/domain/patterns.dart';
 import 'package:regula/domain/period_entries.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/prediction.dart';
@@ -602,6 +603,35 @@ class RegulaDatabase extends _$RegulaDatabase {
       medicationLogs: await (select(
         medicationLogs,
       )..where((t) => _within(t.day, days))).get(),
+    );
+  });
+
+  /// Everything `computePatterns` needs, from one moment. Notes and
+  /// bleeding levels stay out, so never save one of these day logs.
+  Future<PatternRecords> readPatternRecords() => _run(() async {
+    final logs =
+        await (selectOnly(dayLogs)..addColumns([
+              dayLogs.day,
+              dayLogs.pain,
+              dayLogs.mood,
+              dayLogs.sleepMinutes,
+            ]))
+            .get();
+    return PatternRecords(
+      periods: await readPeriods(),
+      dayLogs: [
+        for (final row in logs)
+          DayLog(
+            day: row.readWithConverter(dayLogs.day)!,
+            pain: row.read(dayLogs.pain),
+            mood: row.read(dayLogs.mood),
+            sleepMinutes: row.read(dayLogs.sleepMinutes),
+          ),
+      ],
+      labels: await readLabels(),
+      dayLabels: await select(dayLabels).get(),
+      medications: await select(medications).get(),
+      medicationLogs: await select(medicationLogs).get(),
     );
   });
 
