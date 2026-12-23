@@ -6,6 +6,10 @@
 ///
 /// `com.google.android.datatransport` bilerek listede değildir: Play Billing
 /// bu kütüphaneyi kendisi getirir. İzinlerini release manifest denetimi tutar.
+///
+/// `datatransport` üç `com.google.firebase:firebase-encoders*` parçası da
+/// getirir. Bunlar yalnızca veri kodlar, ağ kodu içermez. Tam adlarıyla izinlidir
+/// ([allowedMavenArtifacts]), `com.google.firebase` grubunun kalanı yasaktır.
 library;
 
 /// Dart paketleri (`pubspec.lock`), tam ad.
@@ -202,6 +206,13 @@ const bannedMavenGroups = <String>[
   'ly.count',
 ];
 
+/// Yasak gruplardan izinli `grup:artifact` adları. Tam ad, ön ek değil.
+const allowedMavenArtifacts = <String>{
+  'com.google.firebase:firebase-encoders',
+  'com.google.firebase:firebase-encoders-json',
+  'com.google.firebase:firebase-encoders-proto',
+};
+
 /// Grubu karışık olan Maven ailelerinde `grup:artifact` ön ekleri.
 const bannedMavenArtifactPrefixes = <String>[
   'com.google.android.gms:play-services-ads',
@@ -225,6 +236,7 @@ bool isBannedSwiftLocation(String location) {
 }
 
 bool isBannedMaven(String coordinate) {
+  if (allowedMavenArtifacts.contains(coordinate)) return false;
   final group = coordinate.split(':').first;
   return bannedMavenGroups.any((g) => group == g || group.startsWith('$g.')) ||
       bannedMavenArtifactPrefixes.any(coordinate.startsWith);

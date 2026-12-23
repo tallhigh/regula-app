@@ -17,6 +17,9 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | `material_ui` | `ThemeData` ve `ThemeExtension` ile açık ve karanlık tema. Flutter ekibinin paketi, Flutter 3.50 ile SDK'dan ayrıldı. | Hayır |
 | `sodium` | Anahtar kasası: Argon2id, HKDF-SHA256, XChaCha20-Poly1305 ve güvenli rastgele bayt (libsodium). | Uygulamada hayır. `InternetAddress` kullanmadığımız IP şifreleme işlevinin türüdür. `HttpClient` yalnızca `lib/src/js/update_web/js_library_loader.dart` içinde geçer. Bu, web için elle çalıştırılan güncelleme aracıdır (`bin/update_web.dart` çağırır), uygulama kodu onu içe aktarmaz. |
 | `drift` | Tablolar, sorgular ve şema geçişi. | Hayır. `Socket` yalnızca bir belge yorumunda geçer. |
+| `in_app_purchase` | Abonelik: StoreKit 2 ve Google Play Billing. Flutter ekibinin paketi. | Hayır. Satın almayı mağaza uygulaması yapar, aşağıya bak. |
+| `in_app_purchase_android` | Play'de etkin abonelik listesi ve Plus'tan Pro'ya geçerken eski aboneliğin yerine geçme. Ortak arayüzde yoktur. `in_app_purchase` zaten getirir. | Hayır |
+| `in_app_purchase_storekit` | StoreKit 2'de etkin abonelik listesi ve geri yükleme eşitlemesi. Ortak arayüzde yoktur. `in_app_purchase` zaten getirir. | Hayır |
 | `sqlite3` | Şifreli SQLite (SQLite3 Multiple Ciphers). | Çalışırken hayır. Derlerken evet, aşağıya bak. |
 
 ## Yalnızca geliştirme
@@ -28,6 +31,20 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | `integration_test` | Anahtar kasasını gerçek Keychain ve Keystore ile, şifreli veritabanını simülatör ve cihazda dener. Flutter SDK ile gelir. | Hayır |
 | `drift_dev` | Drift kodunu, şema dökümünü ve geçiş testi yardımcılarını üretir. | Hayır |
 | `build_runner` | `drift_dev` üreticisini çalıştırır. | Yalnızca geliştirme makinesinde yerel sunucu açabilir |
+
+## `in_app_purchase` ile gelenler
+
+- Beş paketin (`in_app_purchase`, iki mağaza paketi, `in_app_purchase_platform_interface`, `plugin_platform_interface`) `lib` klasöründe ve yerel kodunda ağ API'si aranıp bulunmadı.
+- iOS tarafı başka kütüphane getirmez.
+- Android tarafı Play Billing 9.1.0 getirir. Onunla gelen Google parçaları aşağıdadır. Uygulama kodu hiçbirini kullanmaz.
+- `INTERNET` ve `ACCESS_NETWORK_STATE` izinlerini `datatransport` ister. İkisi de manifestte çıkarılır, kütüphane ağa çıkamaz.
+- `datatransport` ile `com.google.firebase:firebase-encoders`, `firebase-encoders-json` ve `firebase-encoders-proto` gelir. Yalnızca veri kodlarlar. `tool/banned_packages.dart` bu üçüne tam adıyla izin verir, `com.google.firebase` grubunun kalanı yasaktır.
+
+| Parça | Ne | Tutan önlem |
+| --- | --- | --- |
+| `datatransport:transport-api`, `transport-runtime`, `transport-backend-cct` | Google'ın günlük kütüphanesi | `INTERNET` ve `ACCESS_NETWORK_STATE` manifestte çıkarılır, `check_release_manifest.dart` denetler |
+| `play-services-base`, `play-services-basement`, `play-services-tasks` | Play hizmetlerinin ortak parçaları | Aynı izinler, ayrıca reklam kimliği izni (`AD_ID`) denetlenir |
+| `play-services-location`, `play-services-places-placereport` | Konum. Billing'in paket tanımı ister. | Uygulamada konum izni yoktur, `check_release_manifest.dart` üç konum iznini denetler |
 
 ## `sodium` derleme kancası
 
