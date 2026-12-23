@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:regula/app/router.dart';
+import 'package:regula/data/database_key.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/day.dart';
@@ -85,6 +86,15 @@ class TestPhone {
   Duration? away = Duration.zero;
   Future<Duration?> Function()? askAway;
 
+  /// The keys given to the database, the very objects of the session.
+  final keys = <DatabaseKey>[];
+
+  /// Runs when the file is about to be opened, after the PIN derivation.
+  void Function()? whileOpening;
+
+  /// Runs on the open database, before the session uses it.
+  Future<void> Function(RegulaDatabase diary)? whenOpened;
+
   File database(int slot) => File('${root.path}/diary/$slot.db');
 
   List<String> get diaryFiles => [
@@ -100,6 +110,13 @@ class TestPhone {
       known: testKnown,
     ),
     dataDirectory: () async => root,
+    openDiary: (file, key) async {
+      keys.add(key);
+      whileOpening?.call();
+      final diary = await RegulaDatabase.open(file, key);
+      await whenOpened?.call(diary);
+      return diary;
+    },
     takeBackgroundTime: () => (askAway ?? () async => away)(),
   );
 

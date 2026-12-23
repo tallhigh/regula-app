@@ -465,6 +465,74 @@ void main() {
       await expectClosed();
     });
 
+    // The PIN is right and derived, the lock comes while the diary opens.
+    for (final (name, open) in [
+      ('while the file is opened', false),
+      ('when the file is open, before the labels', true),
+    ]) {
+      test('by a lock $name', () async {
+        app.session.lock();
+        var locks = 0;
+        void lock() {
+          locks++;
+          app.session.lock();
+        }
+
+        if (open) {
+          phone.whenOpened = (_) async => lock();
+        } else {
+          phone.whileOpening = lock;
+        }
+        for (final digits in [ownPin, otherPin, ownPin]) {
+          expect(
+            await app.session.unlockWithPin(pin(digits)),
+            isA<UnlockInterrupted>(),
+          );
+          expect(app.state, isA<SessionLocked>());
+        }
+        expect(locks, 3);
+        await expectClosed();
+      });
+    }
+
+    test('the copies for the database, in every way to open one', () async {
+      void expectCleared(int count) {
+        expect(phone.keys, hasLength(count));
+        for (final key in phone.keys) {
+          expect(key.toSqlLiteral, throwsStateError);
+        }
+        phone.keys.clear();
+      }
+
+      // First start with both files, and one unlock.
+      expectCleared(3);
+      expect(await app.session.eraseData(), isTrue);
+      expectCleared(2);
+      app.session.lock();
+      await expectClosed();
+      for (final slot in [0, 1]) {
+        phone.database(slot).writeAsStringSync('not a database ' * 400);
+      }
+      expect(await app.session.unlockWithPin(pin(ownPin)), isA<UnlockFailed>());
+      expectCleared(1);
+    });
+
+    test('when an erased diary cannot be set up again', () async {
+      var broken = 0;
+      phone.whenOpened = (diary) async {
+        broken++;
+        await diary.customStatement('DROP TABLE settings');
+      };
+      expect(await app.session.eraseData(), isFalse);
+      expect(broken, 2);
+      expect(app.state, isA<SessionFailed>());
+      await expectClosed();
+
+      phone.whenOpened = null;
+      await app.session.retry();
+      expect((await dump(await app.unlock(ownPin)))['day_logs'], isEmpty);
+    });
+
     test('by a lock during an erasure', () async {
       final done = app.session.eraseData();
       app.session.lock();

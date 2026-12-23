@@ -21,11 +21,13 @@ final class SessionDevice {
     this.openVault = KeyVault.open,
     this.dataDirectory = app_shell.appDataDirectory,
     this.takeBackgroundTime = app_shell.takeBackgroundTime,
+    this.openDiary = RegulaDatabase.open,
   });
 
   final Future<KeyVault> Function() openVault;
   final Future<Directory> Function() dataDirectory;
   final Future<Duration?> Function() takeBackgroundTime;
+  final Future<RegulaDatabase> Function(File file, DatabaseKey key) openDiary;
 }
 
 final sessionDeviceProvider = Provider<SessionDevice>(
@@ -229,7 +231,7 @@ class SessionController extends Notifier<SessionState>
       } else if (files.made && !files.has(slot)) {
         throw SessionProblem.damaged;
       }
-      diary = await RegulaDatabase.open(files.database(slot), key);
+      diary = await _device.openDiary(files.database(slot), key);
     } finally {
       key.clear();
     }
