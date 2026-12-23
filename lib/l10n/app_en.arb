@@ -89,5 +89,152 @@
         "example": "5"
       }
     }
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Screen reader name of the back button in the top bar."
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Screen reader name of the close button in the top bar."
+  },
+  "clearSelectionHint": "Clears the selection",
+  "@clearSelectionHint": {
+    "description": "Screen reader hint on the option that is already chosen. Says what activating it again does."
+  },
+  "notice": "Notice",
+  "@notice": {
+    "description": "Screen reader name of the triangle icon on a notice card. Read before the title of the card. Calm tone."
+  },
+  "flowLabel": "Bleeding",
+  "@flowLabel": {
+    "description": "Screen reader name of the group of bleeding options."
+  },
+  "flowNone": "None",
+  "@flowNone": {
+    "description": "Bleeding option: recorded as no bleeding. Short, it sits in a narrow cell."
+  },
+  "flowSpotting": "Spotting",
+  "@flowSpotting": {
+    "description": "Bleeding option, the lightest. Short, it sits in a narrow cell."
+  },
+  "flowLight": "Light",
+  "@flowLight": {
+    "description": "Bleeding option. Short, it sits in a narrow cell."
+  },
+  "flowMedium": "Medium",
+  "@flowMedium": {
+    "description": "Bleeding option. Short, it sits in a narrow cell."
+  },
+  "flowHeavy": "Heavy",
+  "@flowHeavy": {
+    "description": "Bleeding option, the strongest. Short, it sits in a narrow cell."
+  },
+  "painLabel": "Pain",
+  "@painLabel": {
+    "description": "Screen reader name of the group of pain levels."
+  },
+  "painLevel": "Pain {level} out of 5",
+  "@painLevel": {
+    "description": "Screen reader name of one pain level, 0 to 5.",
+    "placeholders": {
+      "level": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "3"
+      }
+    }
+  },
+  "painNone": "None",
+  "@painNone": {
+    "description": "Under the pain scale, below 0."
+  },
+  "painWorst": "Unbearable",
+  "@painWorst": {
+    "description": "Under the pain scale, below 5."
+  },
+  "moodLabel": "Mood",
+  "@moodLabel": {
+    "description": "Screen reader name of the group of mood options."
+  },
+  "moodVeryBad": "Very bad",
+  "@moodVeryBad": {
+    "description": "Mood option, 1 of 5. Short, it sits in a narrow cell."
+  },
+  "moodBad": "Bad",
+  "@moodBad": {
+    "description": "Mood option, 2 of 5. Short, it sits in a narrow cell."
+  },
+  "moodMedium": "Okay",
+  "@moodMedium": {
+    "description": "Mood option, 3 of 5. Short, it sits in a narrow cell."
+  },
+  "moodGood": "Good",
+  "@moodGood": {
+    "description": "Mood option, 4 of 5. Short, it sits in a narrow cell."
+  },
+  "moodVeryGood": "Very good",
+  "@moodVeryGood": {
+    "description": "Mood option, 5 of 5. Short, it sits in a narrow cell."
+  },
+  "severityOff": "not selected",
+  "@severityOff": {
+    "description": "Screen reader state of a symptom that is not recorded. Read after the symptom name."
+  },
+  "severityMild": "mild",
+  "@severityMild": {
+    "description": "Screen reader state of a symptom, 1 of 3. Read after the symptom name."
+  },
+  "severityModerate": "moderate",
+  "@severityModerate": {
+    "description": "Screen reader state of a symptom, 2 of 3. Read after the symptom name."
+  },
+  "severityStrong": "strong",
+  "@severityStrong": {
+    "description": "Screen reader state of a symptom, 3 of 3. Read after the symptom name."
+  },
+  "durationShort": "{hours} h {minutes} min",
+  "@durationShort": {
+    "description": "A duration on screen, for example sleep. Abbreviated units.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      },
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "45"
+      }
+    }
+  },
+  "durationSpoken": "{hours, plural, one{{hours} hour} other{{hours} hours}} {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}",
+  "@durationSpoken": {
+    "description": "The same duration for the screen reader, with full unit names.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      },
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "45"
+      }
+    }
+  },
+  "durationNotRecorded": "Not recorded",
+  "@durationNotRecorded": {
+    "description": "Shown instead of a duration when nothing is recorded. Different from zero."
+  },
+  "durationIncrease": "Increase by 15 minutes",
+  "@durationIncrease": {
+    "description": "Screen reader name of the plus button."
+  },
+  "durationDecrease": "Decrease by 15 minutes",
+  "@durationDecrease": {
+    "description": "Screen reader name of the minus button."
   }
 }
