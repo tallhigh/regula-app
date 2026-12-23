@@ -202,6 +202,68 @@ class PeriodDays extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class LongCycleAnswers extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LongCycleAnswers(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> start = GeneratedColumn<String>(
+    'start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> nextStart = GeneratedColumn<String>(
+    'next_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> answer = GeneratedColumn<String>(
+    'answer',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [start, nextStart, answer];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'long_cycle_answers';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {start};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  LongCycleAnswers createAlias(String alias) {
+    return LongCycleAnswers(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (start)',
+    'CHECK (start IS date(start))',
+    'CHECK (next_start IS date(next_start))',
+    'CHECK (next_start > start)',
+    'CHECK (answer IN (\'include\', \'exclude\'))',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class DayLogs extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -668,6 +730,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
   late final Periods periods = Periods(this);
   late final PeriodEntries periodEntries = PeriodEntries(this);
   late final PeriodDays periodDays = PeriodDays(this);
+  late final LongCycleAnswers longCycleAnswers = LongCycleAnswers(this);
   late final DayLogs dayLogs = DayLogs(this);
   late final Labels labels = Labels(this);
   late final DayLabels dayLabels = DayLabels(this);
@@ -690,6 +753,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
     periods,
     periodEntries,
     periodDays,
+    longCycleAnswers,
     dayLogs,
     labels,
     dayLabels,

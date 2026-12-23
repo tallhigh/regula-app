@@ -48,6 +48,7 @@ void main() {
       'period_entries',
       'period_days',
       'periods',
+      'long_cycle_answers',
     ])
       for (final row
           in await database.customSelect('SELECT * FROM $table').get())

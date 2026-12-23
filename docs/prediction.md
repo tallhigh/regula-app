@@ -29,6 +29,15 @@ Bir işaret tek döngü çıkarır, tasarımdaki "alışılmadık bir döngüyse
 - Yanıtı aralığı değiştiremeyecek kadar eski döngü için soru çıkmaz.
 - Süren döngü için soru çıkmaz.
 
+**Yanıtın saklanması.** Yanıt günlüğün içinde, `long_cycle_answers` tablosundadır: `start`, `next_start` ve `answer` (`include` ya da `exclude`). Yanıtsız döngünün satırı yoktur. Ekranlar `RegulaDatabase` yöntemlerini kullanır, tabloya erişmez.
+
+- `saveLongCycleAnswer(döngü, yanıt)` yazar ya da eskisini değiştirir. Günlükte öyle bir döngü yoksa ya da 90 günü aşmıyorsa `invalidInput` hatası verir. Soru ekrandayken tarih değişmişse de böyle olur, ekran yeniden okur.
+- `readLongCycleAnswers()` motorun beklediği haritayı döndürür.
+- Regl değiştiren her işlem, iki tarihi artık art arda iki reglin ilk günü olmayan yanıtları aynı işlemde (transaction) siler. Silme, taşıma, birleşme, bölünme ve araya giren regl bunun içindedir. Onay beklenirken bir şey silinmez.
+- Tarihler sonradan eski haline dönse de silinen yanıt geri gelmez, soru yeniden çıkar.
+- `Tahmine katma` işareti yanıtı silmez. İşaret kalkınca yanıt yeniden geçerlidir.
+- Yanıt da sağlık verisidir. Loga, hata metnine ve `toString` çıktısına girmez.
+
 **Gelecek tarihli regl.** Bugünden sonra başlayan regl yok sayılır. Henüz olmamış bir başlangıç ne uzunluk verir ne de aralığın başı olur. Kaydın kendisi değişmez.
 
 **Durum.** Aralık başlamadı (ilk ve son gününe kaç gün var), bugün aralığın içinde, ya da aralık kaç gün önce bitti. Aralığın ilk ve son günü içeridedir. Bittikten sonraki ilk gün 1 sayılır.

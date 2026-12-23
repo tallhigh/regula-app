@@ -9,10 +9,12 @@ import 'package:regula/data/database_key.dart';
 import 'package:regula/data/failure_interceptor.dart';
 import 'package:regula/data/tables.dart';
 import 'package:regula/domain/custom_labels.dart';
+import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_entries.dart';
 import 'package:regula/domain/period_rules.dart';
+import 'package:regula/domain/prediction.dart';
 import 'package:regula/domain/quick_labels.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/services/file_protection.dart';
@@ -58,6 +60,7 @@ class MonthRecords {
     Periods,
     PeriodEntries,
     PeriodDays,
+    LongCycleAnswers,
     DayLogs,
     Labels,
     DayLabels,
@@ -234,6 +237,41 @@ class RegulaDatabase extends _$RegulaDatabase {
     );
   });
 
+  /// Stores the answer about a cycle of more than [longCycleDays] days, or
+  /// replaces the earlier one.
+  ///
+  /// It is [DatabaseFailureKind.invalidInput] if the diary has no such cycle,
+  /// for example because a date changed while the question was on the screen.
+  Future<void> saveLongCycleAnswer(Cycle cycle, LongCycleAnswer answer) =>
+      _run(() async {
+        final cycles = completedCycles(await select(periods).get());
+        if (cycle.length <= longCycleDays || !cycles.contains(cycle)) {
+          throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+        }
+        await into(longCycleAnswers).insertOnConflictUpdate(
+          LongCycleAnswersCompanion.insert(
+            start: cycle.start,
+            nextStart: cycle.nextStart,
+            answer: answer,
+          ),
+        );
+      });
+
+  /// The stored answers, for `predictIfEnabled`. A cycle without an answer is
+  /// not in the map.
+  Future<Map<Cycle, LongCycleAnswer>> readLongCycleAnswers() => _run(() async {
+    final rows = {
+      for (final row in await select(longCycleAnswers).get()) row.start: row,
+    };
+    if (rows.isEmpty) return const {};
+    return {
+      for (final cycle in completedCycles(await select(periods).get()))
+        if (rows[cycle.start] case final row?
+            when row.nextStart == cycle.nextStart)
+          cycle: row.answer,
+    };
+  });
+
   Future<T> _run<T>(Future<T> Function() action) =>
       guardFailures(() => transaction(action));
 
@@ -335,6 +373,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     if (edited != null) await _writePeriod(edited);
     await _applyPlan(plan);
     await _dropEmptyEntries();
+    await _dropOrphanAnswers();
     return PeriodsSaved(await _periodsIn(added ?? changed));
   });
 
@@ -465,6 +504,17 @@ class RegulaDatabase extends _$RegulaDatabase {
     'AND NOT EXISTS (SELECT 1 FROM periods WHERE '
     'periods."start" <= period_entries."end" '
     'AND periods."end" >= period_entries."start")',
+  );
+
+  /// Deletes the answers whose two dates are no longer the first days of two
+  /// periods in a row. They do not come back with the dates: the user is asked
+  /// again.
+  Future<void> _dropOrphanAnswers() => customStatement(
+    'DELETE FROM long_cycle_answers WHERE NOT EXISTS '
+    '(SELECT 1 FROM periods WHERE '
+    'periods."start" = long_cycle_answers."start") '
+    'OR next_start IS NOT (SELECT min(periods."start") FROM periods '
+    'WHERE periods."start" > long_cycle_answers."start")',
   );
 
   Future<void> _applyPlan(PeriodPlan plan) async {
