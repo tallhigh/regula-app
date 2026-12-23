@@ -512,11 +512,33 @@ class RegulaDatabase extends _$RegulaDatabase {
   Future<void> setUpLabels(Set<TrackingTopic> topics) => _run(() async {
     if (await readTrackingTopics() != null) return _syncCatalog(const {});
     await _syncCatalog(labelsOpenAtStart(topics).toSet());
-    await writeSetting(
-      _topicsKey,
-      [for (final topic in topics) topic.name].join(','),
-    );
+    await _writeTrackingTopics(topics);
   });
+
+  /// Stores a new choice of topics after the setup.
+  ///
+  /// Opens every default label of a topic that was not chosen before, also one
+  /// the user closed and also above [maxOpenAtStart]. Closes nothing: a topic
+  /// that is no longer chosen leaves its labels as they are.
+  Future<void> changeTrackingTopics(Set<TrackingTopic> topics) =>
+      _run(() async {
+        final old = await readTrackingTopics();
+        if (old == null) return setUpLabels(topics);
+        await _syncCatalog(const {});
+        final opened = {
+          for (final topic in topics.difference(old))
+            for (final label in topic.defaults) label.name,
+        };
+        await (update(labels)..where((t) => t.key.isIn(opened))).write(
+          const LabelsCompanion(enabled: Value(true)),
+        );
+        await _writeTrackingTopics(topics);
+      });
+
+  Future<void> _writeTrackingTopics(Set<TrackingTopic> topics) => writeSetting(
+    _topicsKey,
+    [for (final topic in topics) topic.name].join(','),
+  );
 
   /// Adds labels that are new in this app version. They start closed. Nothing
   /// the user chose changes, and a label that is no longer built in stays.
@@ -616,6 +638,22 @@ class RegulaDatabase extends _$RegulaDatabase {
         );
         return CustomLabelSaved(await _label(id));
       });
+
+  /// Deletes a custom label that is not recorded on any day. One with records
+  /// can only be closed. This never depends on the plan.
+  Future<LabelDeletion> deleteCustomLabel(int id) => _run(() async {
+    if ((await _label(id)).customName == null) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final record =
+        await (select(dayLabels)
+              ..where((t) => t.labelId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
+    if (record != null) return const LabelHasRecords();
+    await (delete(labels)..where((t) => t.id.equals(id))).go();
+    return const LabelDeleted();
+  });
 
   Future<List<Label>> _customLabels() async => [
     for (final label in await readLabels())

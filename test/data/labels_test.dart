@@ -199,6 +199,211 @@ void main() {
     });
   });
 
+  group('deleting a custom label', () {
+    test('without records removes only that label', () async {
+      await database.setUpLabels({});
+      final keep = await custom('a');
+      final label = await custom('b');
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: cramps.id, severity: 1),
+      );
+      final before = await snapshot();
+      expect(await database.deleteCustomLabel(label.id), isA<LabelDeleted>());
+      expect(await snapshot(), before..removeLast());
+      expect((await database.readLabels()).last.id, keep.id);
+      expect(await database.readDayLabels(today), hasLength(1));
+    });
+
+    test('with a record writes nothing, closed or not', () async {
+      final label = await custom('a');
+      await database.saveDayLabel(DayLabel(day: today, labelId: label.id));
+      for (final enabled in [true, false]) {
+        await database.setLabelEnabled(label.id, enabled: enabled);
+        final before = await snapshot();
+        expect(
+          await database.deleteCustomLabel(label.id),
+          isA<LabelHasRecords>(),
+        );
+        expect(await snapshot(), before);
+        expect(await database.readDayLabels(today), hasLength(1));
+      }
+      // Without its last record it is an unused label again.
+      await database.removeDayLabel(today, label.id);
+      expect(await database.deleteCustomLabel(label.id), isA<LabelDeleted>());
+    });
+
+    test('refuses a built-in and a missing label', () async {
+      await database.setUpLabels({});
+      final before = await snapshot();
+      for (final id in [before.first.$1, 9999]) {
+        await expectLater(
+          database.deleteCustomLabel(id),
+          throwsFailure(DatabaseFailureKind.invalidInput),
+        );
+      }
+      expect(await snapshot(), before);
+    });
+
+    test('at the same time as a record: one of them wins', () async {
+      final file = tempDatabaseFile();
+      final onDisk = await RegulaDatabase.open(file, testKey());
+      addTearDown(onDisk.close);
+      for (final deleteFirst in [true, false]) {
+        final label = (await onDisk.insertCustomLabel(
+          'a',
+          LabelKind.presence,
+        ) as CustomLabelSaved).label;
+        Object? saveError;
+        LabelDeletion? deletion;
+        Future<void> delete() async =>
+            deletion = await onDisk.deleteCustomLabel(label.id);
+        Future<void> save() async {
+          try {
+            await onDisk.saveDayLabel(DayLabel(day: today, labelId: label.id));
+          } on DatabaseFailure catch (error) {
+            saveError = error.kind;
+          }
+        }
+
+        await Future.wait(
+          deleteFirst ? [delete(), save()] : [save(), delete()],
+        );
+        final deleted = deletion is LabelDeleted;
+        expect(saveError, deleted ? DatabaseFailureKind.invalidInput : null);
+        expect(await onDisk.readLabels(), hasLength(deleted ? 0 : 1));
+        expect(await onDisk.readDayLabels(today), hasLength(deleted ? 0 : 1));
+        expect(deleted, deleteFirst);
+      }
+    });
+  });
+
+  group('changing the topics', () {
+    Future<Set<String?>> open() async => {
+      for (final l in await database.readLabels())
+        if (l.enabled) l.key,
+    };
+    Set<String> names(Iterable<BuiltInLabel> labels) => {
+      for (final l in labels) l.name,
+    };
+
+    test('opens all defaults of a new topic, also above 14', () async {
+      await database.setUpLabels({TrackingTopic.pmdd});
+      final before = await open();
+      await database.changeTrackingTopics({
+        TrackingTopic.pmdd,
+        TrackingTopic.migraine,
+      });
+      expect(
+        await open(),
+        before.union(names(TrackingTopic.migraine.defaults)),
+      );
+      expect((await open()).length, greaterThan(maxOpenAtStart));
+      expect(await database.readTrackingTopics(), {
+        TrackingTopic.pmdd,
+        TrackingTopic.migraine,
+      });
+    });
+
+    test('removing topics closes nothing and keeps the records', () async {
+      await database.setUpLabels({TrackingTopic.pcos});
+      final acne = await builtIn(BuiltInLabel.acne);
+      await database.saveDayLabel(
+        DayLabel(day: today, labelId: acne.id, severity: 2),
+      );
+      final before = await snapshot();
+      await database.changeTrackingTopics({});
+      expect(await snapshot(), before);
+      expect((await database.readDayLabels(today)).single.severity, 2);
+      expect(await database.readTrackingTopics(), isEmpty);
+    });
+
+    test('a repeated call does not open what the user closed', () async {
+      const topics = {TrackingTopic.pcos, TrackingTopic.migraine};
+      await database.setUpLabels({TrackingTopic.pcos});
+      await database.changeTrackingTopics(topics);
+      for (final label in [BuiltInLabel.acne, BuiltInLabel.aura]) {
+        await database.setLabelEnabled(
+          (await builtIn(label)).id,
+          enabled: false,
+        );
+      }
+      final before = await snapshot();
+      await database.changeTrackingTopics(topics);
+      expect(await snapshot(), before);
+    });
+
+    test('a new topic opens its label again, but no other', () async {
+      await database.setUpLabels({TrackingTopic.irregularCycle});
+      for (final label in [BuiltInLabel.headache, BuiltInLabel.cramps]) {
+        await database.setLabelEnabled(
+          (await builtIn(label)).id,
+          enabled: false,
+        );
+      }
+      await database.changeTrackingTopics({
+        TrackingTopic.irregularCycle,
+        TrackingTopic.migraine,
+      });
+      expect((await builtIn(BuiltInLabel.headache)).enabled, isTrue);
+      expect((await builtIn(BuiltInLabel.cramps)).enabled, isFalse);
+    });
+
+    test('before the setup it is the setup', () async {
+      await database.changeTrackingTopics({TrackingTopic.migraine});
+      expect(await open(), names(TrackingTopic.migraine.defaults));
+      expect(await database.readTrackingTopics(), {TrackingTopic.migraine});
+    });
+  });
+
+  test('no error shows a label name or a day', () async {
+    await database.setUpLabels({});
+    final label = await custom('secret');
+    final record = DayLabel(day: today, labelId: label.id, severity: 1);
+    Future<void> expectClean(Future<Object?> Function() call) async {
+      Object? error;
+      try {
+        await call();
+      } on Object catch (e) {
+        error = e;
+      }
+      expect(error, isA<DatabaseFailure>());
+      expect('$error', isNot(contains('secret')));
+      expect('$error', isNot(contains('2026')));
+    }
+
+    expect('$record', isNot(contains('2026')));
+    await expectClean(() => database.saveDayLabel(record));
+    // SQLite puts the values into its own error text.
+    await database.customStatement(
+      'CREATE TRIGGER a BEFORE INSERT ON day_labels '
+      "BEGIN SELECT RAISE(ABORT, 'secret 2026'); END",
+    );
+    await database.customStatement(
+      'CREATE TRIGGER b BEFORE UPDATE ON labels '
+      "BEGIN SELECT RAISE(ABORT, 'secret 2026'); END",
+    );
+    await database.customStatement(
+      'CREATE TRIGGER c BEFORE DELETE ON labels '
+      "BEGIN SELECT RAISE(ABORT, 'secret 2026'); END",
+    );
+    await expectClean(
+      () => database.saveDayLabel(DayLabel(day: today, labelId: label.id)),
+    );
+    await expectClean(
+      () => database.updateCustomLabelName(label.id, 'secret 2'),
+    );
+    await expectClean(() => database.setLabelEnabled(label.id, enabled: false));
+    await expectClean(() => database.deleteCustomLabel(label.id));
+    await expectClean(
+      () => database.changeTrackingTopics({TrackingTopic.migraine}),
+    );
+    await database.customStatement('DROP TABLE day_labels');
+    await expectClean(() => database.removeDayLabel(today, label.id));
+    await expectClean(() => database.readDayLabels(today));
+    await expectClean(() => database.readQuickLabels(today));
+  });
+
   group('day records', () {
     test('are written, replaced and removed', () async {
       await database.setUpLabels({});

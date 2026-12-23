@@ -57,3 +57,18 @@ class CustomLabelNameInvalid extends CustomLabelResult {
 class CustomLabelNameTaken extends CustomLabelResult {
   const CustomLabelNameTaken();
 }
+
+/// Result of deleting a custom label.
+sealed class LabelDeletion {
+  const LabelDeletion();
+}
+
+class LabelDeleted extends LabelDeletion {
+  const LabelDeleted();
+}
+
+/// The label is recorded on at least one day, so it can only be closed.
+/// Nothing was written.
+class LabelHasRecords extends LabelDeletion {
+  const LabelHasRecords();
+}

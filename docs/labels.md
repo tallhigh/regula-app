@@ -42,6 +42,18 @@ PCOS, PMDD, Endometriozis ve Migren konuları tek başına seçilince aynı adl�
 
 Kapatılan etiketin geçmiş kayıtları okunur, eski günde düzenlenebilir.
 
+## Konuları sonradan değiştirmek
+
+`changeTrackingTopics(konular)` yeni seçimi saklar.
+
+- Önceden seçili olmayan konunun varsayılan etiketlerinin hepsi açılır.
+- 14 sınırı yalnızca ilk kurulum içindir, burada aşılabilir. Yoksa 14 etiketi açık olan kişi yeni konu seçince hiçbir şey görmezdi.
+- Hiçbir etiket kapanmaz. Bırakılan konunun etiketleri ve bütün kayıtlar olduğu gibi kalır.
+- Aynı seçimle yinelenen çağrı bir şey değiştirmez, elle kapatılan etiket kapalı kalır.
+- Karşılama bitmediyse `setUpLabels` gibi davranır.
+
+Bilinen sınır: etiketi kullanıcının mı kapattığı, yoksa hiç mi açılmadığı saklanmaz. Bu yüzden elle kapatılmış bir etiket, onu içeren yeni bir konu seçilince ya da konu bırakılıp yeniden seçilince açılır.
+
 ## Hızlı üç etiket
 
 1. Bugün dahil son 30 günde kullanılan açık etiketler, en çok günde kullanılandan başlayarak. Eşitlikte ekran sırası geçerlidir: katalog sırası, sonra özel etiketler eklenme sırasıyla.
@@ -59,8 +71,17 @@ Kapalı etiket hiç çıkmaz. Gelecek tarihli kayıt sayılmaz. Üçten az açı
 - Ekranlar `lib/features/labels` içindeki `addCustomLabel` ve `renameCustomLabel` işlevlerini çağırır. Sonuç bir türdür, metni ekran seçer.
 - Sınıra yalnızca `addCustomLabel` bakar. Kapalı özel etiket de sayılır. Yetki düşünce var olanların hepsi çalışmaya devam eder.
 - Yeni ad geçmiş günlerde de görünür.
-- Silme ve sıra değiştirme tasarımda yoktur, yazılmadı.
+- Sıra değiştirme tasarımda yoktur, yazılmadı.
 
-> Karar bekliyor: silme olmadığı için ücretsiz planda üç özel etiketi dolduran kişi bir daha yenisini ekleyemez, yalnızca adını değiştirebilir.
+### Silme
+
+`deleteCustomLabel` yalnızca hiçbir güne yazılmamış özel etiketi siler. Böylece ücretsiz planda sınırda yer açılır. Yetkiye bakmaz, silme her zaman serbesttir.
+
+- Kaydı olan özel etiket silinmez, `LabelHasRecords` döner. Kaç kayıt olduğu söylenmez. Etiket yalnızca kapatılabilir.
+- Son kaydı da kaldırılan etiket yeniden silinebilir.
+- Hazır etiket silinmez. Hazır ya da var olmayan etiket için çağrı `invalidInput` hatasıdır.
+- Denetim ve silme aynı işlemdedir. Aynı anda kayıt yazılırsa ikisinden yalnızca biri olur.
+
+> Kaydı olan özel etiketin silinmesi ayrı bir karardır, tasarımda yoktur.
 
 Etiket adı sağlık verisidir. Loga, hata metnine ve `toString` çıktısına girmez.

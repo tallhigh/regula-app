@@ -49,6 +49,23 @@ void main() {
     expect(await custom(), hasLength(3));
   });
 
+  test('deleting an unused label makes room for a new one', () async {
+    for (final name in ['a', 'b', 'c']) {
+      await add(name);
+    }
+    final [used, unused, _] = await custom();
+    await database.saveDayLabel(DayLabel(day: today, labelId: used.id));
+    expect(await add('d'), isA<CustomLabelLimitReached>());
+
+    expect(await database.deleteCustomLabel(used.id), isA<LabelHasRecords>());
+    expect(await add('d'), isA<CustomLabelLimitReached>());
+
+    expect(await database.deleteCustomLabel(unused.id), isA<LabelDeleted>());
+    expect(await add('d'), isA<CustomLabelSaved>());
+    expect((await custom()).map((l) => l.customName), ['a', 'c', 'd']);
+    expect(await add('e'), isA<CustomLabelLimitReached>());
+  });
+
   test('plus and pro have no limit', () async {
     for (final entitlement in [Entitlement.plus, Entitlement.pro]) {
       for (var i = 0; i < 6; i++) {
