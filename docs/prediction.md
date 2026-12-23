@@ -65,6 +65,43 @@ Aralık başlamadıysa ekran iki sayıyı birlikte gösterir, tek sayı gösterm
 
 **Tahmin kapalı.** Ekranlar `predictIfEnabled` işlevini kullanır. `lib/` içinde motoru doğrudan çağıran kodu bir test bulur. Ayar kapalıyken motor çağrılmaz, sonuç `null` olur. Döngü günü (`cycleDay`) tahmin değildir ve kapalıyken de görünür.
 
+## Regl günleri ve ara kanama
+
+Reglleri gün kayıtları belirler. Kurallar `lib/domain/period_rules.dart` içindedir, kayıtların giriliş sırası sonucu değiştirmez.
+
+- Hafif, Orta ve Yoğun kanama regl günüdür. Elle girilen gün de düzey yazılana kadar regl günüdür.
+- İki regl günü arasında en çok bir kanamasız gün varsa ikisi aynı regldir. Yan yana iki kanamasız gün regli böler. Kayıt olmayan gün ile "yok" yazılan gün burada aynıdır.
+- `Leke` regl başlatmaz. Başlamış regle en çok bir gün arayla katılır, onu uzatır ve iki regli birleştirebilir. Elle girilen günde öbür düzeyler gibi sayılır.
+
+**Ara kanama.** Kullanıcının regl saymadığı kanamadır. Bir eğilim ya da neden anlatmaz, yalnızca kullanıcının seçimini saklar. `DayLog.notPeriod` alanında, `day_logs.not_period` sütununda durur (0 ya da 1, varsayılan 0). 0, kararı kuralların verdiği anlamına gelir.
+
+- Düzey olduğu gibi saklanır. Kurallar o günü "yok" gibi görür: regller, işaretli günlere "yok" yazılmış günlüğün reglleriyle aynıdır.
+- İşaretli gün regl başlatmaz, bitirmez, uzatmaz ve iki regli birleştirmez. Bir reglin tarihleri arasında yalnızca ortadaki tek gün olarak kalabilir. Tek gün regli bölseydi kanamanın devamı yeni döngü başlangıcı sayılır ve aralık kayardı.
+- `Leke` ile işaretli `Leke` aynı değildir. İlki başlamış regli uzatır, ikincisi uzatmaz.
+- Kanama kaydı yoksa ya da "yok" ise işaret de yoktur. `DayLog` onu kendisi kaldırır, tablo da kabul etmez.
+- İşaret konunca ya da kalkınca regller aynı işlemde yeniden kurulur. Bir reglin notu ya da `Tahmine katma` işareti kaybolacaksa veya böyle regller birleşecekse önce onay istenir. Artık bir döngüye uymayan uzun döngü yanıtları silinir.
+- Elle girilen ya da uzatılan regl, işaretli gün yüzünden kısalacak ya da bölünecekse onay istenir. Günler `ConfirmationNeeded.unflaggedDays` içindedir. Onaydan sonra yalnızca işaret kalkar, düzey kalır. Ortadaki tek işaretli gün için onay istenmez, işareti de kalır.
+- Regl silinince ya da kısalınca işaretli günün kaydı değişmez.
+- Motor yalnızca reglleri okur. Bu yüzden ara kanama döngü başlatmaz, uzun döngüyü bölmez ve aralığı değiştirmez.
+- Kanama günü sayılırken ara kanama da `Leke` gibi sayılır.
+
+**Ekranda kullanım.** `saveDayLog` günün bütün kaydını değiştirir. Yalnızca ağrıyı kaydetmek için yeni bir `DayLog` kuran ekran işareti düşürür, o gün de regl olabilir. Ekran saklanan kayıttan başlar ve `copyWith` kullanır:
+
+```dart
+// Ara kanama yazmak
+await diary.saveDayLog(
+  DayLog(day: day, bleeding: Bleeding.light, notPeriod: true),
+);
+// Okumak ve öbür değerleri koruyarak ağrıyı değiştirmek
+final month = await diary.readMonth(day.year, day.month);
+final log = month.dayLogs.where((l) => l.day == day).firstOrNull;
+await diary.saveDayLog((log ?? DayLog(day: day)).copyWith(pain: () => 2));
+```
+
+`copyWith` içinde verilmeyen değer kalır, `() => null` değeri "kayıt yok" yapar.
+
+**Geliştirme cihazları.** Sütun geçiş kodu olmadan eklendi, şema sürümü 1'de kaldı. Daha eski günlük dosyası olan cihazda uygulama verisi silinmelidir.
+
 ## Geriye dönük ölçüm
 
 Veri gerçek kişilerden gelmez. Üç profil tohumlu bir üreteçle üretilir. Her reglin ilk gününde yalnızca o güne kadarki regllerle aralık kurulur, sonra sonraki reglin gerçek başlangıcına bakılır. Oranlar aralık verilen adımlara göredir. Genişlik ilk ve son gün dahil gün sayısıdır.

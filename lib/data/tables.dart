@@ -114,6 +114,7 @@ class LongCycleAnswers extends Table {
 class DayLogs extends Table {
   TextColumn get day => text().map(const DayConverter())();
   IntColumn get bleeding => intEnum<Bleeding>().nullable()();
+  BoolColumn get notPeriod => boolean().withDefault(const Constant(false))();
   IntColumn get pain => integer().nullable()();
   IntColumn get mood => integer().nullable()();
   IntColumn get sleepMinutes => integer().nullable()();
@@ -129,6 +130,8 @@ class DayLogs extends Table {
   List<String> get customConstraints => [
     'CHECK ("day" IS date("day"))',
     'CHECK (bleeding BETWEEN 0 AND 4)',
+    // `ifnull`, because a CHECK that gives null passes.
+    'CHECK (NOT not_period OR ifnull(bleeding, 0) > 0)',
     'CHECK (pain BETWEEN 0 AND 5)',
     'CHECK (mood BETWEEN 1 AND 5)',
     'CHECK (sleep_minutes BETWEEN 0 AND 1440)',

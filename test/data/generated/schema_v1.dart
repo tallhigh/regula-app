@@ -285,6 +285,15 @@ class DayLogs extends Table with TableInfo {
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<int> notPeriod = GeneratedColumn<int>(
+    'not_period',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (not_period IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
   late final GeneratedColumn<int> pain = GeneratedColumn<int>(
     'pain',
     aliasedName,
@@ -321,6 +330,7 @@ class DayLogs extends Table with TableInfo {
   List<GeneratedColumn> get $columns => [
     day,
     bleeding,
+    notPeriod,
     pain,
     mood,
     sleepMinutes,
@@ -350,6 +360,7 @@ class DayLogs extends Table with TableInfo {
     'PRIMARY KEY (day)',
     'CHECK (day IS date(day))',
     'CHECK (bleeding BETWEEN 0 AND 4)',
+    'CHECK (NOT not_period OR ifnull(bleeding, 0) > 0)',
     'CHECK (pain BETWEEN 0 AND 5)',
     'CHECK (mood BETWEEN 1 AND 5)',
     'CHECK (sleep_minutes BETWEEN 0 AND 1440)',

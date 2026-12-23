@@ -739,6 +739,21 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
         type: DriftSqlType.int,
         requiredDuringInsert: false,
       ).withConverter<Bleeding?>($DayLogsTable.$converterbleedingn);
+  static const VerificationMeta _notPeriodMeta = const VerificationMeta(
+    'notPeriod',
+  );
+  @override
+  late final GeneratedColumn<bool> notPeriod = GeneratedColumn<bool>(
+    'not_period',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("not_period" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _painMeta = const VerificationMeta('pain');
   @override
   late final GeneratedColumn<int> pain = GeneratedColumn<int>(
@@ -781,6 +796,7 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
   List<GeneratedColumn> get $columns => [
     day,
     bleeding,
+    notPeriod,
     pain,
     mood,
     sleepMinutes,
@@ -798,6 +814,12 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('not_period')) {
+      context.handle(
+        _notPeriodMeta,
+        notPeriod.isAcceptableOrUnknown(data['not_period']!, _notPeriodMeta),
+      );
+    }
     if (data.containsKey('pain')) {
       context.handle(
         _painMeta,
@@ -846,6 +868,10 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
           data['${effectivePrefix}bleeding'],
         ),
       ),
+      notPeriod: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}not_period'],
+      )!,
       pain: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}pain'],
@@ -882,6 +908,7 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
 class DayLogsCompanion extends UpdateCompanion<DayLog> {
   final Value<Day> day;
   final Value<Bleeding?> bleeding;
+  final Value<bool> notPeriod;
   final Value<int?> pain;
   final Value<int?> mood;
   final Value<int?> sleepMinutes;
@@ -890,6 +917,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   const DayLogsCompanion({
     this.day = const Value.absent(),
     this.bleeding = const Value.absent(),
+    this.notPeriod = const Value.absent(),
     this.pain = const Value.absent(),
     this.mood = const Value.absent(),
     this.sleepMinutes = const Value.absent(),
@@ -899,6 +927,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   DayLogsCompanion.insert({
     required Day day,
     this.bleeding = const Value.absent(),
+    this.notPeriod = const Value.absent(),
     this.pain = const Value.absent(),
     this.mood = const Value.absent(),
     this.sleepMinutes = const Value.absent(),
@@ -908,6 +937,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   static Insertable<DayLog> custom({
     Expression<String>? day,
     Expression<int>? bleeding,
+    Expression<bool>? notPeriod,
     Expression<int>? pain,
     Expression<int>? mood,
     Expression<int>? sleepMinutes,
@@ -917,6 +947,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     return RawValuesInsertable({
       if (day != null) 'day': day,
       if (bleeding != null) 'bleeding': bleeding,
+      if (notPeriod != null) 'not_period': notPeriod,
       if (pain != null) 'pain': pain,
       if (mood != null) 'mood': mood,
       if (sleepMinutes != null) 'sleep_minutes': sleepMinutes,
@@ -928,6 +959,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   DayLogsCompanion copyWith({
     Value<Day>? day,
     Value<Bleeding?>? bleeding,
+    Value<bool>? notPeriod,
     Value<int?>? pain,
     Value<int?>? mood,
     Value<int?>? sleepMinutes,
@@ -937,6 +969,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     return DayLogsCompanion(
       day: day ?? this.day,
       bleeding: bleeding ?? this.bleeding,
+      notPeriod: notPeriod ?? this.notPeriod,
       pain: pain ?? this.pain,
       mood: mood ?? this.mood,
       sleepMinutes: sleepMinutes ?? this.sleepMinutes,
@@ -957,6 +990,9 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
       map['bleeding'] = Variable<int>(
         $DayLogsTable.$converterbleedingn.toSql(bleeding.value),
       );
+    }
+    if (notPeriod.present) {
+      map['not_period'] = Variable<bool>(notPeriod.value);
     }
     if (pain.present) {
       map['pain'] = Variable<int>(pain.value);
@@ -981,6 +1017,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     return (StringBuffer('DayLogsCompanion(')
           ..write('day: $day, ')
           ..write('bleeding: $bleeding, ')
+          ..write('notPeriod: $notPeriod, ')
           ..write('pain: $pain, ')
           ..write('mood: $mood, ')
           ..write('sleepMinutes: $sleepMinutes, ')
@@ -3056,6 +3093,7 @@ typedef $$LongCycleAnswersTableProcessedTableManager =
 typedef $$DayLogsTableCreateCompanionBuilder = DayLogsCompanion Function({
   required Day day,
   Value<Bleeding?> bleeding,
+  Value<bool> notPeriod,
   Value<int?> pain,
   Value<int?> mood,
   Value<int?> sleepMinutes,
@@ -3065,6 +3103,7 @@ typedef $$DayLogsTableCreateCompanionBuilder = DayLogsCompanion Function({
 typedef $$DayLogsTableUpdateCompanionBuilder = DayLogsCompanion Function({
   Value<Day> day,
   Value<Bleeding?> bleeding,
+  Value<bool> notPeriod,
   Value<int?> pain,
   Value<int?> mood,
   Value<int?> sleepMinutes,
@@ -3092,6 +3131,11 @@ class $$DayLogsTableFilterComposer
         column: $table.bleeding,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<bool> get notPeriod => $composableBuilder(
+    column: $table.notPeriod,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<int> get pain => $composableBuilder(
     column: $table.pain,
@@ -3133,6 +3177,11 @@ class $$DayLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get notPeriod => $composableBuilder(
+    column: $table.notPeriod,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get pain => $composableBuilder(
     column: $table.pain,
     builder: (column) => ColumnOrderings(column),
@@ -3168,6 +3217,9 @@ class $$DayLogsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Bleeding?, int> get bleeding =>
       $composableBuilder(column: $table.bleeding, builder: (column) => column);
+
+  GeneratedColumn<bool> get notPeriod =>
+      $composableBuilder(column: $table.notPeriod, builder: (column) => column);
 
   GeneratedColumn<int> get pain =>
       $composableBuilder(column: $table.pain, builder: (column) => column);
@@ -3214,6 +3266,7 @@ class $$DayLogsTableTableManager
               ({
                 Value<Day> day = const Value.absent(),
                 Value<Bleeding?> bleeding = const Value.absent(),
+                Value<bool> notPeriod = const Value.absent(),
                 Value<int?> pain = const Value.absent(),
                 Value<int?> mood = const Value.absent(),
                 Value<int?> sleepMinutes = const Value.absent(),
@@ -3222,6 +3275,7 @@ class $$DayLogsTableTableManager
               }) => DayLogsCompanion(
                 day: day,
                 bleeding: bleeding,
+                notPeriod: notPeriod,
                 pain: pain,
                 mood: mood,
                 sleepMinutes: sleepMinutes,
@@ -3232,6 +3286,7 @@ class $$DayLogsTableTableManager
               ({
                 required Day day,
                 Value<Bleeding?> bleeding = const Value.absent(),
+                Value<bool> notPeriod = const Value.absent(),
                 Value<int?> pain = const Value.absent(),
                 Value<int?> mood = const Value.absent(),
                 Value<int?> sleepMinutes = const Value.absent(),
@@ -3240,6 +3295,7 @@ class $$DayLogsTableTableManager
               }) => DayLogsCompanion.insert(
                 day: day,
                 bleeding: bleeding,
+                notPeriod: notPeriod,
                 pain: pain,
                 mood: mood,
                 sleepMinutes: sleepMinutes,
