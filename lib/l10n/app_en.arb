@@ -13,5 +13,81 @@
         "format": "decimalPattern"
       }
     }
+  },
+  "rulerRunning": "Day {day} of the cycle, {bleedingDays, plural, =0{no bleeding recorded} one{{bleedingDays} day of bleeding} other{{bleedingDays} days of bleeding}}.",
+  "@rulerRunning": {
+    "description": "Screen reader sentence for the cycle ruler drawing. The current cycle, without an expected range. day is today's day number in the cycle, counted from 1.",
+    "placeholders": {
+      "day": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "29"
+      },
+      "bleedingDays": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      }
+    }
+  },
+  "rulerRunningExpected": "Day {day} of the cycle, {bleedingDays, plural, =0{no bleeding recorded} one{{bleedingDays} day of bleeding} other{{bleedingDays} days of bleeding}}, next period expected between day {startDay} and day {endDay}.",
+  "@rulerRunningExpected": {
+    "description": "Screen reader sentence for the cycle ruler drawing. The current cycle, with the range of cycle days in which the next period may start. Always a range, never a single day. Do not use words for late or abnormal.",
+    "placeholders": {
+      "day": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "29"
+      },
+      "bleedingDays": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      },
+      "startDay": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "35"
+      },
+      "endDay": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "42"
+      }
+    }
+  },
+  "rulerFinished": "Cycle length {length}, {bleedingDays, plural, =0{no bleeding recorded} one{{bleedingDays} day of bleeding} other{{bleedingDays} days of bleeding}}.",
+  "@rulerFinished": {
+    "description": "Screen reader sentence for the cycle ruler drawing. A finished cycle. length is the text of dayCount.",
+    "placeholders": {
+      "length": {
+        "type": "String",
+        "example": "38 days"
+      },
+      "bleedingDays": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      }
+    }
+  },
+  "rulerFinishedFrom": "Cycle started {startDate}, length {length}, {bleedingDays, plural, =0{no bleeding recorded} one{{bleedingDays} day of bleeding} other{{bleedingDays} days of bleeding}}.",
+  "@rulerFinishedFrom": {
+    "description": "Screen reader sentence for the cycle ruler drawing. A finished cycle in a list of cycles. startDate is the formatted date of its first day. length is the text of dayCount.",
+    "placeholders": {
+      "startDate": {
+        "type": "String",
+        "example": "Oct 17"
+      },
+      "length": {
+        "type": "String",
+        "example": "38 days"
+      },
+      "bleedingDays": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      }
+    }
   }
 }

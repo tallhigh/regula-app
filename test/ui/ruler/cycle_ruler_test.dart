@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/core/app_locales.dart';
+import 'package:regula/core/regional_format.dart';
 import 'package:regula/domain/ruler/ruler_data.dart';
+import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/ruler/cycle_ruler.dart';
 import 'package:regula/ui/ruler/cycle_ruler_stack.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
@@ -22,10 +25,6 @@ CycleRulerData _main() => CycleRulerData(
   today: 29,
   expectedRange: const RulerExpectedRange(35, 42),
 );
-
-String _sentence(CycleRulerSummary s) =>
-    'day ${s.today}, ${s.bleedingDays} days of bleeding, '
-    'expected ${s.expectedRange?.startDay} to ${s.expectedRange?.endDay}';
 
 String _arabicDigits(int day) =>
     String.fromCharCodes('$day'.codeUnits.map((digit) => digit - 0x30 + 0x660));
@@ -53,7 +52,6 @@ CycleRulerStack _stack({bool arabic = false}) => CycleRulerStack(
         ),
         leading: arabic ? arabicStart : latin,
         trailing: arabic ? _arabicDigits(days) : '$days',
-        semanticsLabel: (s) => '$latin, ${s.dayCount}',
       ),
   ],
 );
@@ -66,7 +64,6 @@ Widget _narrow() => SizedBox(
       for (final days in [15, 28, 45, 60, 61, 90, 120])
         CycleRuler(
           data: CycleRulerData(dayCount: days, bleeding: _bleeding),
-          semanticsLabel: _sentence,
         ),
     ],
   ),
@@ -81,6 +78,7 @@ Future<void> _pump(
   double textScale = 1,
   double left = 20,
   double right = 20,
+  Locale? locale,
 }) async {
   final data = theme ?? RegulaTheme.light;
   useGoldenDevice(
@@ -93,6 +91,9 @@ Future<void> _pump(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: data,
+      locale: locale ?? Locale(rtl ? 'ar' : 'tr'),
+      supportedLocales: AppLocales.supported,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Directionality(
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
         child: Builder(
@@ -129,7 +130,6 @@ void main() {
         tester,
         CycleRuler(
           data: _main(),
-          semanticsLabel: _sentence,
           formatDay: rtl ? _arabicDigits : (day) => '$day',
         ),
         top: 216,
@@ -166,14 +166,11 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: RegulaTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Builder(
           builder: (context) => Material(
             color: context.colors.bg,
-            child: CycleRuler(
-              data: _main(),
-              semanticsLabel: _sentence,
-              height: 190,
-            ),
+            child: CycleRuler(data: _main(), height: 190),
           ),
         ),
       ),
@@ -192,44 +189,145 @@ void main() {
     );
   });
 
-  testWidgets('screen reader gets one sentence from the summary', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pump(
-      tester,
-      CycleRuler(data: _main(), semanticsLabel: _sentence),
-      top: 216,
+  group('screen reader sentence', () {
+    CycleRulerData running({
+      List<RulerBleeding?> bleeding = _bleeding,
+      RulerExpectedRange? range = const RulerExpectedRange(35, 42),
+    }) => CycleRulerData(
+      dayCount: 42,
+      bleeding: bleeding,
+      today: 29,
+      expectedRange: range,
     );
 
-    expect(
-      tester.getSemantics(find.byType(CycleRuler)),
-      matchesSemantics(
-        label: 'day 29, 5 days of bleeding, expected 35 to 42',
-        isImage: true,
+    final sentences = <String, (CycleRulerData, String, String)>{
+      'full summary': (
+        running(),
+        'Day 29 of the cycle, 5 days of bleeding, '
+            'next period expected between day 35 and day 42.',
+        'Döngünün 29. günü, 5 gün kanama, '
+            'beklenen aralık 35. ile 42. gün arası.',
       ),
-    );
-    handle.dispose();
-  });
+      'one day of bleeding': (
+        running(bleeding: [RulerBleeding.light]),
+        'Day 29 of the cycle, 1 day of bleeding, '
+            'next period expected between day 35 and day 42.',
+        'Döngünün 29. günü, 1 gün kanama, '
+            'beklenen aralık 35. ile 42. gün arası.',
+      ),
+      'no bleeding record': (
+        running(bleeding: []),
+        'Day 29 of the cycle, no bleeding recorded, '
+            'next period expected between day 35 and day 42.',
+        'Döngünün 29. günü, kanama kaydı yok, '
+            'beklenen aralık 35. ile 42. gün arası.',
+      ),
+      'no expected range': (
+        running(range: null),
+        'Day 29 of the cycle, 5 days of bleeding.',
+        'Döngünün 29. günü, 5 gün kanama.',
+      ),
+      'no bleeding record and no expected range': (
+        running(bleeding: [], range: null),
+        'Day 29 of the cycle, no bleeding recorded.',
+        'Döngünün 29. günü, kanama kaydı yok.',
+      ),
+      'finished cycle': (
+        CycleRulerData(dayCount: 38, bleeding: _bleeding),
+        'Cycle length 38 days, 5 days of bleeding.',
+        'Döngü uzunluğu 38 gün, 5 gün kanama.',
+      ),
+      'finished cycle without a bleeding record': (
+        CycleRulerData(dayCount: 1),
+        'Cycle length 1 day, no bleeding recorded.',
+        'Döngü uzunluğu 1 gün, kanama kaydı yok.',
+      ),
+    };
 
-  testWidgets('a stack row is read once', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester, _stack(), top: 204);
+    for (final MapEntry(key: name, value: (data, en, tr))
+        in sentences.entries) {
+      for (final (language, sentence) in [('en', en), ('tr', tr)]) {
+        testWidgets('$name, $language', (tester) async {
+          final handle = tester.ensureSemantics();
+          await _pump(
+            tester,
+            CycleRuler(data: data),
+            top: 216,
+            locale: Locale(language),
+          );
+          expect(
+            tester.getSemantics(find.byType(CycleRuler)),
+            matchesSemantics(label: sentence, isImage: true),
+          );
+          handle.dispose();
+        });
+      }
+    }
 
-    expect(find.bySemanticsLabel('17 Eki, 38'), findsOneWidget);
-    expect(find.bySemanticsLabel('17 Eki'), findsNothing);
-    handle.dispose();
+    for (final (language, sentence) in [
+      ('en', 'Cycle started Oct 17, length 38 days, 5 days of bleeding.'),
+      ('tr', 'Döngü başlangıcı 17 Eki, uzunluğu 38 gün, 5 gün kanama.'),
+    ]) {
+      testWidgets('a stack row is read once, $language', (tester) async {
+        final handle = tester.ensureSemantics();
+        final locale = Locale(language);
+        final format = RegionalFormat(language: locale);
+        await _pump(
+          tester,
+          CycleRulerStack(
+            rows: [
+              CycleRulerRow(
+                data: CycleRulerData(dayCount: 38, bleeding: _bleeding),
+                leading: format.dayMonth(10, 17),
+                trailing: format.number(38),
+              ),
+            ],
+          ),
+          top: 204,
+          locale: locale,
+        );
+        expect(
+          tester.getSemantics(find.byType(CycleRuler)),
+          matchesSemantics(label: sentence, isImage: true),
+        );
+        expect(find.bySemanticsLabel(format.dayMonth(10, 17)), findsNothing);
+        expect(find.bySemanticsLabel('38'), findsNothing);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('Arabic falls back to English, right to left', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, CycleRuler(data: _main()), top: 216, rtl: true);
+      expect(
+        tester.getSemantics(find.byType(CycleRuler)),
+        matchesSemantics(
+          label:
+              'Day 29 of the cycle, 5 days of bleeding, '
+              'next period expected between day 35 and day 42.',
+          isImage: true,
+          textDirection: TextDirection.rtl,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the caller can replace it', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        CycleRuler(data: _main(), semanticsLabel: (s) => 'day ${s.today}'),
+        top: 216,
+      );
+      expect(find.bySemanticsLabel('day 29'), findsOneWidget);
+      handle.dispose();
+    });
   });
 
   testWidgets('larger text makes room without shrinking the ruler', (
     tester,
   ) async {
-    await _pump(
-      tester,
-      CycleRuler(data: _main(), semanticsLabel: _sentence),
-      top: 216,
-      textScale: 2,
-    );
+    await _pump(tester, CycleRuler(data: _main()), top: 216, textScale: 2);
     expect(tester.getSize(find.byType(CycleRuler)), const Size(350, 120));
   });
 }

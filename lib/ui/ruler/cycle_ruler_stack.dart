@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:regula/domain/ruler/ruler_data.dart';
+import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/ruler/cycle_ruler.dart';
+import 'package:regula/ui/ruler/ruler_sentence.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
@@ -13,20 +15,22 @@ class CycleRulerRow {
     required this.data,
     required this.leading,
     required this.trailing,
-    required this.semanticsLabel,
+    this.semanticsLabel,
   });
 
   final CycleRulerData data;
 
-  /// Short text before the ruler, such as the start date.
+  /// Start date of the cycle, formatted by the caller. Also part of the
+  /// screen reader sentence.
   final String leading;
 
-  /// Short text after the ruler, such as the cycle length.
+  /// Cycle length, formatted by the caller.
   final String trailing;
 
   /// Describes the whole row. [leading] and [trailing] are not read out, so
-  /// the sentence has to include what they say.
-  final RulerSemanticsLabel semanticsLabel;
+  /// the sentence has to include what they say. Defaults to [rulerSentence]
+  /// with [leading] as the start date, which needs a finished cycle.
+  final RulerSemanticsLabel? semanticsLabel;
 }
 
 /// Cycles under each other. The longest one fills the width and all rows share
@@ -75,7 +79,13 @@ class CycleRulerStack extends StatelessWidget {
                 padding: EdgeInsets.only(top: gapAbove(i)),
                 child: CycleRuler(
                   data: row.data,
-                  semanticsLabel: row.semanticsLabel,
+                  semanticsLabel:
+                      row.semanticsLabel ??
+                      (summary) => rulerSentence(
+                        AppLocalizations.of(context),
+                        summary,
+                        startDate: row.leading,
+                      ),
                   height: _rulerHeight,
                   scaleDays: longest,
                   showDayNumbers: false,

@@ -1,11 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:regula/domain/ruler/ruler_data.dart';
 import 'package:regula/domain/ruler/ruler_geometry.dart';
+import 'package:regula/l10n/generated/app_localizations.dart';
+import 'package:regula/ui/ruler/ruler_sentence.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-/// Builds the screen reader sentence for a ruler. The text comes from the
-/// translations of the caller.
+/// Builds a screen reader sentence that replaces [rulerSentence].
 typedef RulerSemanticsLabel = String Function(CycleRulerSummary summary);
 
 /// Writes a day number with the digits of the locale.
@@ -20,7 +21,7 @@ String _latinDigits(int day) => '$day';
 class CycleRuler extends StatelessWidget {
   const CycleRuler({
     required this.data,
-    required this.semanticsLabel,
+    this.semanticsLabel,
     this.height = 108,
     this.scaleDays,
     this.showDayNumbers = true,
@@ -29,7 +30,9 @@ class CycleRuler extends StatelessWidget {
   });
 
   final CycleRulerData data;
-  final RulerSemanticsLabel semanticsLabel;
+
+  /// Defaults to [rulerSentence].
+  final RulerSemanticsLabel? semanticsLabel;
 
   /// Height at the default text size. Larger text adds the room its day
   /// numbers need, the ruler itself keeps its size.
@@ -50,7 +53,9 @@ class CycleRuler extends StatelessWidget {
     return Semantics(
       container: true,
       image: true,
-      label: semanticsLabel(data.summary),
+      label:
+          semanticsLabel?.call(data.summary) ??
+          rulerSentence(AppLocalizations.of(context), data.summary),
       child: SizedBox(
         width: double.infinity,
         height: height + extra,
