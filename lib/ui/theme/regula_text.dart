@@ -51,6 +51,16 @@ abstract final class RegulaText {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
+  /// The value of a stepper, for example a sleep duration in `Log`.
+  static const TextStyle value = TextStyle(
+    fontFamily: RegulaFonts.sans,
+    fontFamilyFallback: RegulaFonts.fallback,
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
   /// Section heading, large.
   static const TextStyle sectionLarge = TextStyle(
     fontFamily: RegulaFonts.sans,

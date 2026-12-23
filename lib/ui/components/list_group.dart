@@ -1,0 +1,177 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:regula/ui/components/component_text.dart';
+import 'package:regula/ui/components/regula_switch.dart';
+import 'package:regula/ui/theme/regula_colors.dart';
+import 'package:regula/ui/theme/regula_metrics.dart';
+import 'package:regula/ui/theme/regula_text.dart';
+
+/// Rows on one card, with an optional heading above it.
+class RegulaListGroup extends StatelessWidget {
+  const RegulaListGroup({required this.children, this.title, super.key});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: RegulaSpace.x8,
+      children: [
+        if (title case final title?)
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: RegulaText.note.tinted(
+                colors.sub,
+                weight: FontWeight.w600,
+              ),
+            ),
+          ),
+        Material(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(RegulaRadius.card),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: RegulaSpace.x4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, child) in children.indexed) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: RegulaSpace.x16,
+                      endIndent: RegulaSpace.x16,
+                      color: colors.line,
+                    ),
+                  child,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A row of a [RegulaListGroup]. Read as one item, as a button with [onTap].
+class RegulaListRow extends StatelessWidget {
+  const RegulaListRow({
+    required this.title,
+    this.subtitle,
+    this.value,
+    this.trailing,
+    this.onTap,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+
+  /// The current setting, at the end of the row. Moves below the title when
+  /// both do not fit.
+  final String? value;
+
+  /// An icon or a switch after the text.
+  final Widget? trailing;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: RegulaSpace.x16,
+                vertical: RegulaSpace.x8,
+              ),
+              child: Row(
+                spacing: 14,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 14,
+                      runSpacing: 2,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 2,
+                          children: [
+                            Text(
+                              title,
+                              style: RegulaText.body.tinted(
+                                colors.ink,
+                                weight: FontWeight.w500,
+                              ),
+                            ),
+                            if (subtitle case final subtitle?)
+                              Text(
+                                subtitle,
+                                style: RegulaText.note.tinted(colors.sub),
+                              ),
+                          ],
+                        ),
+                        if (value case final value?)
+                          Text(
+                            value,
+                            style: RegulaText.bodySmall.tinted(colors.sub),
+                          ),
+                      ],
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row with a switch. The screen reader reads both as one switch.
+class RegulaSwitchRow extends StatelessWidget {
+  const RegulaSwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return RegulaListRow(
+      title: title,
+      subtitle: subtitle,
+      trailing: RegulaSwitch(
+        semanticLabel: null,
+        value: value,
+        onChanged: onChanged,
+      ),
+    );
+  }
+}
