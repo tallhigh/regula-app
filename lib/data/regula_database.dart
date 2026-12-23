@@ -154,17 +154,21 @@ class RegulaDatabase extends _$RegulaDatabase {
   ///
   /// A record without any value is removed: the day is "not recorded". A mark
   /// set by [addPeriod] stays, so such a day is a period day again.
+  ///
+  /// Every value of the day is replaced, also [DayLog.notPeriod]. To change one
+  /// value, save a [DayLog.copyWith] of the stored record.
   Future<PeriodResult> saveDayLog(DayLog log, {bool confirmed = false}) =>
       _changePeriods(
         changed: DayRange(log.day, log.day),
-        levels: {log.day: log.bleeding},
+        levels: {log.day: log.periodLevel},
         confirmed: confirmed,
         write: () => _writeDayLog(log),
       );
 
   /// Enters a period by hand. No bleeding level is made up for its days.
   ///
-  /// See [planEntries] for what happens to earlier entries in the range.
+  /// See [planEntries] for what happens to earlier entries in the range. A day
+  /// with [DayLog.notPeriod] that would cut the range loses only that mark.
   Future<PeriodResult> addPeriod(Day start, Day end, {bool confirmed = false}) {
     final range = DayRange(start, end);
     return _changePeriods(
@@ -207,7 +211,8 @@ class RegulaDatabase extends _$RegulaDatabase {
   });
 
   /// Removes a period: its entries, with marks that a "none" hides, and the
-  /// bleeding levels of its days. All other values of those days stay.
+  /// bleeding levels of its days. All other values of those days stay, and so
+  /// does bleeding with [DayLog.notPeriod].
   Future<PeriodResult> deletePeriod(int id, {bool confirmed = false}) =>
       _run(() async {
         final old = await _period(id);
@@ -290,7 +295,7 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   static bool _bled(Bleeding? level) => level != null && level != Bleeding.none;
 
-  /// Days recorded as "none" that would cut the entered [range] short or in
+  /// Days that count as "none" and would cut the entered [range] short or in
   /// two. A single one inside the range does not.
   static List<Day> _nonesAgainst(DayRange range, Map<Day, Bleeding> bleeding) {
     bool none(Day day) => bleeding[day] == Bleeding.none;
@@ -308,7 +313,10 @@ class RegulaDatabase extends _$RegulaDatabase {
   /// Applies one change to the day records and brings the periods in line.
   ///
   /// Returns [ConfirmationNeeded] before the first write if a note, an
-  /// exclusion or a recorded level would be lost and [confirmed] is false.
+  /// exclusion, a recorded level or a [DayLog.notPeriod] would be lost and
+  /// [confirmed] is false.
+  ///
+  /// [levels] and the map given to [clear] hold [DayLog.periodLevel].
   ///
   /// In [added] only days that need a mark to form the period get one.
   Future<PeriodResult> _changePeriods({
@@ -325,13 +333,26 @@ class RegulaDatabase extends _$RegulaDatabase {
         (added != null && added.end < added.start)) {
       throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
     }
-    final (:range, :bleeding, :marked) = await _recordsAround(changed);
+    final (:range, :bleeding, :notPeriod, :marked) = await _recordsAround(
+      changed,
+    );
 
-    final cleared = clear?.call(bleeding) ?? const <Day>[];
+    final contradicting = clear?.call(bleeding) ?? const <Day>[];
+    final cleared = [
+      for (final day in contradicting)
+        if (!notPeriod.containsKey(day)) day,
+    ];
+    final unflagged = [
+      for (final day in contradicting)
+        if (notPeriod.containsKey(day)) day,
+    ];
     for (final MapEntry(key: day, value: level) in levels.entries) {
       level == null ? bleeding.remove(day) : bleeding[day] = level;
     }
     cleared.forEach(bleeding.remove);
+    for (final day in unflagged) {
+      bleeding[day] = notPeriod[day]!;
+    }
     final newMarks = [
       for (final day in added?.days ?? const <Day>[])
         if (bleeding[day] == null ||
@@ -364,17 +385,23 @@ class RegulaDatabase extends _$RegulaDatabase {
       stored,
       periodRanges(bleeding: bleeding, marked: marked),
     );
-    if (!confirmed && (plan.losesDetails || cleared.isNotEmpty)) {
+    if (!confirmed && (plan.losesDetails || contradicting.isNotEmpty)) {
       return ConfirmationNeeded(
         removed: plan.removed,
         merged: plan.merged,
         clearedDays: cleared,
+        unflaggedDays: unflagged,
       );
     }
 
     await write?.call();
     for (final day in cleared) {
       await _clearBleeding(day);
+    }
+    for (final day in unflagged) {
+      await (update(dayLogs)..where((t) => t.day.equalsValue(day))).write(
+        const DayLogsCompanion(notPeriod: Value(false)),
+      );
     }
     if (entryPlan != null) await _applyEntryPlan(entryPlan);
     if (edited != null) await _writePeriod(edited);
@@ -385,7 +412,17 @@ class RegulaDatabase extends _$RegulaDatabase {
   });
 
   /// The records of all days that can matter for a change in [changed].
-  Future<({DayRange range, Map<Day, Bleeding> bleeding, Set<Day> marked})>
+  ///
+  /// `bleeding` holds [DayLog.periodLevel], `notPeriod` the recorded levels of
+  /// the days with [DayLog.notPeriod].
+  Future<
+    ({
+      DayRange range,
+      Map<Day, Bleeding> bleeding,
+      Map<Day, Bleeding> notPeriod,
+      Set<Day> marked,
+    })
+  >
   _recordsAround(DayRange changed) async {
     for (var margin = 32; ; margin *= 2) {
       final loaded = DayRange(
@@ -394,16 +431,20 @@ class RegulaDatabase extends _$RegulaDatabase {
       );
       final logs =
           await (selectOnly(dayLogs)
-                ..addColumns([dayLogs.day, dayLogs.bleeding])
+                ..addColumns([dayLogs.day, dayLogs.bleeding, dayLogs.notPeriod])
                 ..where(
                   dayLogs.bleeding.isNotNull() & _within(dayLogs.day, loaded),
                 ))
               .get();
-      final bleeding = {
-        for (final row in logs)
-          row.readWithConverter(dayLogs.day)!:
-              Bleeding.values[row.read(dayLogs.bleeding)!],
-      };
+      final bleeding = <Day, Bleeding>{};
+      final notPeriod = <Day, Bleeding>{};
+      for (final row in logs) {
+        final day = row.readWithConverter(dayLogs.day)!;
+        final level = Bleeding.values[row.read(dayLogs.bleeding)!];
+        final flagged = row.read(dayLogs.notPeriod)!;
+        bleeding[day] = flagged ? Bleeding.none : level;
+        if (flagged) notPeriod[day] = level;
+      }
       final marked = await _marksIn(loaded);
       final range = connectedRange(
         changed,
@@ -415,6 +456,7 @@ class RegulaDatabase extends _$RegulaDatabase {
         return (
           range: range,
           bleeding: bleeding..removeWhere((day, _) => !range.contains(day)),
+          notPeriod: notPeriod,
           marked: marked..removeWhere((day) => !range.contains(day)),
         );
       }

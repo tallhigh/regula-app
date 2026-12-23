@@ -107,6 +107,10 @@ class DayLog {
   /// Always false on a day without bleeding, whatever was passed in.
   final bool notPeriod;
 
+  /// The level that the period rules see. Bleeding that is not a period is
+  /// like "none" for them.
+  Bleeding? get periodLevel => notPeriod ? Bleeding.none : bleeding;
+
   /// 0 (none) to 5.
   final int? pain;
 
