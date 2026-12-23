@@ -296,4 +296,112 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get labelIntenseExercise => pseudo(super.labelIntenseExercise);
+
+  @override
+  String get mainNavigation => pseudo(super.mainNavigation);
+
+  @override
+  String get tabToday => pseudo(super.tabToday);
+
+  @override
+  String get tabCalendar => pseudo(super.tabCalendar);
+
+  @override
+  String get tabPatterns => pseudo(super.tabPatterns);
+
+  @override
+  String get tabGuides => pseudo(super.tabGuides);
+
+  @override
+  String get tabSettings => pseudo(super.tabSettings);
+
+  @override
+  String get screenLog => pseudo(super.screenLog);
+
+  @override
+  String get screenPeriodNew => pseudo(super.screenPeriodNew);
+
+  @override
+  String get screenPeriodEdit => pseudo(super.screenPeriodEdit);
+
+  @override
+  String get screenPaywall => pseudo(super.screenPaywall);
+
+  @override
+  String get screenLabels => pseudo(super.screenLabels);
+
+  @override
+  String get screenReport => pseudo(super.screenReport);
+
+  @override
+  String get screenReportPreview => pseudo(super.screenReportPreview);
+
+  @override
+  String get screenPatternDetail => pseudo(super.screenPatternDetail);
+
+  @override
+  String get screenArticle => pseudo(super.screenArticle);
+
+  @override
+  String get screenTrackedTopics => pseudo(super.screenTrackedTopics);
+
+  @override
+  String get screenReminder => pseudo(super.screenReminder);
+
+  @override
+  String get screenLanguage => pseudo(super.screenLanguage);
+
+  @override
+  String get screenAppearance => pseudo(super.screenAppearance);
+
+  @override
+  String get screenWeekStart => pseudo(super.screenWeekStart);
+
+  @override
+  String get screenSources => pseudo(super.screenSources);
+
+  @override
+  String get screenPrivacyPolicy => pseudo(super.screenPrivacyPolicy);
+
+  @override
+  String get screenReportProblem => pseudo(super.screenReportProblem);
+
+  @override
+  String get screenPrivacy => pseudo(super.screenPrivacy);
+
+  @override
+  String get screenAppLock => pseudo(super.screenAppLock);
+
+  @override
+  String get screenOtherPin => pseudo(super.screenOtherPin);
+
+  @override
+  String get screenLockTimeout => pseudo(super.screenLockTimeout);
+
+  @override
+  String get screenBackup => pseudo(super.screenBackup);
+
+  @override
+  String get screenRestore => pseudo(super.screenRestore);
+
+  @override
+  String get screenCsvExport => pseudo(super.screenCsvExport);
+
+  @override
+  String get screenAutoDelete => pseudo(super.screenAutoDelete);
+
+  @override
+  String get screenDeleteAll => pseudo(super.screenDeleteAll);
+
+  @override
+  String get screenWelcome => pseudo(super.screenWelcome);
+
+  @override
+  String get screenWelcomeTopics => pseudo(super.screenWelcomeTopics);
+
+  @override
+  String get screenWelcomeLastPeriod => pseudo(super.screenWelcomeLastPeriod);
+
+  @override
+  String get screenWelcomeLock => pseudo(super.screenWelcomeLock);
 }

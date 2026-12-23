@@ -472,5 +472,149 @@
   "labelIntenseExercise": "Intense exercise",
   "@labelIntenseExercise": {
     "description": "Built-in label the user can record on a day. Short and neutral."
+  },
+  "mainNavigation": "Main navigation",
+  "@mainNavigation": {
+    "description": "Screen reader name of the tab bar."
+  },
+  "tabToday": "Today",
+  "@tabToday": {
+    "description": "Tab and screen title. Short, it stands below an icon."
+  },
+  "tabCalendar": "Calendar",
+  "@tabCalendar": {
+    "description": "Tab and screen title. Short, it stands below an icon."
+  },
+  "tabPatterns": "Patterns",
+  "@tabPatterns": {
+    "description": "Tab and screen title. Short, it stands below an icon."
+  },
+  "tabGuides": "Guides",
+  "@tabGuides": {
+    "description": "Tab and screen title. Short, it stands below an icon."
+  },
+  "tabSettings": "Settings",
+  "@tabSettings": {
+    "description": "Tab and screen title. Short, it stands below an icon."
+  },
+  "screenLog": "Daily log",
+  "@screenLog": {
+    "description": "Title of the screen for the records of one day."
+  },
+  "screenPeriodNew": "Add period",
+  "@screenPeriodNew": {
+    "description": "Title of the screen that adds a period."
+  },
+  "screenPeriodEdit": "Edit period",
+  "@screenPeriodEdit": {
+    "description": "Title of the screen that changes a recorded period."
+  },
+  "screenPaywall": "Plus and Pro",
+  "@screenPaywall": {
+    "description": "Title of the screen about the paid plans. Plus and Pro are names."
+  },
+  "screenLabels": "Labels",
+  "@screenLabels": {
+    "description": "Title of the screen where the labels for a day are chosen."
+  },
+  "screenReport": "Doctor report",
+  "@screenReport": {
+    "description": "Title of the screen that prepares a PDF for a doctor."
+  },
+  "screenReportPreview": "Report preview",
+  "@screenReportPreview": {
+    "description": "Title of the screen that shows the PDF before it is shared."
+  },
+  "screenPatternDetail": "Pattern details",
+  "@screenPatternDetail": {
+    "description": "Title of the screen about one pattern."
+  },
+  "screenArticle": "Guide article",
+  "@screenArticle": {
+    "description": "Title of the screen with one article of the guides."
+  },
+  "screenTrackedTopics": "What I track",
+  "@screenTrackedTopics": {
+    "description": "Title of the settings screen for the tracked topics."
+  },
+  "screenReminder": "Daily reminder",
+  "@screenReminder": {
+    "description": "Title of the settings screen for the daily reminder."
+  },
+  "screenLanguage": "Language",
+  "@screenLanguage": {
+    "description": "Title of the settings screen for the app language."
+  },
+  "screenAppearance": "Appearance",
+  "@screenAppearance": {
+    "description": "Title of the settings screen for light and dark mode."
+  },
+  "screenWeekStart": "First day of the week",
+  "@screenWeekStart": {
+    "description": "Title of the settings screen for the first day of the week."
+  },
+  "screenSources": "Sources and medical notice",
+  "@screenSources": {
+    "description": "Title of the screen with the sources of the health texts."
+  },
+  "screenPrivacyPolicy": "Privacy policy",
+  "@screenPrivacyPolicy": {
+    "description": "Title of the screen with the privacy policy."
+  },
+  "screenReportProblem": "Report a problem",
+  "@screenReportProblem": {
+    "description": "Title of the screen that prepares a problem report."
+  },
+  "screenPrivacy": "Privacy and data",
+  "@screenPrivacy": {
+    "description": "Title of the screen for lock, backup and deletion."
+  },
+  "screenAppLock": "App lock",
+  "@screenAppLock": {
+    "description": "Title of the screen for the PIN and biometrics."
+  },
+  "screenOtherPin": "Decoy PIN",
+  "@screenOtherPin": {
+    "description": "Title of the screen for a second PIN that opens a separate diary."
+  },
+  "screenLockTimeout": "Lock after",
+  "@screenLockTimeout": {
+    "description": "Title of the screen that sets how long after leaving the app locks."
+  },
+  "screenBackup": "Create a backup file",
+  "@screenBackup": {
+    "description": "Title of the screen that writes an encrypted backup."
+  },
+  "screenRestore": "Restore from a backup",
+  "@screenRestore": {
+    "description": "Title of the screen that reads a backup file."
+  },
+  "screenCsvExport": "Export as CSV",
+  "@screenCsvExport": {
+    "description": "Title of the screen that writes the records as a CSV file."
+  },
+  "screenAutoDelete": "Delete old records automatically",
+  "@screenAutoDelete": {
+    "description": "Title of the screen that sets when old records are deleted."
+  },
+  "screenDeleteAll": "Delete all data",
+  "@screenDeleteAll": {
+    "description": "Title of the screen that deletes the diary."
+  },
+  "screenWelcome": "Welcome",
+  "@screenWelcome": {
+    "description": "Title of the first step of the introduction."
+  },
+  "screenWelcomeTopics": "Tracking topics",
+  "@screenWelcomeTopics": {
+    "description": "Title of the introduction step where topics are chosen."
+  },
+  "screenWelcomeLastPeriod": "Last period",
+  "@screenWelcomeLastPeriod": {
+    "description": "Title of the introduction step about the last period."
+  },
+  "screenWelcomeLock": "Lock",
+  "@screenWelcomeLock": {
+    "description": "Title of the introduction step that sets a PIN."
   }
 }
