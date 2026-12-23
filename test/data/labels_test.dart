@@ -27,7 +27,12 @@ void main() {
 
   Future<Label> custom(String name, [LabelKind kind = LabelKind.presence]) =>
       database
-          .insertCustomLabel(name, kind)
+          .insertCustomLabel(
+            name,
+            kind,
+            maxCustom: null,
+            reservedNames: const [],
+          )
           .then((result) => (result as CustomLabelSaved).label);
 
   Future<List<(int, String?, String?, bool, int)>> snapshot() async => [
@@ -162,18 +167,36 @@ void main() {
         ('a' * 31, LabelNameProblem.tooLong),
       ]) {
         for (final result in [
-          await database.insertCustomLabel(name, LabelKind.presence),
-          await database.updateCustomLabelName(other.id, name),
+          await database.insertCustomLabel(
+            name,
+            LabelKind.presence,
+            maxCustom: null,
+            reservedNames: const [],
+          ),
+          await database.updateCustomLabelName(
+            other.id,
+            name,
+            reservedNames: const [],
+          ),
         ]) {
           expect((result as CustomLabelNameInvalid).problem, problem);
         }
       }
       expect(
-        await database.insertCustomLabel(' IŞIK', LabelKind.severity),
+        await database.insertCustomLabel(
+          ' IŞIK',
+          LabelKind.severity,
+          maxCustom: null,
+          reservedNames: const [],
+        ),
         isA<CustomLabelNameTaken>(),
       );
       expect(
-        await database.updateCustomLabelName(other.id, 'ışık'),
+        await database.updateCustomLabelName(
+          other.id,
+          'ışık',
+          reservedNames: const [],
+        ),
         isA<CustomLabelNameTaken>(),
       );
       expect(await snapshot(), before);
@@ -182,7 +205,11 @@ void main() {
     test('a new name keeps the records and can differ only in case', () async {
       final label = await custom('ofis');
       await database.saveDayLabel(DayLabel(day: today, labelId: label.id));
-      final result = await database.updateCustomLabelName(label.id, ' Ofis ');
+      final result = await database.updateCustomLabelName(
+        label.id,
+        ' Ofis ',
+        reservedNames: const [],
+      );
       expect((result as CustomLabelSaved).label.customName, 'Ofis');
       expect((await database.readDayLabels(today)).single.labelId, label.id);
     });
@@ -192,7 +219,7 @@ void main() {
       final cramps = await builtIn(BuiltInLabel.cramps);
       for (final id in [cramps.id, 9999]) {
         await expectLater(
-          database.updateCustomLabelName(id, 'x'),
+          database.updateCustomLabelName(id, 'x', reservedNames: const []),
           throwsFailure(DatabaseFailureKind.invalidInput),
         );
       }
@@ -253,6 +280,8 @@ void main() {
         final label = (await onDisk.insertCustomLabel(
           'a',
           LabelKind.presence,
+          maxCustom: null,
+          reservedNames: const [],
         ) as CustomLabelSaved).label;
         Object? saveError;
         LabelDeletion? deletion;
@@ -391,7 +420,11 @@ void main() {
       () => database.saveDayLabel(DayLabel(day: today, labelId: label.id)),
     );
     await expectClean(
-      () => database.updateCustomLabelName(label.id, 'secret 2'),
+      () => database.updateCustomLabelName(
+        label.id,
+        'secret 2',
+        reservedNames: const [],
+      ),
     );
     await expectClean(() => database.setLabelEnabled(label.id, enabled: false));
     await expectClean(() => database.deleteCustomLabel(label.id));
@@ -547,6 +580,8 @@ void main() {
     final saved = await first.insertCustomLabel(
       'x',
       LabelKind.severityAndDuration,
+      maxCustom: null,
+      reservedNames: const [],
     ) as CustomLabelSaved;
     await first.saveDayLabel(
       DayLabel(

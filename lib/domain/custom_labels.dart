@@ -8,10 +8,33 @@ const maxLabelNameLength = 30;
 
 enum LabelNameProblem { empty, tooLong }
 
-/// The name as it is stored: no space at the ends, and every other run of
-/// white space, also a line break, is one space.
-String cleanLabelName(String name) =>
-    name.trim().replaceAll(RegExp(r'\s+'), ' ');
+/// Characters without a look of their own: control and format characters, which
+/// include the zero width and the direction ones, half surrogates, the
+/// grapheme joiner, and letters and symbols that are drawn empty.
+///
+/// White space and U+200D stay for [cleanLabelName] to handle.
+final _invisible = RegExp(
+  r'(?![\t\n\v\f\r\u200D])[\p{Cc}\p{Cf}\p{Cs}'
+  r'\u034F\u115F\u1160\u17B4\u17B5\u2800\u3164\uFFA0]',
+  unicode: true,
+);
+
+/// U+200D joins emoji and Indic letters. At the edge of a word it does nothing.
+final _looseJoiner = RegExp(r'(?<!\S)\u200D+|\u200D+(?!\S)');
+final _whiteSpace = RegExp(r'\s+');
+final _visible = RegExp(r'[\p{L}\p{N}\p{P}\p{S}]', unicode: true);
+
+/// The name as it is stored: without invisible characters, no space at the
+/// ends, and every other run of white space, also a line break, is one space.
+/// Empty if nothing visible is left.
+String cleanLabelName(String name) {
+  final clean = name
+      .replaceAll(_invisible, '')
+      .replaceAll(_looseJoiner, '')
+      .replaceAll(_whiteSpace, ' ')
+      .trim();
+  return _visible.hasMatch(clean) ? clean : '';
+}
 
 /// Checks a name that went through [cleanLabelName].
 LabelNameProblem? labelNameProblem(String name) {
@@ -20,12 +43,18 @@ LabelNameProblem? labelNameProblem(String name) {
   return null;
 }
 
-/// Whether two clean names differ only in case.
+/// Whether two clean names differ only in case or in the joiners and variation
+/// selectors that [cleanLabelName] keeps.
 ///
 /// They are the same if they match with or without the Turkish `I`, because
 /// the language of a name is not known. `ılık` and `ilik` stay different.
-bool isSameLabelName(String a, String b) =>
-    a.toLowerCase() == b.toLowerCase() || _turkishLower(a) == _turkishLower(b);
+bool isSameLabelName(String a, String b) {
+  final (x, y) = (a.replaceAll(_unseen, ''), b.replaceAll(_unseen, ''));
+  return x.toLowerCase() == y.toLowerCase() ||
+      _turkishLower(x) == _turkishLower(y);
+}
+
+final _unseen = RegExp(r'[\u200D\uFE0E\uFE0F]');
 
 String _turkishLower(String name) =>
     name.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();

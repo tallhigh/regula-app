@@ -599,45 +599,59 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   /// Adds a custom label, open and at the end of the list.
   ///
-  /// Screens call `addCustomLabel` in `lib/features/labels`, which also checks
-  /// the plan and the names of the built-in labels.
-  Future<CustomLabelResult> insertCustomLabel(String name, LabelKind kind) =>
-      _run(() async {
-        final custom = await _customLabels();
-        final clean = cleanLabelName(name);
-        final refused = _refuseName(clean, custom);
-        if (refused != null) return refused;
-        final label = await into(labels).insertReturning(
-          LabelsCompanion.insert(
-            customName: Value(clean),
-            group: LabelGroup.custom.name,
-            kind: kind,
-            position: custom.isEmpty ? 0 : custom.last.position + 1,
-          ),
-        );
-        return CustomLabelSaved(label);
-      });
+  /// [maxCustom] is how many custom labels there may be, null for no limit.
+  /// [reservedNames] are names that no custom label may have. Everything is
+  /// checked in the transaction that writes, so calls at the same time cannot
+  /// pass the limit or use a name twice.
+  ///
+  /// Screens call `addCustomLabel` in `lib/features/labels`, which knows both.
+  Future<CustomLabelResult> insertCustomLabel(
+    String name,
+    LabelKind kind, {
+    required int? maxCustom,
+    required Iterable<String> reservedNames,
+  }) => _run(() async {
+    final custom = await _customLabels();
+    if (maxCustom != null && custom.length >= maxCustom) {
+      return const CustomLabelLimitReached();
+    }
+    final clean = cleanLabelName(name);
+    final refused = _refuseName(clean, custom, reservedNames);
+    if (refused != null) return refused;
+    final label = await into(labels).insertReturning(
+      LabelsCompanion.insert(
+        customName: Value(clean),
+        group: LabelGroup.custom.name,
+        kind: kind,
+        position: custom.isEmpty ? 0 : custom.last.position + 1,
+      ),
+    );
+    return CustomLabelSaved(label);
+  });
 
   /// Gives a custom label a new name, also on the days already recorded.
   ///
-  /// Screens call `renameCustomLabel` in `lib/features/labels`, which also
-  /// checks the names of the built-in labels.
-  Future<CustomLabelResult> updateCustomLabelName(int id, String name) =>
-      _run(() async {
-        if ((await _label(id)).customName == null) {
-          throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
-        }
-        final clean = cleanLabelName(name);
-        final refused = _refuseName(clean, [
-          for (final label in await _customLabels())
-            if (label.id != id) label,
-        ]);
-        if (refused != null) return refused;
-        await (update(labels)..where((t) => t.id.equals(id))).write(
-          LabelsCompanion(customName: Value(clean)),
-        );
-        return CustomLabelSaved(await _label(id));
-      });
+  /// No custom label may have one of [reservedNames]. Screens call
+  /// `renameCustomLabel` in `lib/features/labels`, which knows them.
+  Future<CustomLabelResult> updateCustomLabelName(
+    int id,
+    String name, {
+    required Iterable<String> reservedNames,
+  }) => _run(() async {
+    if ((await _label(id)).customName == null) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final clean = cleanLabelName(name);
+    final refused = _refuseName(clean, [
+      for (final label in await _customLabels())
+        if (label.id != id) label,
+    ], reservedNames);
+    if (refused != null) return refused;
+    await (update(labels)..where((t) => t.id.equals(id))).write(
+      LabelsCompanion(customName: Value(clean)),
+    );
+    return CustomLabelSaved(await _label(id));
+  });
 
   /// Deletes a custom label that is not recorded on any day. One with records
   /// can only be closed. This never depends on the plan.
@@ -660,10 +674,17 @@ class RegulaDatabase extends _$RegulaDatabase {
       if (label.customName != null) label,
   ];
 
-  static CustomLabelResult? _refuseName(String clean, List<Label> others) {
+  static CustomLabelResult? _refuseName(
+    String clean,
+    List<Label> others,
+    Iterable<String> reservedNames,
+  ) {
     final problem = labelNameProblem(clean);
     if (problem != null) return CustomLabelNameInvalid(problem);
-    return others.any((label) => isSameLabelName(label.customName!, clean))
+    return others
+            .map((label) => label.customName!)
+            .followedBy(reservedNames)
+            .any((taken) => isSameLabelName(taken, clean))
         ? const CustomLabelNameTaken()
         : null;
   }

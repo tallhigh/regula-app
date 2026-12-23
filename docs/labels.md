@@ -65,13 +65,21 @@ Kapalı etiket hiç çıkmaz. Gelecek tarihli kayıt sayılmaz. Üçten az açı
 ## Özel etiket
 
 - Baştaki ve sondaki boşluk silinir, aradaki boşluklar teke iner.
+- Görünmeyen karakterler adın her yerinden silinir: kontrol, sıfır genişlikli ve yön değiştiren karakterler, boş çizilen harfler. Görünür bir şey kalmazsa ad boş sayılır.
+- Birleştirici (U+200D) harf ya da emoji arasında kalır, çünkü emoji birleşimleri ve Hintçe onunla yazılır. Kelimenin kenarında silinir. Karşılaştırmada yok sayılır. Ayırıcı (U+200C) her yerde silinir, Farsça ve Hintçede bazı kelimelerin görünüşü bu yüzden biraz değişebilir.
 - Ad 1 ile 30 karakterdir (Unicode kod noktası). Etiket ekranındaki satıra yaklaşık bu kadar sığar.
-- Başka bir özel etiketin ya da seçili dildeki bir hazır etiketin adı kullanılamaz. Kapalı etiketler de sayılır. Büyük ve küçük harf aynıdır, `I`, `ı`, `İ`, `i` hem Türkçe hem öbür dillerin kuralıyla karşılaştırılır.
-- Dil sonradan değişince özel etiketin adı hazır bir etiketle aynı olabilir. İkisi ayrı kalır.
+- Başka bir özel etiketin ya da uygulamanın herhangi bir dilindeki hazır etiketin adı kullanılamaz (`builtInLabelNames`). Yeni dil eklenince liste kendiliğinden büyür. Kapalı etiketler de sayılır. Büyük ve küçük harf aynıdır, `I`, `ı`, `İ`, `i` hem Türkçe hem öbür dillerin kuralıyla karşılaştırılır.
+- Uygulama güncellenip yeni bir çeviri ya da hazır etiket gelirse eski bir özel etiketle aynı adı taşıyabilir. İkisi ayrı kalır.
 - Ekranlar `lib/features/labels` içindeki `addCustomLabel` ve `renameCustomLabel` işlevlerini çağırır. Sonuç bir türdür, metni ekran seçer.
+- Sınır, ad denetimi ve yazma tek işlemdedir. Aynı anda gelen çağrılar sınırı aşamaz, aynı adı iki kez yazamaz. Veritabanı yetkiyi bilmez, sınırı sayı olarak alır. Önce sınıra, sonra ada bakılır.
 - Sınıra yalnızca `addCustomLabel` bakar. Kapalı özel etiket de sayılır. Yetki düşünce var olanların hepsi çalışmaya devam eder.
 - Yeni ad geçmiş günlerde de görünür.
 - Sıra değiştirme tasarımda yoktur, yazılmadı.
+
+Bilinen sınırlar, ikisi de testle sabittir:
+
+- Birleşik ve ayrık yazılmış harfler (`é` ile `e` + U+0301) farklı ad sayılır. Dart'ta yerleşik Unicode normalleştirmesi yoktur, paket gerekir.
+- 30 sınırı ekranda görünen karakteri değil kod noktasını sayar. Birleşik bir emoji birkaç karakter tutar. Görünen karakteri saymak `characters` paketini doğrudan bağımlılık yapmayı ister.
 
 ### Silme
 

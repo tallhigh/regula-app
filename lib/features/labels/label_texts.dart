@@ -1,4 +1,4 @@
-import 'package:regula/domain/custom_labels.dart';
+import 'package:regula/core/app_locales.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
@@ -14,14 +14,14 @@ String? labelText(AppLocalizations l10n, Label label) {
   return builtIn == null ? label.customName : builtInLabelText(l10n, builtIn);
 }
 
-/// Whether a built-in label, open or closed, has this name in the language of
-/// [l10n].
-bool isBuiltInLabelName(AppLocalizations l10n, String name) {
-  final clean = cleanLabelName(name);
-  return BuiltInLabel.values.any(
-    (label) => isSameLabelName(builtInLabelText(l10n, label), clean),
-  );
-}
+/// The names of all built-in labels, open or closed, in every language of the
+/// app. A custom label cannot have one of them, so a new language does not
+/// show two labels with one name.
+final Set<String> builtInLabelNames = {
+  for (final locale in AppLocales.supported)
+    for (final label in BuiltInLabel.values)
+      builtInLabelText(lookupAppLocalizations(locale), label),
+};
 
 String labelGroupText(AppLocalizations l10n, LabelGroup group) =>
     switch (group) {

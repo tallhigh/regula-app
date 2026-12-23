@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/core/app_locales.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
@@ -62,6 +63,16 @@ void main() {
       }
     });
   }
+
+  test('the reserved names cover every language of the app', () {
+    for (final locale in AppLocales.supported) {
+      final l10n = lookupAppLocalizations(locale);
+      for (final label in BuiltInLabel.values) {
+        expect(builtInLabelNames, contains(builtInLabelText(l10n, label)));
+      }
+    }
+    expect(builtInLabelNames, containsAll(['Kramp', 'Cramps']));
+  });
 
   test('the names in the design', () {
     expect(

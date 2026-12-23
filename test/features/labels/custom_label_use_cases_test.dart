@@ -1,5 +1,4 @@
 import 'package:drift/native.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/custom_labels.dart';
@@ -9,11 +8,8 @@ import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/labels/add_custom_label.dart';
 import 'package:regula/features/labels/rename_custom_label.dart';
-import 'package:regula/l10n/generated/app_localizations.dart';
 
 void main() {
-  final tr = lookupAppLocalizations(const Locale('tr'));
-  final en = lookupAppLocalizations(const Locale('en'));
   final today = Day(2026, 12, 22);
   late RegulaDatabase database;
 
@@ -26,14 +22,15 @@ void main() {
   Future<CustomLabelResult> add(
     String name, {
     Entitlement entitlement = Entitlement.free,
-    AppLocalizations? l10n,
   }) => addCustomLabel(
     database,
     name: name,
     kind: LabelKind.presence,
     entitlement: entitlement,
-    l10n: l10n ?? tr,
   );
+
+  Future<CustomLabelResult> rename(int id, String name) =>
+      renameCustomLabel(database, id: id, name: name);
 
   Future<List<Label>> custom() async => [
     for (final label in await database.readLabels())
@@ -66,6 +63,39 @@ void main() {
     expect(await add('e'), isA<CustomLabelLimitReached>());
   });
 
+  group('at the same time', () {
+    test('new labels stop at the limit', () async {
+      await add('a');
+      await add('b');
+      final results = await Future.wait([
+        for (final name in ['c', 'd', 'e', 'f']) add(name),
+      ]);
+      expect(results.whereType<CustomLabelSaved>(), hasLength(1));
+      expect(results.whereType<CustomLabelLimitReached>(), hasLength(3));
+      expect(await custom(), hasLength(3));
+    });
+
+    test('one name makes one label', () async {
+      final results = await Future.wait([
+        for (final name in ['ofis', 'Ofis', ' OFİS'])
+          add(name, entitlement: Entitlement.plus),
+      ]);
+      expect(results.whereType<CustomLabelSaved>(), hasLength(1));
+      expect(results.whereType<CustomLabelNameTaken>(), hasLength(2));
+      expect(await custom(), hasLength(1));
+    });
+
+    test('two labels do not get the same new name', () async {
+      await add('a');
+      await add('b');
+      final [a, b] = await custom();
+      final results = await Future.wait([rename(a.id, 'c'), rename(b.id, 'C')]);
+      expect(results.whereType<CustomLabelSaved>(), hasLength(1));
+      expect(results.whereType<CustomLabelNameTaken>(), hasLength(1));
+      expect((await custom()).map((l) => l.customName), ['c', 'b']);
+    });
+  });
+
   test('plus and pro have no limit', () async {
     for (final entitlement in [Entitlement.plus, Entitlement.pro]) {
       for (var i = 0; i < 6; i++) {
@@ -89,12 +119,7 @@ void main() {
     for (final label in labels) {
       await database.saveDayLabel(DayLabel(day: today, labelId: label.id));
       expect(
-        await renameCustomLabel(
-          database,
-          id: label.id,
-          name: 'renamed ${label.id}',
-          l10n: tr,
-        ),
+        await rename(label.id, 'renamed ${label.id}'),
         isA<CustomLabelSaved>(),
       );
       await database.setLabelEnabled(label.id, enabled: false);
@@ -107,21 +132,29 @@ void main() {
     );
   });
 
-  test('a built-in name in the current language is taken', () async {
-    // Closed for the chosen topic, but still taken.
-    expect(await add(' KRAMP '), isA<CustomLabelNameTaken>());
-    expect(await add('Cramps', l10n: en), isA<CustomLabelNameTaken>());
-    expect(await add('Cramps'), isA<CustomLabelSaved>());
-    expect(
-      await renameCustomLabel(
-        database,
-        id: (await custom()).single.id,
-        name: 'akne',
-        l10n: tr,
-      ),
-      isA<CustomLabelNameTaken>(),
-    );
-    expect((await custom()).single.customName, 'Cramps');
+  test('a built-in name is taken in every language', () async {
+    for (final name in [
+      // Turkish and English, open and closed for the chosen topic.
+      ...[' KRAMP ', 'akne', 'cramps', 'Fatigue', 'TRAVEL', 'yolculuk'],
+      ...['Kramp\u200B', 'Mi\u00ADgren atağı'],
+    ]) {
+      expect(await add(name), isA<CustomLabelNameTaken>(), reason: name);
+    }
+    expect(await add('Ofis'), isA<CustomLabelSaved>());
+    final id = (await custom()).single.id;
+    for (final name in ['akne', 'Acne']) {
+      expect(await rename(id, name), isA<CustomLabelNameTaken>());
+    }
+    expect((await custom()).single.customName, 'Ofis');
+  });
+
+  test('without room the limit is the answer, whatever the name', () async {
+    for (final name in ['a', 'b', 'c']) {
+      await add(name);
+    }
+    for (final name in ['Kramp', 'a', '']) {
+      expect(await add(name), isA<CustomLabelLimitReached>());
+    }
   });
 
   test('a bad name is reported by its problem', () async {
