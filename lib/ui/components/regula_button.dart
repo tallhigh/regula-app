@@ -3,7 +3,16 @@ import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-enum _Kind { primary, secondary, text, delete, deleteText, link, smallLink }
+enum _Kind {
+  primary,
+  secondary,
+  text,
+  lowText,
+  delete,
+  deleteText,
+  link,
+  smallLink,
+}
 
 /// The text buttons of the design. As wide as its label unless the parent
 /// stretches it. A null [onPressed] disables it.
@@ -25,6 +34,14 @@ class RegulaButton extends StatelessWidget {
     required this.onPressed,
     super.key,
   }) : _kind = _Kind.text;
+
+  /// Like [RegulaButton.text], as low as a touch target. The second choice
+  /// below a primary button, as in `Onboarding-1`.
+  const RegulaButton.lowText({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  }) : _kind = _Kind.lowText;
 
   /// Only for actions that delete data.
   const RegulaButton.delete({
@@ -70,6 +87,7 @@ class RegulaButton extends StatelessWidget {
       _Kind.deleteText => (null, colors.blood),
       _Kind.secondary ||
       _Kind.text ||
+      _Kind.lowText ||
       _Kind.link ||
       _Kind.smallLink => (null, colors.ink),
     };
@@ -77,7 +95,11 @@ class RegulaButton extends StatelessWidget {
     final link = _kind == _Kind.link;
     final smallLink = _kind == _Kind.smallLink;
     // No taller than a touch target in the design.
-    final compact = link || smallLink || _kind == _Kind.deleteText;
+    final compact =
+        link ||
+        smallLink ||
+        _kind == _Kind.deleteText ||
+        _kind == _Kind.lowText;
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(

@@ -416,4 +416,203 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get notificationSubscriptionBody => pseudo(super.notificationSubscriptionBody);
+
+  @override
+  String get previousMonth => pseudo(super.previousMonth);
+
+  @override
+  String get nextMonth => pseudo(super.nextMonth);
+
+  @override
+  String get weekdayMonday => pseudo(super.weekdayMonday);
+
+  @override
+  String get weekdayTuesday => pseudo(super.weekdayTuesday);
+
+  @override
+  String get weekdayWednesday => pseudo(super.weekdayWednesday);
+
+  @override
+  String get weekdayThursday => pseudo(super.weekdayThursday);
+
+  @override
+  String get weekdayFriday => pseudo(super.weekdayFriday);
+
+  @override
+  String get weekdaySaturday => pseudo(super.weekdaySaturday);
+
+  @override
+  String get weekdaySunday => pseudo(super.weekdaySunday);
+
+  @override
+  String pinDigitsEntered(int count) =>
+      pseudo(super.pinDigitsEntered(count));
+
+  @override
+  String get pinDeleteDigit => pseudo(super.pinDeleteDigit);
+
+  @override
+  String get continueAction => pseudo(super.continueAction);
+
+  @override
+  String get tryAgain => pseudo(super.tryAgain);
+
+  @override
+  String get saveFailed => pseudo(super.saveFailed);
+
+  @override
+  String get loadFailed => pseudo(super.loadFailed);
+
+  @override
+  String get topicIrregularCycle => pseudo(super.topicIrregularCycle);
+
+  @override
+  String get topicIrregularCycleDetail => pseudo(super.topicIrregularCycleDetail);
+
+  @override
+  String get topicPcos => pseudo(super.topicPcos);
+
+  @override
+  String get topicPcosDetail => pseudo(super.topicPcosDetail);
+
+  @override
+  String get topicPmdd => pseudo(super.topicPmdd);
+
+  @override
+  String get topicPmddDetail => pseudo(super.topicPmddDetail);
+
+  @override
+  String get topicEndometriosis => pseudo(super.topicEndometriosis);
+
+  @override
+  String get topicEndometriosisDetail => pseudo(super.topicEndometriosisDetail);
+
+  @override
+  String get topicMigraine => pseudo(super.topicMigraine);
+
+  @override
+  String get topicMigraineDetail => pseudo(super.topicMigraineDetail);
+
+  @override
+  String get topicMedication => pseudo(super.topicMedication);
+
+  @override
+  String get topicMedicationDetail => pseudo(super.topicMedicationDetail);
+
+  @override
+  String get welcomeHeading => pseudo(super.welcomeHeading);
+
+  @override
+  String get welcomeBody => pseudo(super.welcomeBody);
+
+  @override
+  String get welcomePrivacy => pseudo(super.welcomePrivacy);
+
+  @override
+  String get welcomeDrawing => pseudo(super.welcomeDrawing);
+
+  @override
+  String get welcomeStart => pseudo(super.welcomeStart);
+
+  @override
+  String welcomeStep(int step, int total) =>
+      pseudo(super.welcomeStep(step, total));
+
+  @override
+  String get welcomeTopicsHeading => pseudo(super.welcomeTopicsHeading);
+
+  @override
+  String get welcomeTopicsNote => pseudo(super.welcomeTopicsNote);
+
+  @override
+  String get welcomeLastPeriodHeading => pseudo(super.welcomeLastPeriodHeading);
+
+  @override
+  String get welcomeLastPeriodCalendar => pseudo(super.welcomeLastPeriodCalendar);
+
+  @override
+  String get welcomeLastPeriodUnknown => pseudo(super.welcomeLastPeriodUnknown);
+
+  @override
+  String get showPredictions => pseudo(super.showPredictions);
+
+  @override
+  String get showPredictionsDetail => pseudo(super.showPredictionsDetail);
+
+  @override
+  String get welcomeLockHeading => pseudo(super.welcomeLockHeading);
+
+  @override
+  String get welcomeLockBody => pseudo(super.welcomeLockBody);
+
+  @override
+  String get pin => pseudo(super.pin);
+
+  @override
+  String pinLength(int min, int max) =>
+      pseudo(super.pinLength(min, max));
+
+  @override
+  String get faceId => pseudo(super.faceId);
+
+  @override
+  String get faceIdDetail => pseudo(super.faceIdDetail);
+
+  @override
+  String get biometrics => pseudo(super.biometrics);
+
+  @override
+  String get biometricsDetail => pseudo(super.biometricsDetail);
+
+  @override
+  String get hidePreview => pseudo(super.hidePreview);
+
+  @override
+  String get hidePreviewDetail => pseudo(super.hidePreviewDetail);
+
+  @override
+  String get pinForgottenTitle => pseudo(super.pinForgottenTitle);
+
+  @override
+  String get pinForgottenBody => pseudo(super.pinForgottenBody);
+
+  @override
+  String get pinCreate => pseudo(super.pinCreate);
+
+  @override
+  String get pinRepeat => pseudo(super.pinRepeat);
+
+  @override
+  String get pinMismatch => pseudo(super.pinMismatch);
+
+  @override
+  String get pinEasyTitle => pseudo(super.pinEasyTitle);
+
+  @override
+  String get pinEasyBody => pseudo(super.pinEasyBody);
+
+  @override
+  String get pinEasyKeep => pseudo(super.pinEasyKeep);
+
+  @override
+  String get pinEasyChange => pseudo(super.pinEasyChange);
+
+  @override
+  String get pinSaving => pseudo(super.pinSaving);
+
+  @override
+  String get pinSetTitle => pseudo(super.pinSetTitle);
+
+  @override
+  String pinSetNoBiometrics(String method) =>
+      pseudo(super.pinSetNoBiometrics(method));
+
+  @override
+  String get notNow => pseudo(super.notNow);
+
+  @override
+  String get biometricPromptTitle => pseudo(super.biometricPromptTitle);
+
+  @override
+  String get biometricPromptCancel => pseudo(super.biometricPromptCancel);
 }

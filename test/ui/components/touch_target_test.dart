@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/ui/components/month_picker.dart';
 import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/gallery/component_gallery.dart';
@@ -35,9 +36,15 @@ const _parts = {
   'log_cards': 2,
   'small_links': 3,
   'tab_bar': 5,
+  // 2 rows, 1 arrow and 22 days that can be chosen, the switch, the button.
+  'welcome': 27,
+  'pin_pad': 11,
 };
 
 void _tap() {}
+
+bool _isDay(Element part) =>
+    part.findAncestorWidgetOfExactType<PeriodDayPicker>() != null;
 
 void main() {
   setUpAll(loadAppFonts);
@@ -57,6 +64,12 @@ void main() {
             expect(parts, hasLength(_parts[name]));
             for (final part in parts) {
               final size = part.size!;
+              if (size.width < smallest && _isDay(part)) {
+                // Seven columns do not fit. They share the whole card.
+                expect(size.width, closeTo((width - 40) / 7, 0.01));
+                expect(size.height, greaterThanOrEqualTo(smallest));
+                continue;
+              }
               expect(
                 size.shortestSide,
                 greaterThanOrEqualTo(smallest),
@@ -101,6 +114,7 @@ void main() {
     for (final (part, height) in <(Widget, double)>[
       (const RegulaButton.link(label: 'Düzenle', onPressed: _tap), 44),
       (const RegulaButton.deleteText(label: 'Sil', onPressed: _tap), 44),
+      (const RegulaButton.lowText(label: 'Atla', onPressed: _tap), 44),
       (const RegulaButton.smallLink(label: 'Koşullar', onPressed: _tap), 44),
       (RegulaTextField.search(label: 'Ara', controller: controller), 50),
     ]) {

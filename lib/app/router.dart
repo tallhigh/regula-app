@@ -19,6 +19,7 @@ import 'package:regula/features/log/log_screen.dart';
 import 'package:regula/features/onboarding/welcome_last_period_screen.dart';
 import 'package:regula/features/onboarding/welcome_lock_screen.dart';
 import 'package:regula/features/onboarding/welcome_screen.dart';
+import 'package:regula/features/onboarding/welcome_steps.dart';
 import 'package:regula/features/onboarding/welcome_topics_screen.dart';
 import 'package:regula/features/patterns/pattern_detail_screen.dart';
 import 'package:regula/features/patterns/patterns_screen.dart';
@@ -42,6 +43,7 @@ import 'package:regula/features/settings/sources_screen.dart';
 import 'package:regula/features/settings/tracked_topics_screen.dart';
 import 'package:regula/features/settings/week_start_screen.dart';
 import 'package:regula/features/today/today_screen.dart';
+import 'package:regula/services/onboarding/onboarding_store.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/gallery/component_gallery.dart';
 
@@ -103,10 +105,14 @@ final lockedRoutesProvider = Provider<List<RouteBase>>(
 /// dialogs, sheets and unsaved text. A link that came while locked is not kept.
 final routerProvider = Provider<GoRouter>((ref) {
   final (diary, locked) = ref.watch(_openingProvider);
-  final welcome = diary != null && !ref.watch(onboardingDoneProvider);
+  // Listened to all the time, because it has to notice a lock. Only an open
+  // diary needs a new router for it.
+  ref.listen(onboardingDoneProvider, (_, _) {});
+  final done = diary == null ? true : ref.watch(onboardingDoneProvider);
+  final welcome = done == false;
   final routes = welcome
       ? welcomeRoutesProvider
-      : diary != null
+      : diary != null && done != null
       ? diaryRoutesProvider
       : locked
       ? lockedRoutesProvider
@@ -114,6 +120,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final home = welcome ? AppRoute.welcome.path : '/';
   final router = _Router(
     home: home,
+    // Read once: the steps open each other without a new router.
+    start: welcome ? welcomeRouteOf(ref.read(onboardingProvider)).path : home,
     navigatorKey: ref.watch(_rootKeyProvider),
     routes: [
       ...ref.watch(routes),
@@ -148,11 +156,12 @@ bool canDecode(Uri uri) {
 class _Router extends GoRouter {
   _Router({
     required this.home,
+    required String start,
     required super.navigatorKey,
     required List<RouteBase> routes,
   }) : super.routingConfig(
          routingConfig: ValueNotifier(RoutingConfig(routes: routes)),
-         initialLocation: home,
+         initialLocation: start,
          // Otherwise a link that started the app would come back on every
          // opening.
          overridePlatformDefaultLocation: true,

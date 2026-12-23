@@ -95,7 +95,7 @@ abstract final class RegulaTheme {
     displayLarge: RegulaText.display,
     displayMedium: RegulaText.figure,
     displaySmall: RegulaText.title,
-    headlineLarge: RegulaText.title,
+    headlineLarge: RegulaText.hero,
     headlineMedium: RegulaText.title,
     headlineSmall: RegulaText.sectionLarge,
     titleLarge: RegulaText.sectionLarge,

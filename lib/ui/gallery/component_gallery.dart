@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/core/regional_format.dart';
+import 'package:regula/domain/day.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
+import 'package:regula/ui/components/check_list.dart';
 import 'package:regula/ui/components/duration_stepper.dart';
 import 'package:regula/ui/components/flow_picker.dart';
 import 'package:regula/ui/components/list_group.dart';
+import 'package:regula/ui/components/month_picker.dart';
 import 'package:regula/ui/components/mood_picker.dart';
 import 'package:regula/ui/components/notice_card.dart';
 import 'package:regula/ui/components/pain_scale.dart';
+import 'package:regula/ui/components/pin_pad.dart';
 import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
@@ -16,6 +21,7 @@ import 'package:regula/ui/components/regula_top_bar.dart';
 import 'package:regula/ui/components/section_card.dart';
 import 'package:regula/ui/components/segmented_control.dart';
 import 'package:regula/ui/components/severity_chip.dart';
+import 'package:regula/ui/components/step_progress.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
@@ -46,6 +52,8 @@ class ComponentGallery extends StatelessWidget {
     'log_cards': _LogCards(),
     'small_links': _SmallLinks(),
     'tab_bar': _TabBar(),
+    'welcome': _Welcome(),
+    'pin_pad': _Pin(),
   };
 
   @override
@@ -668,5 +676,83 @@ class _TabBarState extends State<_TabBar> {
     ],
     selected: _selected,
     onSelected: (index) => setState(() => _selected = index),
+  );
+}
+
+class _Welcome extends StatefulWidget {
+  const _Welcome();
+
+  @override
+  State<_Welcome> createState() => _WelcomeState();
+}
+
+class _WelcomeState extends State<_Welcome> {
+  final _format = RegionalFormat(language: const Locale('tr'));
+  bool _pcos = true;
+  bool _migraine = false;
+  bool _predictions = true;
+  Day _month = Day(2026, 12, 1);
+  Day? _day = Day(2026, 12, 8);
+
+  @override
+  Widget build(BuildContext context) => _Stack(
+    children: [
+      const StepProgress(total: 3, done: 2, semanticLabel: '4 adımdan 3.'),
+      RegulaCheckList(
+        children: [
+          RegulaCheckRow(
+            title: 'PCOS',
+            subtitle: 'Uzun döngüler, akne, tüylenme',
+            checked: _pcos,
+            onChanged: (v) => setState(() => _pcos = v),
+          ),
+          RegulaCheckRow(
+            title: 'Migren',
+            subtitle: 'Atak, süre, tetikleyici',
+            checked: _migraine,
+            onChanged: (v) => setState(() => _migraine = v),
+          ),
+        ],
+      ),
+      PeriodDayPicker(
+        semanticLabel: 'Son reglinin ilk günü',
+        month: _month,
+        selected: _day,
+        lastDay: Day(2026, 12, 22),
+        format: _format,
+        onMonthChanged: (month) => setState(() => _month = month),
+        onSelected: (day) => setState(() => _day = day),
+      ),
+      RegulaSwitchCard(
+        title: 'Tahminleri göster',
+        subtitle: 'Tarih yerine bir aralık görürsün.',
+        value: _predictions,
+        onChanged: (v) => setState(() => _predictions = v),
+      ),
+      const RegulaButton.lowText(label: 'Hatırlamıyorum', onPressed: _nothing),
+    ],
+  );
+}
+
+class _Pin extends StatefulWidget {
+  const _Pin();
+
+  @override
+  State<_Pin> createState() => _PinState();
+}
+
+class _PinState extends State<_Pin> {
+  int _entered = 2;
+
+  @override
+  Widget build(BuildContext context) => _Stack(
+    gap: RegulaSpace.x24,
+    children: [
+      PinDots(entered: _entered, atLeast: 4),
+      PinPad(
+        onDigit: (_) => setState(() => _entered++),
+        onDelete: _entered == 0 ? null : () => setState(() => _entered--),
+      ),
+    ],
   );
 }

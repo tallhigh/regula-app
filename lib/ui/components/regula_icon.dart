@@ -11,6 +11,7 @@ enum RegulaGlyph {
   minus,
   plus,
   check,
+  backspace,
   warning,
   lock,
   face,
@@ -122,6 +123,10 @@ class _GlyphPainter extends CustomPainter {
         line([(5, 12), (19, 12)]);
       case RegulaGlyph.check:
         line([(5, 12.5), (9.5, 17), (19, 7.5)]);
+      case RegulaGlyph.backspace:
+        line([(9, 6), (20, 6), (20, 18), (9, 18), (4, 12)], close: true);
+        line([(11.5, 10), (15.5, 14)]);
+        line([(15.5, 10), (11.5, 14)]);
       case RegulaGlyph.warning:
         line([(12, 4), (21, 20), (3, 20)], close: true);
         line([(12, 10), (12, 14)]);
