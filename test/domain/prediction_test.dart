@@ -114,21 +114,22 @@ void main() {
     });
 
     test('excluded cycles do not count', () {
-      expectTooFew(run([34, 41, 29, 47], excluded: {0, 4}), 2);
+      expectTooFew(run([34, 41, 29, 47], excluded: {0, 2}), 2);
     });
   });
 
   group('periods marked as excluded', () {
-    test('take out the cycle before and the cycle after', () {
+    test('take out the cycle they start, not the one they end', () {
       final result = range([30, 31, 60, 70, 32, 33], excluded: {3});
-      expect(result.usedCycles.map((c) => c.length), [30, 31, 32, 33]);
+      expect(result.usedCycles.map((c) => c.length), [30, 31, 60, 32, 33]);
     });
 
     test('the last period is still where the count starts', () {
       final result = range([30, 31, 32, 60], excluded: {4});
-      expect(result.usedCycles.map((c) => c.length), [30, 31, 32]);
+      expect(result.usedCycles.map((c) => c.length), [30, 31, 32, 60]);
       expect(result.lastStart, last);
-      expectDays(result, last.addDays(30), last.addDays(32));
+      // 30.6 and 43.2 days.
+      expectDays(result, last.addDays(30), last.addDays(44));
     });
   });
 
@@ -148,9 +149,8 @@ void main() {
         excluded: {8},
       );
       expect(result.usedCycles.map((c) => c.length), [
-        41,
         42,
-        ...List.filled(10, 30),
+        ...List.filled(11, 30),
       ]);
     });
   });
@@ -198,10 +198,10 @@ void main() {
       expect(result.usedCycles, hasLength(3));
     });
 
-    test('there is no question if a neighbouring period is excluded', () {
+    test('there is no question if the period that starts it is excluded', () {
       final result = range([...lengths, 33], excluded: {1});
       expect(result.unansweredLongCycles, isEmpty);
-      expect(result.usedCycles.map((c) => c.length), [31, 32, 33]);
+      expect(result.usedCycles.map((c) => c.length), [30, 31, 32, 33]);
       final answered = range(
         [...lengths, 33],
         excluded: {1},
@@ -210,7 +210,13 @@ void main() {
               LongCycleAnswer.include,
         },
       );
-      expect(answered.usedCycles.map((c) => c.length), [31, 32, 33]);
+      expect(answered.usedCycles.map((c) => c.length), [30, 31, 32, 33]);
+    });
+
+    test('there is a question if only the period that ends it is excluded', () {
+      final result = range([...lengths, 33], excluded: {2});
+      expect(result.unansweredLongCycles.single.length, 91);
+      expect(result.usedCycles.map((c) => c.length), [30, 32, 33]);
     });
 
     test('there is no question if the answer cannot change the range', () {

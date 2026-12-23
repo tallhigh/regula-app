@@ -16,16 +16,16 @@ Kod `lib/domain/cycle.dart` ve `lib/domain/prediction.dart` içindedir. Saf işl
 
 **En az 3 döngü.** Daha azında aralık yoktur. Çıktı kaç döngü olduğunu ve kaç gerektiğini söyler.
 
-**`Tahmine katma`.** İşaret regldedir. İşaretli regl ile biten döngü de onunla başlayan döngü de çıkar. İki uzunluk da o reglin gününe bağlıdır. Doğumdan sonraki ilk reglde alışılmadık olan önceki döngüdür, bir ilaçtan sonra sonraki de olabilir. Hangisi olduğu işaretten anlaşılmaz. Son regl işaretliyse aralık yine onun ilk gününden sayılır, çünkü o gün gerçekten başlamıştır.
+**`Tahmine katma`.** İşaret regldedir. Yalnızca işaretli reglle başlayan döngü çıkar: o reglin ilk gününden sonraki reglin ilk gününe kadar. İşaretli reglle biten, yani bir önceki döngü hesapta kalır. Son regl işaretliyse başlattığı döngü sürüyordur, o an hiçbir uzunluk çıkmaz. Aralık yine onun ilk gününden sayılır, çünkü o gün gerçekten başlamıştır.
 
-> Karar bekliyor: tasarım metni "alışılmadık bir döngüyse" diyor, yani tek döngüden söz ediyor. Tek döngü okuması seçilirse hangisinin çıkacağı (işaretli reglle biten mi, başlayan mı) sorulacak. Davranış yalnızca `cycle.dart` içindeki `_isExcluded` işlevindedir.
+Bir işaret tek döngü çıkarır, tasarımdaki "alışılmadık bir döngüyse" metni de tek döngüden söz eder. Davranış yalnızca `cycle.dart` içindeki `_isExcluded` işlevindedir.
 
 **Son 12.** İşaretli ve katılmayan döngüler çıktıktan sonra sayılır. Böylece bir işaret, hesaptaki döngü sayısını azaltmaz. Bedeli: çok işaret varsa daha eski döngüler hesaba girer.
 
 **90 günü aşan döngü.** 90 gün aşmış sayılmaz, 91 gün sayılır. Yanıt yoksa döngü hesaba katılmaz ve `unansweredLongCycles` içinde döner. Unutulmuş bir kayıt da böyle görünür ve aralığı çok genişletebilir. Yanıt `kat` ise döngü öbürleri gibi sayılır.
 
 - Yanıt döngünün iki tarihine bağlıdır. Tarih değişirse yeniden sorulur.
-- `Tahmine katma` işareti yanıttan üstündür. O döngü için soru çıkmaz.
+- `Tahmine katma` işareti yanıttan üstündür. İşaretli reglin başlattığı döngü için soru çıkmaz.
 - Yanıtı aralığı değiştiremeyecek kadar eski döngü için soru çıkmaz.
 - Süren döngü için soru çıkmaz.
 
