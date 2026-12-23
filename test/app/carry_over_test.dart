@@ -9,6 +9,7 @@ import 'package:regula/app/app.dart';
 import 'package:regula/app/router.dart';
 import 'package:regula/services/session/session.dart';
 
+import '../services/key_vault/support.dart';
 import '../services/session/support.dart';
 
 /// The word stands for something the user wrote in the first diary.
@@ -105,7 +106,17 @@ void main() {
       isNot(isA<EditableText>()),
     );
 
-    await tester.runAsync(() => app.unlock(otherPin));
+    // The lock screen asks the vault in the time of the test, the PIN is tried
+    // in real time. Both have to go on.
+    UnlockAttempt? answer;
+    unawaited(app.session.unlockWithPin(pin(otherPin)).then((a) => answer = a));
+    while (answer == null) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await tester.idle();
+    }
+    expect(answer, isA<UnlockDone>());
     await tester.pump();
     expect(_marker, findsNothing, reason: 'first frame of the other diary');
     await tester.pumpAndSettle();

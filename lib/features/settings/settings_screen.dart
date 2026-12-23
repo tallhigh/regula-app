@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:regula/features/lock/change_pin_screen.dart';
-import 'package:regula/features/lock/set_other_pin_screen.dart';
+import 'package:regula/app/routes.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/list_group.dart';
@@ -50,7 +50,8 @@ class _LockRows extends ConsumerStatefulWidget {
 }
 
 class _LockRowsState extends ConsumerState<_LockRows> {
-  /// Null while it is not known. Then the row shows no value.
+  /// Null while it is not known. Then the rows say nothing about it.
+  bool? _hasPin;
   bool? _hasOther;
   bool _opening = false;
 
@@ -61,23 +62,27 @@ class _LockRowsState extends ConsumerState<_LockRows> {
   }
 
   Future<void> _read() async {
+    bool? hasPin;
     bool? hasOther;
+    final controls = ref.read(privacyControlsProvider);
     try {
-      hasOther = await ref.read(privacyControlsProvider).hasOtherPin();
+      hasPin = await controls.hasPin();
+      hasOther = await controls.hasOtherPin();
     } on Exception {
-      // The screen behind the row tells about it.
+      // The screens behind the rows tell about it.
     }
-    if (mounted) setState(() => _hasOther = hasOther);
+    if (!mounted) return;
+    setState(() {
+      _hasPin = hasPin;
+      _hasOther = hasOther;
+    });
   }
 
-  /// Above the tab bar. One screen for a double tap.
-  Future<void> _open(Widget screen) async {
+  /// One screen for a double tap.
+  Future<void> _open(AppRoute route) async {
     if (_opening) return;
     _opening = true;
-    await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push<void>(MaterialPageRoute(builder: (_) => screen));
+    await context.push<void>(route.path);
     _opening = false;
     if (mounted) await _read();
   }
@@ -89,9 +94,13 @@ class _LockRowsState extends ConsumerState<_LockRows> {
       children: [
         RegulaListRow(
           icon: RegulaGlyph.lock,
-          title: l10n.pinChange,
+          title: switch (_hasPin) {
+            true => l10n.pinChange,
+            false => l10n.pinSet,
+            null => l10n.screenAppLock,
+          },
           trailing: const RegulaIcon.chevron(),
-          onTap: () => _open(const ChangePinScreen()),
+          onTap: () => _open(AppRoute.appLock),
         ),
         RegulaListRow(
           icon: RegulaGlyph.hidden,
@@ -101,7 +110,7 @@ class _LockRowsState extends ConsumerState<_LockRows> {
             false => l10n.settingOff,
             null => null,
           },
-          onTap: () => _open(const SetOtherPinScreen()),
+          onTap: () => _open(AppRoute.otherPin),
         ),
       ],
     );

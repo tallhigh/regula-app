@@ -9,6 +9,7 @@ import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
+import 'package:regula/features/lock/lock_by_hand.dart';
 import 'package:regula/features/today/today_changes.dart';
 import 'package:regula/features/today/today_data.dart';
 import 'package:regula/features/today/today_questions.dart';
@@ -341,8 +342,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// Without a PIN there is nothing to lock, so the button leads to the screen
   /// that sets one.
   void _lock() {
-    ref.read(lockControlsProvider).lock();
-    if (ref.read(sessionProvider) is SessionOpen) {
+    if (!ref.read(lockByHandProvider).lock()) {
       unawaited(_open(AppRoute.appLock.path));
     }
   }

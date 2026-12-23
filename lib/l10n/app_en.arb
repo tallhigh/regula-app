@@ -1337,7 +1337,7 @@
   "@otherPinEnter": {
     "description": "Heading when the decoy PIN is chosen."
   },
-  "otherPinNotUsable": "This PIN cannot be used. Choose another one. A decoy PIN needs an app PIN first, and the two must differ.",
+  "otherPinNotUsable": "This PIN cannot be used. Choose another one. A decoy PIN must differ from the app PIN.",
   "@otherPinNotUsable": {
     "description": "Shown when a decoy PIN is refused, always this same text. Must not say which reason it was."
   },
@@ -1357,5 +1357,17 @@
   "biometricsStillOnBody": "The decoy PIN is set all the same.",
   "@biometricsStillOnBody": {
     "description": "Below biometricsStillOnTitle."
+  },
+  "pinSet": "Set PIN",
+  "@pinSet": {
+    "description": "Row in the settings, button and title while there is no PIN."
+  },
+  "otherPinNeedsPinTitle": "An app PIN is needed first",
+  "@otherPinNeedsPinTitle": {
+    "description": "Notice on the screen about the decoy PIN while there is no PIN."
+  },
+  "otherPinNeedsPinBody": "A decoy PIN works when the app is locked with a PIN.",
+  "@otherPinNeedsPinBody": {
+    "description": "Below otherPinNeedsPinTitle."
   }
 }

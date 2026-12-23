@@ -23,6 +23,7 @@ class ScriptedSession extends SessionController {
   BiometricState biometrics = BiometricState.enabled;
   BiometricOutcome face = BiometricOutcome.cancelled;
   bool other = false;
+  bool pinSet = true;
   bool broken = false;
   Duration left = Duration.zero;
   UnlockAttempt unlock = const UnlockWrongPin(Duration.zero);
@@ -57,6 +58,9 @@ class ScriptedSession extends SessionController {
 
   @override
   Future<Duration> remainingWait() async => left;
+
+  @override
+  Future<bool> hasPin() async => pinSet;
 
   @override
   Future<bool> hasOtherPin() async =>

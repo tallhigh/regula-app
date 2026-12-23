@@ -88,6 +88,49 @@ void main() {
     expect(session.calls, [('4829', '7391')]);
   });
 
+  testWidgets('the first PIN is set without asking for an old one', (
+    tester,
+  ) async {
+    final session = ScriptedSession(open: true)..pinSet = false;
+    await open(tester, session, tr.pinSet);
+    expect(find.text(tr.pinForgottenTitle), findsOneWidget);
+    await press(tester, tr.pinCreate);
+    expect(find.text(tr.pinCurrent), findsNothing);
+    await enter(tester, '4829');
+    expect(find.text(tr.pinRepeat), findsOneWidget);
+    session.pinSet = true;
+    await enter(tester, '4829');
+    expect(session.calls, [('4829', null)]);
+    expect(find.text(tr.pinSetTitle), findsOneWidget);
+    await press(tester, tr.done);
+    expect(find.text(tr.pinChange), findsOneWidget, reason: 'the row');
+  });
+
+  testWidgets('with a PIN the old one is always asked for first', (
+    tester,
+  ) async {
+    await open(tester, ScriptedSession(open: true), tr.pinChange);
+    expect(find.text(tr.pinCurrent), findsOneWidget);
+    expect(find.text(tr.pinCreate), findsNothing);
+  });
+
+  testWidgets('a second PIN says first that it needs the app PIN', (
+    tester,
+  ) async {
+    final session = ScriptedSession(open: true)..pinSet = false;
+    await open(tester, session, tr.screenOtherPin);
+    expect(find.text(tr.otherPinNeedsPinTitle), findsOneWidget);
+    expect(find.text(tr.otherPinSet), findsNothing);
+    await press(tester, tr.pinSet);
+    await press(tester, tr.pinCreate);
+    await enter(tester, '4829');
+    session.pinSet = true;
+    await enter(tester, '4829');
+    await press(tester, tr.done);
+    expect(find.text(tr.otherPinNeedsPinTitle), findsNothing);
+    expect(find.text(tr.otherPinSet), findsOneWidget);
+  });
+
   testWidgets('easy PIN, different PINs and the way back', (tester) async {
     final session = ScriptedSession(open: true);
     await open(tester, session, tr.pinChange);

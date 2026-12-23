@@ -131,13 +131,15 @@ abstract interface class LockControls {
   Future<void> retry();
 }
 
-/// For the widget around the whole app, nothing else.
+/// For the widget around the whole app. The lock screen uses [appReturned], to
+/// wait for the decision before it asks for face or finger. Nothing else.
 abstract interface class LifecycleControls {
   /// The app is in the background, not merely behind a system window.
   void appLeft();
 
   /// The app is in front again. Its content may be shown when this is done.
   /// Answers that are still open from an earlier return are waited for too.
+  /// A decision to lock breaks off an unlocking that began before it.
   Future<void> appReturned();
 
   void lock();
@@ -147,6 +149,10 @@ abstract interface class LifecycleControls {
 /// which diary is open, and it never says so: every answer fits the open diary
 /// as if there were no other one.
 abstract interface class PrivacyControls {
+  /// Whether the app asks for a PIN. The same in both diaries: the other one
+  /// only opens with a PIN.
+  Future<bool> hasPin();
+
   /// For the row of the second PIN.
   Future<bool> hasOtherPin();
 

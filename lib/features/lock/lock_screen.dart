@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:regula/features/lock/lock_by_hand.dart';
 import 'package:regula/features/lock/pin_entry.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/services/session/session.dart';
@@ -24,8 +25,9 @@ class _LockScreenState extends PinEntryState<LockScreen> {
   bool _biometrics = false;
 
   /// Asked by itself only once until the app has been away. The system window
-  /// makes the app inactive, and closing it must not bring it back.
-  bool _asked = false;
+  /// makes the app inactive, and closing it must not bring it back. Locked by
+  /// hand, it is not asked at all until then.
+  late bool _asked;
 
   LockControls get _controls => ref.read(lockControlsProvider);
 
@@ -37,6 +39,7 @@ class _LockScreenState extends PinEntryState<LockScreen> {
   @override
   void initState() {
     super.initState();
+    _asked = ref.read(lockByHandProvider).take();
     if (_inFront) unawaited(_arrive());
   }
 

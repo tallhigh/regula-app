@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/app/routes.dart';
 import 'package:regula/domain/ruler/ruler_data.dart';
 import 'package:regula/features/lock/lock_page.dart';
 import 'package:regula/features/lock/pin_entry.dart';
@@ -22,17 +24,21 @@ import 'package:regula/ui/theme/regula_text.dart';
 ///
 /// The same in both diaries. The session answers for the open one and leaves
 /// the other one alone, see `docs/lock-screens.md`.
-class SetOtherPinScreen extends ConsumerStatefulWidget {
-  const SetOtherPinScreen({super.key});
+class OtherPinScreen extends ConsumerStatefulWidget {
+  const OtherPinScreen({super.key});
 
   @override
-  ConsumerState<SetOtherPinScreen> createState() => _SetOtherPinScreenState();
+  ConsumerState<OtherPinScreen> createState() => _OtherPinScreenState();
 }
 
-class _SetOtherPinScreenState extends PinSetupState<SetOtherPinScreen> {
+class _OtherPinScreenState extends PinSetupState<OtherPinScreen> {
   /// Null until it is known.
   bool? _hasOther;
+
+  /// A decoy needs one. Always true after unlocking.
+  bool _hasPin = true;
   bool _loadFailed = false;
+  bool _opening = false;
   BiometricState _biometrics = BiometricState.unavailable;
 
   /// Suggested, so on at first.
@@ -68,10 +74,12 @@ class _SetOtherPinScreenState extends PinSetupState<SetOtherPinScreen> {
 
   Future<void> _load() async {
     try {
+      final hasPin = await _controls.hasPin();
       final hasOther = await _controls.hasOtherPin();
       final biometrics = await _controls.biometricState();
       if (!mounted) return;
       setState(() {
+        _hasPin = hasPin;
         _hasOther = hasOther;
         _biometrics = biometrics;
         _loadFailed = false;
@@ -79,6 +87,14 @@ class _SetOtherPinScreenState extends PinSetupState<SetOtherPinScreen> {
     } on Exception {
       if (mounted) setState(() => _loadFailed = true);
     }
+  }
+
+  Future<void> _setAppPin() async {
+    if (_opening) return;
+    _opening = true;
+    await context.push<void>(AppRoute.appLock.path);
+    _opening = false;
+    if (mounted) await _load();
   }
 
   @override
@@ -121,6 +137,8 @@ class _SetOtherPinScreenState extends PinSetupState<SetOtherPinScreen> {
           ),
         if (_loadFailed)
           RegulaButton.primary(label: l10n.tryAgain, onPressed: _load)
+        else if (!_hasPin)
+          RegulaButton.primary(label: l10n.pinSet, onPressed: _setAppPin)
         else
           RegulaButton.primary(
             label: needsCurrent ? l10n.otherPinChange : l10n.otherPinSet,
@@ -129,6 +147,11 @@ class _SetOtherPinScreenState extends PinSetupState<SetOtherPinScreen> {
       ],
       children: [
         LockHeading(l10n.otherPinHeading),
+        if (!_hasPin)
+          NoticeCard(
+            title: l10n.otherPinNeedsPinTitle,
+            body: l10n.otherPinNeedsPinBody,
+          ),
         const _Examples(),
         RegulaListGroup(
           children: [

@@ -376,6 +376,9 @@ class SessionController extends Notifier<SessionState>
   });
 
   @override
+  Future<bool> hasPin() async => _pinSet;
+
+  @override
   Future<bool> hasOtherPin() => _withSession(
     (vault, session) => vault.hasOtherPin(session),
     ifLocked: false,

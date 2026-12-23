@@ -868,4 +868,13 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get biometricsStillOnBody => pseudo(super.biometricsStillOnBody);
+
+  @override
+  String get pinSet => pseudo(super.pinSet);
+
+  @override
+  String get otherPinNeedsPinTitle => pseudo(super.otherPinNeedsPinTitle);
+
+  @override
+  String get otherPinNeedsPinBody => pseudo(super.otherPinNeedsPinBody);
 }

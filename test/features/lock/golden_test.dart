@@ -52,6 +52,24 @@ void main() {
       await pumpScripted(tester, ScriptedSession(open: true));
       await openRow(tester, 1);
     },
+    'decoy_needs_pin': (tester) async {
+      await pumpScripted(
+        tester,
+        ScriptedSession(open: true)
+          ..pinSet = false
+          ..biometrics = BiometricState.available,
+      );
+      await openRow(tester, 1);
+    },
+    'first_pin': (tester) async {
+      await pumpScripted(
+        tester,
+        ScriptedSession(open: true)
+          ..pinSet = false
+          ..biometrics = BiometricState.available,
+      );
+      await openRow(tester, 0);
+    },
     'change_pin': (tester) async {
       await pumpScripted(tester, ScriptedSession(open: true));
       await openRow(tester, 0);

@@ -100,6 +100,7 @@ const _lockControls = {
 };
 const _lifecycleControls = {'appLeft', 'appReturned', 'lock'};
 const _privacyControls = {
+  'hasPin',
   ...{'hasOtherPin', 'setPin', 'removePin', 'setOtherPin', 'removeOtherPin'},
   ...{'biometricState', 'enableBiometrics', 'disableBiometrics', 'eraseData'},
 };

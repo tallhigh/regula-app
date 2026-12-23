@@ -7,7 +7,8 @@ Kod: `lib/features/lock`. Ortak parçalar: `lib/ui/components/pin_pad.dart`, `re
 | `pin_entry.dart` | Rakamlar, tek hata metni, titreşim ve kalan süre. PIN soran her ekranın temeli |
 | `lock_screen.dart` | Kilit ekranı |
 | `pin_setup.dart` | Şimdiki PIN, yeni PIN, kolay PIN uyarısı, yineleme, sonuç |
-| `change_pin_screen.dart`, `set_other_pin_screen.dart` | Bu adımların iki kullanımı |
+| `app_lock_screen.dart`, `other_pin_screen.dart` | Bu adımların iki kullanımı |
+| `lock_by_hand.dart` | Kilitleyen düğmeden kilit ekranına tek bilgi: elle kilitlendi |
 
 Ekranlar PIN karşılaştırmaz, süre hesaplamaz, hangi günlüğün açık olduğunu bilmez.
 
@@ -17,7 +18,7 @@ Ekranlar PIN karşılaştırmaz, süre hesaplamaz, hangi günlüğün açık old
 - 4. rakamdan sonra sol alttaki yüz tuşunun yerine onay tuşu gelir. PIN kendiliğinden denenmez, bu da uzunluğu ele verirdi.
 - Biyometri açıksa ekran öne gelince bir kez sorulur. Sistem penceresi uygulamayı `inactive` yapar, bu yüzden yeniden sormak için `paused` görülmesi gerekir.
 - Dönüşte önce `lifecycleControlsProvider.appReturned()` beklenir. Oturum her dönüşte kilitleme kararı verir ve bu karar daha önce başlamış bir açmayı yarıda keser.
-- Bugün ekranındaki kilit düğmesinden sonra da sorulur. Ekran kilidin nedenini bilmez.
+- Bugün ekranındaki düğmeyle kilitleyince kendiliğinden sorulmaz, yoksa günlük hemen geri açılırdı. Yüz tuşu çalışır. Arka plandan dönünce yine sorulur.
 
 ## Bekleme
 
@@ -27,7 +28,7 @@ Kalan süreyi kasa verir. Ekran saniye sayar, süre bitince ve uygulama öne gel
 
 - Hata metni, titreşim, türetme ve yazma sayısı: `lock_test.dart`.
 - Sahte PIN akışının bütün metinleri: aynı test iki günlükte adım adım karşılaştırır.
-- Reddedilen PIN için tek metin vardır ve nedenini söylemez. Kendi PIN'i, öteki günlüğün PIN'i ve kurulu PIN olmaması aynı metni verir. PIN'in "kullanımda" olduğu yazılmaz.
+- Reddedilen PIN için tek metin vardır ve nedenini söylemez. Kendi PIN'i ve öteki günlüğün PIN'i aynı metni verir. PIN'in "kullanımda" olduğu yazılmaz.
 - **Kalan sınır:** ikinci günlükte asıl PIN'i doğru tahmin eden kişi, başka PIN kabul edilirken onun reddedildiğini görür. Kasanın davranışıdır (`docs/key-vault.md`, Kalan sınırlar, 1). Her deneme sayaca yazılır.
 - Biyometri kapatılınca `kapatıldı` yazılmaz, çünkü ikinci günlükte kapanmaz.
 
@@ -35,10 +36,14 @@ Kalan süreyi kasa verir. Ekran saniye sayar, süre bitince ve uygulama öne gel
 
 Rakam tuşları klavye tuşu olarak işaretlidir (`keyboardKey`), ayrı bir ayar yoktur. Girilen rakam değil, rakam sayısı duyurulur. Cihazda denenmedi.
 
-## Eksikler
+## PIN yokken
 
-- `PrivacyControls`, PIN kurulu mu sorusunu yanıtlamaz. Bu yüzden Ayarlar'daki `PIN değiştir` satırı PIN yokken de görünür, sahte PIN akışı da PIN gerektiğini ancak sonunda söyler.
-- `AppRoute.appLock` ve `AppRoute.otherPin` hâlâ `lib/features/privacy` içindeki yer tutucuları açar. Ayarlar yeni ekranları doğrudan açar.
+- `hasPin()` söyler. Ayarlar'daki satır `PIN belirle` olur, `appLock` yolu eski PIN'i sormadan ilk PIN'i kurar. Metinler ve kurallar karşılamadakilerdir. Bugün'deki kilit düğmesi de buraya gelir.
+- Sahte PIN ekranı uygulama PIN'i gerektiğini en başta söyler ve oraya götürür. İkinci günlükte PIN hep vardır, bu hal orada görünmez.
+
+## Bilinen sınır
+
+Sahte günlükten kurulan sahte PIN kilit ekranında hiçbir günlüğü açmaz, `PIN yanlış` yazısı çıkar. İki yuva vardır, üçüncü günlük yoktur (`docs/key-vault.md`, Kalan sınırlar, 5). Kurup deneyen biri bunu fark eder.
 
 ## Testte kilit ekranı
 

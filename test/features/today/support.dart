@@ -76,10 +76,10 @@ class TestDiary extends RegulaDatabase {
 }
 
 class TodaySession extends SessionController {
-  TodaySession(this.diary, {required this.hasPin});
+  TodaySession(this.diary, {required this.locksWithPin});
 
   final RegulaDatabase diary;
-  final bool hasPin;
+  final bool locksWithPin;
   int locks = 0;
 
   @override
@@ -88,7 +88,7 @@ class TodaySession extends SessionController {
   @override
   void lock() {
     locks++;
-    if (hasPin) state = const SessionLocked();
+    if (locksWithPin) state = const SessionLocked();
   }
 
   @override
@@ -161,7 +161,7 @@ Future<TodayApp> pumpToday(
   diary.logs.clear();
   diary.labelWrites.clear();
   diary.reads = 0;
-  final session = TodaySession(diary, hasPin: hasPin);
+  final session = TodaySession(diary, locksWithPin: hasPin);
   final reminders = CountingReminders();
   final app = TodayApp(
     tester,

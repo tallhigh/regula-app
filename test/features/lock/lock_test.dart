@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -213,6 +214,92 @@ void main() {
       );
     });
 
+    /// The first diary is open, face or finger is on, locked on leaving.
+    Future<WelcomeApp> startWithFace(WidgetTester tester) async {
+      final app = await startWithTwoPins(tester);
+      await app.unlock(ownPin);
+      final outcome = await app.io(
+        () => app.container
+            .read(privacyControlsProvider)
+            .enableBiometrics(promptText),
+      );
+      expect(outcome, BiometricOutcome.done);
+      return app;
+    }
+
+    testWidgets('wait for the decision to lock after a return', (tester) async {
+      final app = await startWithFace(tester);
+      final away = Completer<Duration?>();
+      app.phone.askAway = () => away.future;
+      await lifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await app.settle();
+      // Asked now, the coming decision would throw the answer away.
+      expect(app.container.read(sessionProvider), isA<SessionLocked>());
+      away.complete(const Duration(hours: 1));
+      await app.until(
+        () => app.container.read(sessionProvider) is SessionOpen,
+        'open',
+      );
+    });
+
+    testWidgets('an unlocking before that decision is broken off', (
+      tester,
+    ) async {
+      final app = await startWithFace(tester);
+      await app.lockNow();
+      await app.settle();
+      if (app.container.read(sessionProvider) is SessionOpen) {
+        await app.lockNow();
+      }
+      final controls = app.container.read(lockControlsProvider);
+      final attempt = controls.unlockWithBiometrics(promptText);
+      controls.lock();
+      expect(await app.io(() => attempt), isA<UnlockInterrupted>());
+    });
+
+    testWidgets('are not asked by themselves after locking by hand', (
+      tester,
+    ) async {
+      final app = await startWithFace(tester);
+      await app.tap(find.bySemanticsLabel(tr.lockDiary));
+      await app.expectScreen(LockScreen);
+      await app.until(() => useFace().evaluate().isNotEmpty, 'the face key');
+      for (var i = 0; i < 5; i++) {
+        await app.settle();
+      }
+      expect(app.container.read(sessionProvider), isA<SessionLocked>());
+      await app.tap(useFace());
+      await app.until(
+        () => app.container.read(sessionProvider) is SessionOpen,
+        'open by the key',
+      );
+
+      // By hand again. Leaving and coming back asks as always.
+      await app.tap(find.bySemanticsLabel(tr.lockDiary));
+      await app.expectScreen(LockScreen);
+      await app.settle();
+      expect(app.container.read(sessionProvider), isA<SessionLocked>());
+      await lifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await app.until(
+        () => app.container.read(sessionProvider) is SessionOpen,
+        'open after the return',
+      );
+    });
+
     testWidgets('cancelled: the PIN stays, asked again only after a return', (
       tester,
     ) async {
@@ -351,6 +438,45 @@ void main() {
       // Row, explanation, then three texts for each try.
       expect(seen[7], seen[4]);
     });
+  });
+
+  testWidgets('without a PIN the lock button leads to the first one', (
+    tester,
+  ) async {
+    final phone = TestPhone();
+    await tester.runAsync(() async {
+      final first = await phone.launch();
+      first.container.dispose();
+      File('${phone.root.path}/settings/onboarding')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('done');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    final app = await WelcomeApp.start(tester, phone);
+    final controls = app.container.read(privacyControlsProvider);
+    expect(await app.io(controls.hasPin), isFalse);
+    await app.tap(find.bySemanticsLabel(tr.lockDiary));
+    await app.next(tr.pinCreate);
+    for (var i = 0; i < 2; i++) {
+      await app.enter(ownPin);
+      await app.settle();
+    }
+    await app.next(tr.done);
+    await app.tap(find.bySemanticsLabel(tr.lockDiary));
+    await app.expectScreen(LockScreen);
+    await app.unlock(ownPin);
+  });
+
+  testWidgets('whether there is a PIN is the same in both diaries', (
+    tester,
+  ) async {
+    final app = await startWithTwoPins(tester);
+    for (final digits in [ownPin, otherPin]) {
+      await app.unlock(digits);
+      final controls = app.container.read(privacyControlsProvider);
+      expect(await app.io(controls.hasPin), isTrue);
+      await app.lockNow();
+    }
   });
 
   testWidgets('changing the PIN asks for the old one', (tester) async {
