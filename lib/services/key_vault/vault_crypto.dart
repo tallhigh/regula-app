@@ -10,8 +10,22 @@ final class KdfParams {
   /// OWASP alt sınırı 19 MiB ve 2 turdur (paralellik 1).
   static const standard = KdfParams(passes: 3, memoryKiB: 64 * 1024);
 
+  /// Kasanın kabul ettiği ayarlar. Kayıttan gelen başka bir değer bozuk
+  /// sayılır, yoksa bozuk kayıt terabaytlarca bellek isteyebilirdi. Varsayılan
+  /// yükseltilince eskisi burada kalır.
+  static const known = [standard];
+
   final int passes;
   final int memoryKiB;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KdfParams &&
+      other.passes == passes &&
+      other.memoryKiB == memoryKiB;
+
+  @override
+  int get hashCode => Object.hash(passes, memoryKiB);
 }
 
 /// libsodium üzerine ince katman. Burada kripto yazılmaz, yalnızca çağrılır.
@@ -29,6 +43,9 @@ class VaultCrypto {
   final SodiumSumo _sodium;
 
   Uint8List randomBytes(int length) => _sodium.randombytes.buf(length);
+
+  /// Süresi içeriğe bağlı değildir.
+  bool same(Uint8List a, Uint8List b) => _sodium.memcmp(a, b);
 
   SecureKey randomKey() => _sodium.secureRandom(keyLength);
 

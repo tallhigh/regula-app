@@ -9,7 +9,7 @@ import 'package:regula/services/key_vault/secure_store.dart';
 import 'package:regula/services/key_vault/vault_crypto.dart';
 import 'package:regula/services/key_vault/vault_record.dart';
 
-import '../test/services/key_vault/kdf_benchmark.dart';
+import '../test/services/key_vault/kdf_benchmark.dart' show measureKdf;
 import '../test/services/key_vault/support.dart';
 
 /// Gerçek Keychain ve Keystore ile. Cihazdaki kasayı siler, bu yüzden kişisel
@@ -50,14 +50,16 @@ void main() {
     final session = (await vault.openWithoutPin())!;
     final own = Uint8List.fromList(session.diary.bytes);
     final other = Uint8List.fromList(session.otherDiary!.bytes);
-    expect(await vault.setPin(session, pin(digits)), VaultChange.done);
+    expect(await vault.setPin(session, pin(digits)), isA<ChangeDone>());
     expect(
       await vault.setOtherPin(session, pin(otherDigits)),
-      VaultChange.done,
+      isA<ChangeDone>(),
     );
 
     // Yeni nesne: her şey depodan okunur.
-    final again = await KeyVault.open();
+    Future<KeyVault> reopen() async =>
+        KeyVault.forTesting(store: store, crypto: await VaultCrypto.load());
+    final again = await reopen();
     expect(await again.prepare(appDataExists: true), (
       created: false,
       pinRequired: true,
@@ -76,11 +78,14 @@ void main() {
     }
     expect(await again.unlockWithPin(pin(digits)), isA<MustWait>());
     expect(
-      await (await KeyVault.open()).remainingWait(),
+      await (await reopen()).remainingWait(),
       greaterThan(const Duration(seconds: 20)),
     );
 
-    final record = VaultRecord.decode((await store.read(StoreItem.vault))!);
+    final record = VaultRecord.decode(
+      (await store.read(StoreItem.vault))!,
+      KdfParams.known,
+    );
     final secrets = [
       digits,
       otherDigits,

@@ -1,6 +1,14 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/services/key_vault/vault_crypto.dart';
 
 import 'support.dart';
+
+/// Adı `_test.dart` ile bitmez, olağan `flutter test` koşusuna girmez. Bu
+/// makinede elle: `fvm flutter test test/services/key_vault/kdf_benchmark.dart`.
+void main() {
+  test('Argon2id süresi', () async => (await measureKdf()).forEach(debugPrint));
+}
 
 /// Kilit açma iki türetmeyi birlikte yapar, ölçülen de budur. Ortanca süre.
 Future<List<String>> measureKdf() async {

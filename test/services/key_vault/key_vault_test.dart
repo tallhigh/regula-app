@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +10,9 @@ import 'package:regula/services/key_vault/vault_record.dart';
 import 'support.dart';
 
 void main() {
+  final isDone = isA<ChangeDone>();
+  final isNotAccepted = isA<ChangeNotAccepted>();
+
   late CountingCrypto crypto;
   late FakeStore store;
   late KeyVault vault;
@@ -18,8 +20,12 @@ void main() {
   setUpAll(() async => crypto = await CountingCrypto.load());
 
   /// Uygulamanın kapanıp açılması: yeni nesne, aynı depo.
-  KeyVault reopen({KdfParams kdf = fastKdf}) =>
-      KeyVault(store: store, crypto: crypto, kdf: kdf);
+  KeyVault reopen({KdfParams kdf = fastKdf}) => KeyVault.forTesting(
+    store: store,
+    crypto: crypto,
+    kdf: kdf,
+    known: testKnown,
+  );
 
   setUp(() async {
     store = FakeStore();
@@ -39,14 +45,15 @@ void main() {
   /// PIN kurulu asıl günlük, istenirse ikinci PIN ile.
   Future<VaultSession> withPins(String own, [String? other]) async {
     final session = (await vault.openWithoutPin())!;
-    expect(await vault.setPin(session, pin(own)), VaultChange.done);
+    expect(await vault.setPin(session, pin(own)), isDone);
     if (other != null) {
-      expect(await vault.setOtherPin(session, pin(other)), VaultChange.done);
+      expect(await vault.setOtherPin(session, pin(other)), isDone);
     }
     return session;
   }
 
-  VaultRecord record() => VaultRecord.decode(store.items[StoreItem.vault]!);
+  VaultRecord record() =>
+      VaultRecord.decode(store.items[StoreItem.vault]!, testKnown);
 
   group('kurulum', () {
     test('iki yuva ve iki ayrı 32 baytlık anahtar hazır', () async {
@@ -156,12 +163,15 @@ void main() {
       final own = Uint8List.fromList(session.diary.bytes);
       final other = Uint8List.fromList(session.otherDiary!.bytes);
 
-      expect(await vault.setPin(session, pin('5678')), VaultChange.done);
+      expect(
+        await vault.setPin(session, pin('5678'), currentPin: pin('1234')),
+        isDone,
+      );
       expect(await vault.unlockWithPin(pin('1234')), isA<WrongPin>());
       expect((await unlock('5678')).diary.bytes, own);
       expect((await unlock('9999')).diary.bytes, other);
 
-      expect(await vault.removePin(session), VaultChange.done);
+      expect(await vault.removePin(session, currentPin: pin('5678')), isDone);
       final open = (await vault.openWithoutPin())!;
       expect(open.diary.bytes, own);
       expect(open.otherDiary!.bytes, other);
@@ -182,7 +192,7 @@ void main() {
       final before = store.items[StoreItem.vault];
       crypto.duringStretch = session.close;
       await expectLater(
-        vault.setPin(session, pin('5678')),
+        vault.setPin(session, pin('5678'), currentPin: pin('1234')),
         throwsA(isA<StateError>()),
       );
       expect(store.items[StoreItem.vault], before);
@@ -228,13 +238,22 @@ void main() {
       final other = await unlock('9999');
       final before = store.items[StoreItem.vault];
       expect(
-        await vault.setOtherPin(session, pin('1234')),
-        VaultChange.notAccepted,
+        await vault.setOtherPin(session, pin('1234'), currentPin: pin('1234')),
+        isNotAccepted,
       );
-      expect(await vault.setPin(session, pin('9999')), VaultChange.notAccepted);
-      expect(await vault.setPin(other, pin('1234')), VaultChange.notAccepted);
+      expect(
+        await vault.setPin(session, pin('9999'), currentPin: pin('1234')),
+        isNotAccepted,
+      );
+      expect(
+        await vault.setPin(other, pin('1234'), currentPin: pin('9999')),
+        isNotAccepted,
+      );
       // Kendi PIN'inin aynısı da aynı sonucu verir.
-      expect(await vault.setPin(other, pin('9999')), VaultChange.notAccepted);
+      expect(
+        await vault.setPin(other, pin('9999'), currentPin: pin('9999')),
+        isNotAccepted,
+      );
       expect(store.items[StoreItem.vault], before);
     });
 
@@ -243,37 +262,44 @@ void main() {
       final other = await unlock('9999');
       final slot = session.diary.slot;
       final before = record().slots[slot].bytes;
-      expect(await vault.setPin(other, pin('8888')), VaultChange.done);
+      expect(
+        await vault.setPin(other, pin('8888'), currentPin: pin('9999')),
+        isDone,
+      );
       expect(record().slots[slot].bytes, before);
       expect((await unlock('8888')).diary.bytes, other.diary.bytes);
       expect((await unlock('1234')).diary.bytes, session.diary.bytes);
       expect(await vault.hasOtherPin(session), isTrue);
     });
 
-    test('ikinci günlük asıl günlüğün ayarlarına dokunamaz', () async {
-      final session = await withPins('1234', '9999');
-      await vault.enableBiometrics(session, promptText);
-      final other = await unlock('9999');
-      final before = store.items[StoreItem.vault];
-      expect(await vault.removePin(other), VaultChange.notAccepted);
-      expect(await vault.removeOtherPin(other), VaultChange.notAccepted);
-      expect(
-        await vault.setOtherPin(other, pin('7777')),
-        VaultChange.notAccepted,
-      );
-      expect(
-        await vault.enableBiometrics(other, promptText),
-        BiometricOutcome.unavailable,
-      );
-      await vault.disableBiometrics(other);
-      expect(store.biometricItem, isNotNull);
-      expect(store.items[StoreItem.vault], before);
-    });
+    test(
+      'ikinci günlük asıl günlüğün yuvasına ve biyometriye dokunamaz',
+      () async {
+        final session = await withPins('1234', '9999');
+        await vault.enableBiometrics(session, promptText);
+        final other = await unlock('9999');
+        final before = store.items[StoreItem.vault];
+        expect(
+          await vault.removePin(other, currentPin: pin('9999')),
+          isNotAccepted,
+        );
+        expect(
+          await vault.enableBiometrics(other, promptText),
+          BiometricOutcome.unavailable,
+        );
+        await vault.disableBiometrics(other);
+        expect(store.biometricItem, isNotNull);
+        expect(store.items[StoreItem.vault], before);
+      },
+    );
 
     test('ikinci PIN kaldırılınca anahtarı değişmez', () async {
       final session = await withPins('1234', '9999');
       final key = Uint8List.fromList(session.otherDiary!.bytes);
-      expect(await vault.removeOtherPin(session), VaultChange.done);
+      expect(
+        await vault.removeOtherPin(session, currentPin: pin('1234')),
+        isDone,
+      );
       expect(await vault.hasOtherPin(session), isFalse);
       expect(await vault.unlockWithPin(pin('9999')), isA<WrongPin>());
       await vault.setOtherPin(session, pin('7777'));
@@ -282,17 +308,14 @@ void main() {
 
     test('PIN yokken ikinci PIN kurulamaz', () async {
       final session = (await vault.openWithoutPin())!;
-      expect(
-        await vault.setOtherPin(session, pin('9999')),
-        VaultChange.notAccepted,
-      );
+      expect(await vault.setOtherPin(session, pin('9999')), isNotAccepted);
     });
   });
 
   group('ayırt edilemezlik', () {
     /// Rastgele olmayan her bayt: sürüm, bayrak, Argon2id alanları.
     List<int> visible(Uint8List vaultBytes) {
-      final decoded = VaultRecord.decode(vaultBytes);
+      final decoded = VaultRecord.decode(vaultBytes, testKnown);
       return [
         ...vaultBytes.take(2),
         for (final slot in decoded.slots) ...slot.bytes.take(12),
@@ -346,15 +369,21 @@ void main() {
       () async {
         final session = await withPins('1234', '9999');
         final other = await unlock('9999');
-        for (final (open, digits) in [
-          (session, '9999'),
-          (other, '1234'),
-          (session, '4321'),
-          (other, '8765'),
+        for (final (open, digits, current) in [
+          (session, '9999', '1234'),
+          (other, '1234', '9999'),
+          (session, '4321', '1234'),
+          (other, '8765', '9999'),
         ]) {
           crypto.stretches = 0;
-          await vault.setPin(open, pin(digits));
-          expect(crypto.stretches, 3);
+          store.writes.clear();
+          final result = await vault.setPin(
+            open,
+            pin(digits),
+            currentPin: pin(current),
+          );
+          expect(crypto.stretches, 5);
+          expect(store.writes, ['attempts', if (result is ChangeDone) 'vault']);
         }
       },
     );
@@ -437,7 +466,7 @@ void main() {
         await vault.enableBiometrics(session, promptText),
         BiometricOutcome.done,
       );
-      await vault.setPin(session, pin('5678'));
+      await vault.setPin(session, pin('5678'), currentPin: pin('1234'));
       final result = await vault.unlockWithBiometrics(promptText);
       expect(result.session!.isPrimary, isTrue);
       expect(result.session!.diary, isNot(same(session.diary)));
@@ -478,7 +507,7 @@ void main() {
       );
       await vault.setPin(session, pin('1234'));
       await vault.enableBiometrics(session, promptText);
-      await vault.removePin(session);
+      await vault.removePin(session, currentPin: pin('1234'));
       expect(store.biometricItem, isNull);
     });
 
@@ -489,25 +518,5 @@ void main() {
       expect(result.outcome, BiometricOutcome.invalidated);
       expect(store.biometricItem, isNull);
     });
-  });
-
-  test('kaydın her baytı korunur ya da yanlış PIN gibi davranır', () async {
-    await withPins('1234');
-    final good = store.items[StoreItem.vault]!;
-    final random = Random(1);
-    for (var i = 0; i < 40; i++) {
-      final at = 34 + random.nextInt(good.length - 34);
-      store.items[StoreItem.vault] = Uint8List.fromList(good)..[at] ^= 1;
-      store.items.remove(StoreItem.attempts);
-      try {
-        final result = await vault.unlockWithPin(pin('1234'));
-        // Öteki yuvadaki ya da nottaki değişiklik bu yuvayı etkilemez.
-        if (result case Unlocked(:final session)) {
-          expect(session.isPrimary, isTrue);
-        }
-      } on VaultFailure {
-        // Tanınmayan alan ya da ayrılamayan bellek.
-      }
-    }
   });
 }

@@ -9,6 +9,9 @@ enum VaultFailure implements Exception {
   /// Uygulama verisi var ama anahtar kaydı yok. Kasa yeni anahtar üretmez.
   missing,
 
+  /// Oturum bu kasanın güncel hâline ait değil. Kapatılıp yeniden açılır.
+  staleSession,
+
   /// Depo işlemi başarısız oldu.
   storage,
 }

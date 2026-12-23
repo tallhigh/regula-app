@@ -15,6 +15,15 @@ enum BiometricOutcome {
   unavailable,
 }
 
+/// [bytes] yalnızca sonuç [BiometricOutcome.done] ise doludur. Kayıt türü
+/// değildir, çünkü onun `toString` çıktısı baytları yazardı.
+final class BiometricRead {
+  const BiometricRead(this.outcome, [this.bytes]);
+
+  final BiometricOutcome outcome;
+  final Uint8List? bytes;
+}
+
 /// Sistem penceresinde görünen metinler. Çeviri dosyasından gelir.
 typedef BiometricPromptText = ({String title, String cancel});
 
@@ -45,9 +54,7 @@ abstract interface class SecureStore {
     Uint8List bytes,
     BiometricPromptText text,
   );
-  Future<(BiometricOutcome, Uint8List?)> readBiometric(
-    BiometricPromptText text,
-  );
+  Future<BiometricRead> readBiometric(BiometricPromptText text);
   Future<void> deleteBiometric();
 }
 
@@ -115,15 +122,16 @@ final class PlatformSecureStore implements SecureStore {
   );
 
   @override
-  Future<(BiometricOutcome, Uint8List?)> readBiometric(
-    BiometricPromptText text,
-  ) async {
+  Future<BiometricRead> readBiometric(BiometricPromptText text) async {
     final reply = await _call<Map<Object?, Object?>>(
       'readBiometric',
       _text(text),
     );
     final bytes = reply?['bytes'];
-    return (_outcome(reply?['outcome']), bytes is Uint8List ? bytes : null);
+    return BiometricRead(
+      _outcome(reply?['outcome']),
+      bytes is Uint8List ? bytes : null,
+    );
   }
 
   @override

@@ -1,7 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:regula/services/key_vault/vault_failure.dart';
-
 /// [failures]. yanlış denemeden sonraki bekleme.
 Duration waitAfter(int failures) => switch (failures) {
   < 5 => Duration.zero,
@@ -18,16 +16,29 @@ Duration waitAfter(int failures) => switch (failures) {
 final class Attempts {
   const Attempts({required this.failures, required this.startedAt});
 
-  factory Attempts.decode(Uint8List bytes) {
-    if (bytes.length != _length || bytes[0] != _version) {
-      throw VaultFailure.damaged;
+  /// Okunamayan ya da silinmiş sayacın yerine geçer: en uzun bekleme şimdi
+  /// başlamış sayılır. Sıfır saymak beklemeyi atlatırdı, hata vermek günlüğü
+  /// kalıcı kilitlerdi.
+  const Attempts.unreadable(Duration uptime)
+    : this(failures: 8, startedAt: uptime);
+
+  /// Biçim tanınmıyorsa `null`.
+  static Attempts? tryDecode(Uint8List? bytes) {
+    if (bytes == null || bytes.length != _length || bytes[0] != _version) {
+      return null;
     }
     final data = ByteData.sublistView(bytes);
+    final failures = data.getUint32(1);
+    final startedAt = data.getInt64(5);
+    if (failures > _maxFailures || startedAt < 0) return null;
     return Attempts(
-      failures: data.getUint32(1),
-      startedAt: Duration(milliseconds: data.getUint64(5)),
+      failures: failures,
+      startedAt: Duration(milliseconds: startedAt),
     );
   }
+
+  /// Bekleme 8'den sonra uzamaz. Sınır, sayının taşıp sıfırlanmasını önler.
+  static const _maxFailures = 1000;
 
   static const none = Attempts(failures: 0, startedAt: Duration.zero);
   static const _version = 1;
@@ -38,8 +49,10 @@ final class Attempts {
   /// Son yanlış denemedeki uptime.
   final Duration startedAt;
 
-  Attempts failed(Duration uptime) =>
-      Attempts(failures: failures + 1, startedAt: uptime);
+  Attempts failed(Duration uptime) => Attempts(
+    failures: failures < _maxFailures ? failures + 1 : failures,
+    startedAt: uptime,
+  );
 
   /// Kalan bekleme.
   ///
@@ -57,7 +70,7 @@ final class Attempts {
     ByteData.sublistView(bytes)
       ..setUint8(0, _version)
       ..setUint32(1, failures)
-      ..setUint64(5, startedAt.inMilliseconds);
+      ..setInt64(5, startedAt.inMilliseconds);
     return bytes;
   }
 }

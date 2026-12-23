@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/services/key_vault/lockout.dart';
 
@@ -38,9 +40,28 @@ void main() {
 
   test('kayıt aynen geri okunur ve boyu hep aynıdır', () {
     final attempts = after(7, const Duration(days: 400));
-    final copy = Attempts.decode(attempts.encode());
+    final copy = Attempts.tryDecode(attempts.encode())!;
     expect(copy.failures, 7);
     expect(copy.startedAt, const Duration(days: 400));
     expect(attempts.encode(), hasLength(Attempts.none.encode().length));
+  });
+
+  test('tanınmayan kayıt okunmaz', () {
+    final good = after(7, const Duration(days: 1)).encode();
+    expect(Attempts.tryDecode(null), isNull);
+    expect(Attempts.tryDecode(Uint8List(3)), isNull);
+    expect(Attempts.tryDecode(Uint8List.fromList(good)..[0] = 9), isNull);
+    // Taşıp sıfırlanacak sayı ve eksi zaman.
+    expect(Attempts.tryDecode(Uint8List.fromList(good)..[1] = 0xff), isNull);
+    expect(Attempts.tryDecode(Uint8List.fromList(good)..[5] = 0xff), isNull);
+  });
+
+  test('sayaç üst sınırda da okunur ve en uzun beklemede kalır', () {
+    var attempts = Attempts.none;
+    for (var i = 0; i < 1100; i++) {
+      attempts = attempts.failed(Duration.zero);
+    }
+    final copy = Attempts.tryDecode(attempts.encode())!;
+    expect(copy.remaining(Duration.zero), const Duration(minutes: 15));
   });
 }

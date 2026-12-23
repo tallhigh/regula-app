@@ -9,13 +9,21 @@ import 'package:sodium/sodium_sumo.dart';
 /// Testler hızlı olsun diye zayıf ayar. Uygulama bunu kullanmaz.
 const fastKdf = KdfParams(passes: 1, memoryKiB: 1024);
 
+const testKnown = [
+  fastKdf,
+  KdfParams(passes: 2, memoryKiB: 2048),
+  KdfParams.standard,
+];
+
 const promptText = (title: 'title', cancel: 'cancel');
 
 Uint8List pin(String digits) => utf8.encode(digits);
 
 /// Yapılan Argon2id türetmelerini sayar.
-final class CountingCrypto extends VaultCrypto {
-  CountingCrypto(super.sodium);
+class CountingCrypto extends VaultCrypto {
+  CountingCrypto(this.sodium) : super(sodium);
+
+  final SodiumSumo sodium;
 
   static Future<CountingCrypto> load() async =>
       CountingCrypto(await SodiumSumoInit.init());
@@ -53,6 +61,17 @@ final class FakeStore implements SecureStore {
   bool biometricsReady = true;
   BiometricOutcome? nextBiometric;
 
+  /// Adı verilen kaydın sıradaki yazması başarısız olur.
+  String? failNextWrite;
+
+  /// Bu kadar yazmadan sonra [failedWrites] yazma başarısız olur.
+  int? failWriteAfter;
+  int failedWrites = 1;
+  bool failBiometricDelete = false;
+
+  /// Android'de çözülemeyen dosya. Üstüne yazılınca düzelir.
+  String? damagedItem;
+
   void _check() {
     if (locked) throw VaultFailure.deviceLocked;
   }
@@ -60,6 +79,7 @@ final class FakeStore implements SecureStore {
   @override
   Future<Uint8List?> read(String item) async {
     _check();
+    if (damagedItem == item) throw VaultFailure.damaged;
     final bytes = items[item];
     return bytes == null ? null : Uint8List.fromList(bytes);
   }
@@ -67,7 +87,16 @@ final class FakeStore implements SecureStore {
   @override
   Future<void> write(String item, Uint8List bytes) async {
     _check();
+    if (failNextWrite == item) {
+      failNextWrite = null;
+      throw VaultFailure.storage;
+    }
+    if (failWriteAfter case final left?) {
+      failWriteAfter = left - 1;
+      if (left <= 0 && left > -failedWrites) throw VaultFailure.storage;
+    }
     writes.add(item);
+    if (damagedItem == item) damagedItem = null;
     items[item] = Uint8List.fromList(bytes);
   }
 
@@ -104,19 +133,20 @@ final class FakeStore implements SecureStore {
   }
 
   @override
-  Future<(BiometricOutcome, Uint8List?)> readBiometric(
-    BiometricPromptText text,
-  ) async {
+  Future<BiometricRead> readBiometric(BiometricPromptText text) async {
     final item = biometricItem;
     final outcome =
         nextBiometric ??
         (item == null ? BiometricOutcome.invalidated : BiometricOutcome.done);
-    return (
+    return BiometricRead(
       outcome,
       outcome == BiometricOutcome.done ? Uint8List.fromList(item!) : null,
     );
   }
 
   @override
-  Future<void> deleteBiometric() async => biometricItem = null;
+  Future<void> deleteBiometric() async {
+    if (failBiometricDelete) throw VaultFailure.storage;
+    biometricItem = null;
+  }
 }
