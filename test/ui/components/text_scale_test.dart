@@ -12,6 +12,7 @@ import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/regula_top_bar.dart';
+import 'package:regula/ui/components/section_card.dart';
 import 'package:regula/ui/components/segmented_control.dart';
 import 'package:regula/ui/components/severity_chip.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
@@ -40,6 +41,8 @@ Map<String, Widget> _components(String Function(String) text) {
       ('secondary button', RegulaButton.secondary),
       ('text button', RegulaButton.text),
       ('delete button', RegulaButton.delete),
+      ('delete text button', RegulaButton.deleteText),
+      ('link', RegulaButton.link),
     ])
       name: build(label: text('Bütün kayıtları kalıcı sil'), onPressed: _tap),
     'flow picker': const FlowPicker(value: 4, onChanged: _ignore),
@@ -80,6 +83,26 @@ Map<String, Widget> _components(String Function(String) text) {
           onChanged: _ignore,
         ),
       ],
+    ),
+    'icon row': RegulaListGroup(
+      children: [
+        RegulaSwitchRow(
+          icon: RegulaGlyph.hidden,
+          title: text('Uygulama değiştiricide gizle'),
+          subtitle: text('Ekran önizlemesi boş görünür'),
+          value: true,
+          onChanged: _ignore,
+        ),
+      ],
+    ),
+    'section card': RegulaSectionCard(
+      title: text('İlaç ve takviye'),
+      action: RegulaButton.link(label: text('Düzenle'), onPressed: _tap),
+      child: Text(text('Dokundukça şiddet artar: hafif, orta, güçlü.')),
+    ),
+    'search field': RegulaTextField.search(
+      label: text('Etiketlerin içinde ara'),
+      controller: _empty,
     ),
     'segmented control': SegmentedControl<int>(
       semanticLabel: '',

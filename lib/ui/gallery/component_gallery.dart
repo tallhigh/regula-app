@@ -11,6 +11,7 @@ import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/regula_top_bar.dart';
+import 'package:regula/ui/components/section_card.dart';
 import 'package:regula/ui/components/segmented_control.dart';
 import 'package:regula/ui/components/severity_chip.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
@@ -34,6 +35,10 @@ class ComponentGallery extends StatelessWidget {
     'text_fields': _TextFields(),
     'top_bar': _TopBars(),
     'notice': _Notice(),
+    'section_card': _SectionCards(),
+    'delete_text': _DeleteText(),
+    'icon_rows': _IconRows(),
+    'search_field': _SearchField(),
   };
 
   @override
@@ -67,31 +72,6 @@ class _Stack extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     spacing: gap,
     children: children,
-  );
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(RegulaSpace.card),
-    decoration: BoxDecoration(
-      color: context.colors.card,
-      borderRadius: BorderRadius.circular(RegulaRadius.card),
-    ),
-    child: _Stack(
-      children: [
-        Text(
-          title,
-          style: RegulaText.button.copyWith(color: context.colors.ink),
-        ),
-        child,
-      ],
-    ),
   );
 }
 
@@ -149,21 +129,21 @@ class _PickersState extends State<_Pickers> {
   @override
   Widget build(BuildContext context) => _Stack(
     children: [
-      _Card(
+      RegulaSectionCard(
         title: 'Kanama',
         child: FlowPicker(
           value: _flow,
           onChanged: (v) => setState(() => _flow = v),
         ),
       ),
-      _Card(
+      RegulaSectionCard(
         title: 'Ağrı',
         child: PainScale(
           value: _pain,
           onChanged: (v) => setState(() => _pain = v),
         ),
       ),
-      _Card(
+      RegulaSectionCard(
         title: 'Belirtiler',
         child: Wrap(
           spacing: RegulaSpace.x8,
@@ -179,14 +159,14 @@ class _PickersState extends State<_Pickers> {
           ],
         ),
       ),
-      _Card(
+      RegulaSectionCard(
         title: 'Ruh hali',
         child: MoodPicker(
           value: _mood,
           onChanged: (v) => setState(() => _mood = v),
         ),
       ),
-      _Card(
+      RegulaSectionCard(
         title: 'Uyku',
         child: DurationStepper(
           semanticLabel: 'Uyku',
@@ -194,7 +174,7 @@ class _PickersState extends State<_Pickers> {
           onChanged: (v) => setState(() => _sleep = v),
         ),
       ),
-      _Card(
+      RegulaSectionCard(
         title: 'Kayıt yok',
         child: _Stack(
           children: [
@@ -378,5 +358,128 @@ class _Notice extends StatelessWidget {
     body:
         'Anahtar yalnızca bu telefonda durur, bizde kopyası yok. Kurtarmanın '
         'tek yolu kendi yedek dosyandır.',
+  );
+}
+
+class _SectionCards extends StatelessWidget {
+  const _SectionCards();
+
+  @override
+  Widget build(BuildContext context) {
+    final note = RegulaText.note.copyWith(color: context.colors.sub);
+    return _Stack(
+      children: [
+        RegulaSectionCard(
+          title: 'Belirtiler',
+          action: const RegulaButton.link(
+            label: 'Düzenle',
+            onPressed: _nothing,
+          ),
+          child: Text(
+            'Dokundukça şiddet artar: hafif, orta, güçlü.',
+            style: note,
+          ),
+        ),
+        RegulaSectionCard(
+          title: 'Uyku',
+          child: Text('Kayıt yok', style: note),
+        ),
+        Row(
+          spacing: RegulaSpace.x12,
+          children: [
+            Expanded(
+              child: Text(
+                'Ücretsiz planda 3 özel etiketten 2 tanesi dolu.',
+                style: note,
+              ),
+            ),
+            const RegulaButton.link(
+              label: 'Sınırı kaldır',
+              onPressed: _nothing,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _DeleteText extends StatelessWidget {
+  const _DeleteText();
+
+  @override
+  Widget build(BuildContext context) => const _Stack(
+    gap: RegulaSpace.x8,
+    children: [
+      RegulaButton.primary(label: 'Kaydet', onPressed: _nothing),
+      RegulaButton.deleteText(label: 'Bu regli sil', onPressed: _nothing),
+    ],
+  );
+}
+
+class _IconRows extends StatefulWidget {
+  const _IconRows();
+
+  @override
+  State<_IconRows> createState() => _IconRowsState();
+}
+
+class _IconRowsState extends State<_IconRows> {
+  bool _pin = true;
+  bool _face = true;
+  bool _hide = true;
+
+  @override
+  Widget build(BuildContext context) => RegulaListGroup(
+    children: [
+      RegulaSwitchRow(
+        icon: RegulaGlyph.lock,
+        title: 'PIN',
+        subtitle: '4 ile 8 rakam',
+        value: _pin,
+        onChanged: (v) => setState(() => _pin = v),
+      ),
+      RegulaSwitchRow(
+        icon: RegulaGlyph.face,
+        title: 'Face ID',
+        subtitle: 'PIN yerine yüzünle aç',
+        value: _face,
+        onChanged: (v) => setState(() => _face = v),
+      ),
+      RegulaSwitchRow(
+        icon: RegulaGlyph.hidden,
+        title: 'Uygulama değiştiricide gizle',
+        subtitle: 'Ekran önizlemesi boş görünür',
+        value: _hide,
+        onChanged: (v) => setState(() => _hide = v),
+      ),
+    ],
+  );
+}
+
+class _SearchField extends StatefulWidget {
+  const _SearchField();
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  final _empty = TextEditingController();
+  final _filled = TextEditingController(text: 'Kramp');
+
+  @override
+  void dispose() {
+    _empty.dispose();
+    _filled.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Stack(
+    children: [
+      RegulaTextField.search(label: 'Etiket ara', controller: _empty),
+      RegulaTextField.search(label: 'Etiket ara', controller: _filled),
+    ],
   );
 }

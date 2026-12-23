@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/ui/components/regula_button.dart';
+import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/gallery/component_gallery.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 
@@ -25,7 +26,13 @@ const _parts = {
   'text_fields': 4,
   'top_bar': 3,
   'notice': 0,
+  'section_card': 2,
+  'delete_text': 2,
+  'icon_rows': 3,
+  'search_field': 2,
 };
+
+void _tap() {}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -69,6 +76,32 @@ void main() {
     await tester.tapAt(box.bottomCenter - const Offset(0, 1));
     expect(taps, 2);
   });
+
+  testWidgets('a short link still fills a touch target', (tester) async {
+    var taps = 0;
+    await pumpComponent(
+      tester,
+      RegulaButton.link(label: 'Aç', onPressed: () => taps++),
+    );
+    final box = tester.getRect(find.byType(RegulaButton));
+    expect(box.size, Size.square(RegulaSpace.touchTarget));
+    expect(tester.getRect(find.text('Aç')).right, box.right);
+    await tester.tapAt(box.topLeft + const Offset(4, 4));
+    expect(taps, 1);
+  }, variant: TargetPlatformVariant.mobile());
+
+  testWidgets('compact parts have the height of the design', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    for (final (part, height) in <(Widget, double)>[
+      (const RegulaButton.link(label: 'Düzenle', onPressed: _tap), 44),
+      (const RegulaButton.deleteText(label: 'Sil', onPressed: _tap), 44),
+      (RegulaTextField.search(label: 'Ara', controller: controller), 50),
+    ]) {
+      await pumpComponent(tester, part);
+      expect(tester.getSize(find.byWidget(part)).height, height);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('the whole height of a switch reacts', (tester) async {
     await pumpComponent(tester, ComponentGallery.families['lists']!);
