@@ -1,0 +1,100 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "52E60800",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "52E60801",
+      "localizations" : [],
+      "name" : "Regula",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "3.00",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "52E60811",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Regula Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "regula_pro_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "regula_pro_yearly",
+          "subscriptionGroupID" : "52E60801",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "2.00",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "52E60812",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Regula Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "regula_pro_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "regula_pro_monthly",
+          "subscriptionGroupID" : "52E60801",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "1.00",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "52E60821",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Regula Plus",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "regula_plus_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "regula_plus_yearly",
+          "subscriptionGroupID" : "52E60801",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
