@@ -30,6 +30,9 @@ import '../notifications/support.dart';
 const ownPin = '482915';
 const otherPin = '730264';
 
+/// All files of the diary folder when nothing is under way.
+const bothDiaries = ['0.db', '0.key', '1.db', '1.key'];
+
 /// Remembers every buffer that held a decrypted slot. The session works on that
 /// very buffer, so it shows whether the diary keys were zeroed.
 class RecordingCrypto extends CountingCrypto {
@@ -80,21 +83,57 @@ class TestPhone {
   TestPhone.sharing(TestPhone phone)
     : this._(phone.root, phone.store, phone.notifications);
 
-  factory TestPhone() {
+  factory TestPhone() =>
+      TestPhone._(_newRoot(), FakeStore(), FakeNotifications());
+
+  /// The storage of [phone] as it is at this moment, as if the app had been
+  /// stopped now. The reminders are not copied.
+  factory TestPhone.stopped(TestPhone phone) {
+    final root = _newRoot();
+    for (final entry in phone.root.listSync(recursive: true)) {
+      final path = entry.path.replaceFirst(phone.root.path, root.path);
+      if (entry is Directory) Directory(path).createSync(recursive: true);
+      if (entry is File) {
+        File(path)
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(entry.readAsBytesSync());
+      }
+    }
+    final store = FakeStore()
+      ..items.addAll({
+        for (final MapEntry(:key, :value) in phone.store.items.entries)
+          key: Uint8List.fromList(value),
+      })
+      ..marker = phone.store.marker
+      ..clock = phone.store.clock
+      ..biometricItem = phone.store.biometricItem;
+    return TestPhone._(root, store, FakeNotifications());
+  }
+
+  static Directory _newRoot() {
     final root = Directory.systemTemp.createTempSync('regula_session');
     addTearDown(() => root.deleteSync(recursive: true));
-    return TestPhone._(root, FakeStore(), FakeNotifications());
+    return root;
   }
 
   final Directory root;
   final FakeStore store;
   final FakeNotifications notifications;
   late RecordingCrypto crypto;
+
+  /// Opens the keys of the databases. Its buffers must not stay filled either.
+  late RecordingCrypto keyCrypto;
   Duration? away = Duration.zero;
   Future<Duration?> Function()? askAway;
 
   /// The keys given to the database, the very objects of the session.
   final keys = <DatabaseKey>[];
+
+  /// Slot and key of every opening. The keys themselves are cleared by then.
+  final openings = <(int, String)>[];
+
+  /// The key that opened [slot] last.
+  String keyOf(int slot) => openings.lastWhere((o) => o.$1 == slot).$2;
 
   /// Runs when the file is about to be opened, after the PIN derivation.
   void Function()? whileOpening;
@@ -103,6 +142,7 @@ class TestPhone {
   Future<void> Function(RegulaDatabase diary)? whenOpened;
 
   File database(int slot) => File('${root.path}/diary/$slot.db');
+  File sealedKey(int slot) => File('${root.path}/diary/$slot.key');
 
   List<String> get diaryFiles => [
     for (final entry in Directory('${root.path}/diary').listSync())
@@ -116,9 +156,12 @@ class TestPhone {
       kdf: fastKdf,
       known: testKnown,
     ),
+    loadCrypto: () async => keyCrypto = await RecordingCrypto.load(),
     dataDirectory: () async => root,
     openDiary: (file, key) async {
       keys.add(key);
+      final name = file.path.split('/').last;
+      openings.add((int.parse(name.split('.').first), key.toSqlLiteral()));
       whileOpening?.call();
       final diary = await RegulaDatabase.open(file, key);
       await whenOpened?.call(diary);

@@ -23,6 +23,9 @@ final class DiaryFiles {
 
   File database(int slot) => File('${_diaries.path}/$slot.db');
 
+  /// The sealed key of [database], see `SealedKeys`.
+  File key(int slot) => File('${_diaries.path}/$slot.key');
+
   /// Whether there is a file with content. SQLite would take an empty one for
   /// a new database.
   bool has(int slot) {
@@ -91,11 +94,15 @@ final class DiaryFiles {
     _writeMark(erasing..remove(slot), reminders: erasingReminders);
   }
 
-  /// Deletes the database of [slot] with its journal and any other side file.
+  /// Deletes the key of [slot], then the database with its journal and any
+  /// other side file. Without the key the rest is unreadable already.
   void delete(int slot) {
     if (!_diaries.existsSync()) return;
-    for (final entry in _diaries.listSync(followLinks: false)) {
-      if (_name(entry).startsWith('$slot.db')) entry.deleteSync();
+    final entries = _diaries.listSync(followLinks: false);
+    for (final start in ['$slot.key', '$slot.db']) {
+      for (final entry in entries) {
+        if (_name(entry).startsWith(start)) entry.deleteSync();
+      }
     }
   }
 

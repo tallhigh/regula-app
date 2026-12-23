@@ -10,22 +10,28 @@ import 'package:regula/data/regula_database.dart';
 import 'package:regula/services/app_shell.dart' as app_shell;
 import 'package:regula/services/key_vault/key_vault.dart';
 import 'package:regula/services/key_vault/secure_store.dart';
+import 'package:regula/services/key_vault/vault_crypto.dart';
 import 'package:regula/services/key_vault/vault_failure.dart';
 import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/session/diary_files.dart';
 import 'package:regula/services/session/lock_timeout.dart';
+import 'package:regula/services/session/sealed_keys.dart';
 import 'package:regula/services/session/session_types.dart';
 
 /// The device behind the session. Tests replace it.
 final class SessionDevice {
   const SessionDevice({
     this.openVault = KeyVault.open,
+    this.loadCrypto = VaultCrypto.load,
     this.dataDirectory = app_shell.appDataDirectory,
     this.takeBackgroundTime = app_shell.takeBackgroundTime,
     this.openDiary = RegulaDatabase.open,
   });
 
   final Future<KeyVault> Function() openVault;
+
+  /// For the keys of the databases. The vault has its own.
+  final Future<VaultCrypto> Function() loadCrypto;
   final Future<Directory> Function() dataDirectory;
   final Future<Duration?> Function() takeBackgroundTime;
   final Future<RegulaDatabase> Function(File file, DatabaseKey key) openDiary;
@@ -48,6 +54,7 @@ class SessionController extends Notifier<SessionState>
   late SessionDevice _device;
   KeyVault? _vault;
   DiaryFiles? _files;
+  SealedKeys? _keys;
   VaultSession? _session;
   bool _pinSet = false;
 
@@ -108,6 +115,7 @@ class SessionController extends Notifier<SessionState>
       if (files.erasingReminders) await _clearReminders();
       if (!ref.mounted) return;
 
+      _keys = SealedKeys(await _device.loadCrypto(), files);
       final vault = _vault = await _device.openVault();
       final prepared = await vault.prepare(appDataExists: appDataExists);
       _pinSet = prepared.pinRequired;
@@ -189,10 +197,8 @@ class SessionController extends Notifier<SessionState>
 
   Future<RegulaDatabase> _openDiary(VaultSession session) async {
     final files = _files!;
-    final own = session.diary;
     final diary = await _openSlot(
-      own.slot,
-      DatabaseKey(own.bytes),
+      _copy(session.diary),
       // The welcome screens run only in the first diary. In the other one
       // they would show up right after a PIN.
       skipWelcome: !session.isPrimary,
@@ -201,13 +207,7 @@ class SessionController extends Notifier<SessionState>
       try {
         if (files.erasing.contains(other.slot) ||
             !files.made && !files.has(other.slot)) {
-          await _close(
-            await _openSlot(
-              other.slot,
-              DatabaseKey(other.bytes),
-              skipWelcome: true,
-            ),
-          );
+          await _close(await _openSlot(_copy(other), skipWelcome: true));
         }
         if (!files.made) await files.markMade();
       } on Object {
@@ -217,27 +217,36 @@ class SessionController extends Notifier<SessionState>
     return diary;
   }
 
+  static DiaryKey _copy(DiaryKey key) =>
+      DiaryKey(key.slot, Uint8List.fromList(key.bytes));
+
   /// Opens one diary and finishes an erasure that was cut short. Creates the
   /// file only then and on the first start: a file that is lost later is an
-  /// error, never a new empty diary. Clears [key].
+  /// error, never a new empty diary. A new file always gets a new key. Zeroes
+  /// [vaultKey].
   Future<RegulaDatabase> _openSlot(
-    int slot,
-    DatabaseKey key, {
+    DiaryKey vaultKey, {
     required bool skipWelcome,
   }) async {
     final files = _files!;
+    final slot = vaultKey.slot;
     final RegulaDatabase diary;
     final bool erased;
     try {
       erased = files.erasing.contains(slot);
-      if (erased) {
-        files.delete(slot);
-      } else if (files.made && !files.has(slot)) {
-        throw SessionProblem.damaged;
+      final fresh = erased || !files.has(slot);
+      if (!erased && fresh && files.made) throw SessionProblem.damaged;
+      if (fresh) files.delete(slot);
+      final key = fresh
+          ? await _keys!.create(slot, vaultKey.bytes)
+          : _keys!.read(slot, vaultKey.bytes);
+      try {
+        diary = await _device.openDiary(files.database(slot), key);
+      } finally {
+        key.clear();
       }
-      diary = await _device.openDiary(files.database(slot), key);
     } finally {
-      key.clear();
+      wipe(vaultKey.bytes);
     }
     if (erased) {
       try {
@@ -437,24 +446,27 @@ class SessionController extends Notifier<SessionState>
     }
   }
 
-  /// Erases the open diary. From the first diary also the other one, whose key
-  /// it holds. The other way round nothing outside the open diary is touched.
+  /// Erases the open diary and gives it a new key. From the first diary also
+  /// the other one, whose vault key it holds. The other way round nothing
+  /// outside the open diary is touched.
   @override
   Future<bool> eraseData() async {
     final session = _session;
     final open = state;
     if (session == null || open is! SessionOpen) return false;
     final files = _files!;
-    final own = session.diary;
-    final other = session.otherDiary;
+    final slots = {session.diary.slot, ?session.otherDiary?.slot};
     try {
-      files.startErasing({own.slot, ?other?.slot});
+      files.startErasing(slots);
     } on FileSystemException {
       return false;
     }
     // Copies, because a lock zeroes the session while this goes on.
-    final ownKey = DatabaseKey(own.bytes);
-    final otherKey = other == null ? null : DatabaseKey(other.bytes);
+    final own = _copy(session.diary);
+    final other = switch (session.otherDiary) {
+      final other? => _copy(other),
+      null => null,
+    };
     final locks = _locks;
     state = const SessionErasing();
 
@@ -464,7 +476,7 @@ class SessionController extends Notifier<SessionState>
       // Side by side, so both diaries take about the same time.
       final otherDone = other == null
           ? Future<void>.value()
-          : _openSlot(other.slot, otherKey!, skipWelcome: true).then(
+          : _openSlot(other, skipWelcome: true).then(
               _close,
               // The mark stays, so the next opening finishes it.
               onError: (Object _) {},
@@ -472,7 +484,7 @@ class SessionController extends Notifier<SessionState>
       RegulaDatabase? diary;
       Object? problem;
       try {
-        diary = await _openSlot(own.slot, ownKey, skipWelcome: true);
+        diary = await _openSlot(own, skipWelcome: true);
       } on Object catch (error) {
         problem = error;
       }

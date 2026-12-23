@@ -69,7 +69,7 @@ void main() {
 
     test('both files exist from the first start, without any PIN', () async {
       await phone.launch();
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
     });
 
     test('a lost or emptied file is reported, never replaced', () async {
@@ -119,7 +119,7 @@ void main() {
         if (folder.existsSync()) folder.deleteSync(recursive: true);
       }
       expect((await phone.launch()).state, isA<SessionOpen>());
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
     });
 
     test('the row of the second PIN says "off" in the other diary', () async {
@@ -198,7 +198,7 @@ void main() {
       phone.store.items.clear();
       final again = await phone.launch();
       expect((again.state as SessionFailed).problem, SessionProblem.keyMissing);
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
     });
 
     test('a vault left by a removed app is replaced', () async {
@@ -602,7 +602,7 @@ void main() {
       expect(await app.session.eraseData(), isTrue);
       expect(await dump(app.diary), empty);
       expect(phone.store.items['vault'], vault);
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
       final unchanged = [
         for (final f in files.entries)
           if (_same(before[f.key]!, f.value.readAsBytesSync())) f.key,
@@ -630,7 +630,7 @@ void main() {
       expect(own, other);
       expect(own['day_logs'], isEmpty);
       expect(app.container.read(lockTimeoutProvider), LockTimeout.oneMinute);
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
     });
 
     test('is finished on the next start if the app stopped', () async {
@@ -654,7 +654,7 @@ void main() {
       expect(other['day_logs'], isEmpty);
       again.session.lock();
       expect(await dump(await again.unlock(ownPin)), other);
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
     });
 
     for (final digits in [ownPin, otherPin]) {
@@ -671,7 +671,7 @@ void main() {
         expect(phone.notifications.isEmpty, isTrue);
         expect(phone.notifications.clears, 1);
         expect(app.container.read(remindersProvider).on, isFalse);
-        expect(phone.diaryFiles, ['0.db', '1.db']);
+        expect(phone.diaryFiles, bothDiaries);
         final settings = Directory('${phone.root.path}/settings').listSync();
         expect(
           settings.map((file) => file.path.split('/').last),
@@ -693,13 +693,13 @@ void main() {
         phone.notifications.broken = true;
         expect(await app.session.eraseData(), isTrue);
         expect(phone.notifications.isEmpty, isFalse);
-        expect(phone.diaryFiles, ['0.db', '1.db', 'erasing']);
+        expect(phone.diaryFiles, [...bothDiaries, 'erasing']);
 
         phone.notifications.broken = false;
         app.container.dispose();
         await phone.launch();
         expect(phone.notifications.isEmpty, isTrue);
-        expect(phone.diaryFiles, ['0.db', '1.db']);
+        expect(phone.diaryFiles, bothDiaries);
       });
     }
 
@@ -718,7 +718,7 @@ void main() {
         );
         expect(phone.notifications.daily, hasLength(30));
         expect(phone.notifications.subscription, isEmpty);
-        expect(phone.diaryFiles, ['0.db', '1.db']);
+        expect(phone.diaryFiles, bothDiaries);
         app.container.dispose();
         final again = await phone.launch();
         expect(again.container.read(remindersProvider).on, isTrue);
@@ -743,7 +743,7 @@ void main() {
         await app.reminders.refresh();
         expect(phone.notifications.isEmpty, isTrue);
         expect(phone.notifications.bodies.keys, [NotificationKind.daily]);
-        expect(phone.diaryFiles, ['0.db', '1.db']);
+        expect(phone.diaryFiles, bothDiaries);
         await expectNewChoiceStays();
       });
 
@@ -799,7 +799,7 @@ void main() {
         File('${phone.root.path}/diary/erasing').writeAsStringSync(mark);
         final again = await phone.launch();
         expect((again.state as SessionFailed).problem, SessionProblem.damaged);
-        expect(phone.diaryFiles, ['0.db', '1.db', 'erasing']);
+        expect(phone.diaryFiles, [...bothDiaries, 'erasing']);
       });
     }
 
@@ -830,7 +830,7 @@ void main() {
       app.session.lock();
       await done;
       expect(app.state, isA<SessionLocked>());
-      expect(phone.diaryFiles, ['0.db', '1.db']);
+      expect(phone.diaryFiles, bothDiaries);
       expect((await dump(await app.unlock(ownPin)))['day_logs'], isEmpty);
     });
   });
