@@ -66,3 +66,21 @@ class Day implements Comparable<Day> {
   @override
   String toString() => iso;
 }
+
+/// A stretch of days, both ends included.
+class DayRange {
+  const DayRange(this.start, this.end);
+
+  final Day start;
+  final Day end;
+
+  bool contains(Day day) => day >= start && day <= end;
+
+  bool overlaps(DayRange other) => start <= other.end && end >= other.start;
+
+  Iterable<Day> get days sync* {
+    for (var day = start; day <= end; day = day.addDays(1)) {
+      yield day;
+    }
+  }
+}

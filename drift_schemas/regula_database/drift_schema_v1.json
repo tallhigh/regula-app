@@ -49,7 +49,7 @@
             "name": "end",
             "getter_name": "end",
             "moor_type": "string",
-            "nullable": true,
+            "nullable": false,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
@@ -96,6 +96,40 @@
     },
     {
       "id": 1,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "period_days",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "day",
+            "getter_name": "day",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK (\"day\" IS date(\"day\"))"
+        ],
+        "strict": true,
+        "explicit_pk": [
+          "day"
+        ]
+      }
+    },
+    {
+      "id": 2,
       "references": [],
       "type": "table",
       "data": {
@@ -187,7 +221,7 @@
       }
     },
     {
-      "id": 2,
+      "id": 3,
       "references": [],
       "type": "table",
       "data": {
@@ -295,9 +329,9 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "references": [
-        2
+        3
       ],
       "type": "table",
       "data": {
@@ -380,7 +414,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "references": [],
       "type": "table",
       "data": {
@@ -461,9 +495,9 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "references": [
-        4
+        5
       ],
       "type": "table",
       "data": {
@@ -547,7 +581,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "references": [],
       "type": "table",
       "data": {
@@ -585,7 +619,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "references": [
         0
       ],
@@ -604,13 +638,13 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "references": [
-        5
+        6
       ],
       "type": "index",
       "data": {
-        "on": 5,
+        "on": 6,
         "name": "medication_logs_day",
         "sql": null,
         "unique": false,
@@ -629,7 +663,16 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"periods\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"start\" TEXT NOT NULL, \"end\" TEXT NULL, \"excluded_from_prediction\" INTEGER NOT NULL DEFAULT 0 CHECK (\"excluded_from_prediction\" IN (0, 1)), \"note\" TEXT NULL, CHECK (\"start\" IS date(\"start\")), CHECK (\"end\" IS date(\"end\")), CHECK (\"end\" >= \"start\")) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"periods\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"start\" TEXT NOT NULL, \"end\" TEXT NOT NULL, \"excluded_from_prediction\" INTEGER NOT NULL DEFAULT 0 CHECK (\"excluded_from_prediction\" IN (0, 1)), \"note\" TEXT NULL, CHECK (\"start\" IS date(\"start\")), CHECK (\"end\" IS date(\"end\")), CHECK (\"end\" >= \"start\")) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "period_days",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"period_days\" (\"day\" TEXT NOT NULL, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\"))) STRICT;"
         }
       ]
     },

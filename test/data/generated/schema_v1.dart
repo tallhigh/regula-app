@@ -29,10 +29,10 @@ class Periods extends Table with TableInfo {
   late final GeneratedColumn<String> end = GeneratedColumn<String>(
     'end',
     aliasedName,
-    true,
+    false,
     type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
   );
   late final GeneratedColumn<int> excludedFromPrediction = GeneratedColumn<int>(
     'excluded_from_prediction',
@@ -84,6 +84,49 @@ class Periods extends Table with TableInfo {
     'CHECK (start IS date(start))',
     'CHECK ("end" IS date("end"))',
     'CHECK ("end" >= start)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PeriodDays extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PeriodDays(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'period_days';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  PeriodDays createAlias(String alias) {
+    return PeriodDays(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (day)',
+    'CHECK (day IS date(day))',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -553,6 +596,7 @@ class Settings extends Table with TableInfo {
 class DatabaseAtV1 extends GeneratedDatabase {
   DatabaseAtV1(QueryExecutor e) : super(e);
   late final Periods periods = Periods(this);
+  late final PeriodDays periodDays = PeriodDays(this);
   late final DayLogs dayLogs = DayLogs(this);
   late final Labels labels = Labels(this);
   late final DayLabels dayLabels = DayLabels(this);
@@ -573,6 +617,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     periods,
+    periodDays,
     dayLogs,
     labels,
     dayLabels,

@@ -14,6 +14,7 @@ enum LabelKind { presence, severity, duration }
 /// Stored by name.
 enum MedicationKind { medication, supplement }
 
+/// Follows from the day records. Only the exclusion and the note are its own.
 class Period {
   const Period({
     required this.id,
@@ -25,11 +26,22 @@ class Period {
 
   final int id;
   final Day start;
-
-  /// Last day. `null` when only the start was entered.
-  final Day? end;
+  final Day end;
   final bool excludedFromPrediction;
   final String? note;
+
+  DayRange get range => DayRange(start, end);
+
+  /// Whether the user added something that the day records do not hold.
+  bool get hasDetails => excludedFromPrediction || (note?.isNotEmpty ?? false);
+}
+
+/// A day the user entered as a period day by hand. It says nothing about how
+/// strong the bleeding was.
+class PeriodDay {
+  const PeriodDay({required this.day});
+
+  final Day day;
 }
 
 class DayLog {

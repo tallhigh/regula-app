@@ -3,8 +3,9 @@ import 'dart:typed_data';
 /// The raw 256-bit database key. It never shows up in [toString].
 class DatabaseKey {
   DatabaseKey(List<int> bytes) : _bytes = Uint8List.fromList(bytes) {
-    if (_bytes.length != length) {
-      throw ArgumentError('The database key must have $length bytes');
+    // A Uint8List silently cuts larger numbers down to one byte.
+    if (bytes.length != length || bytes.any((b) => b < 0 || b > 255)) {
+      throw ArgumentError('The database key must be $length bytes');
     }
   }
 

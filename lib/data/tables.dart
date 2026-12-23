@@ -20,7 +20,7 @@ class DayConverter extends TypeConverter<Day, String> {
 class Periods extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get start => text().map(const DayConverter())();
-  TextColumn get end => text().map(const DayConverter()).nullable()();
+  TextColumn get end => text().map(const DayConverter())();
   BoolColumn get excludedFromPrediction =>
       boolean().withDefault(const Constant(false))();
   TextColumn get note => text().nullable()();
@@ -34,6 +34,20 @@ class Periods extends Table {
     'CHECK ("end" IS date("end"))',
     'CHECK ("end" >= "start")',
   ];
+}
+
+@UseRowClass(PeriodDay)
+class PeriodDays extends Table {
+  TextColumn get day => text().map(const DayConverter())();
+
+  @override
+  Set<Column> get primaryKey => {day};
+
+  @override
+  bool get isStrict => true;
+
+  @override
+  List<String> get customConstraints => ['CHECK ("day" IS date("day"))'];
 }
 
 @UseRowClass(DayLog)

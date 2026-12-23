@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/database_failure.dart';
+import 'package:regula/data/failure_interceptor.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/records.dart';
@@ -152,69 +153,6 @@ void main() {
     });
   });
 
-  group('bleeding updates periods', () {
-    Future<void> bleed(Day day, Bleeding? level) =>
-        database.saveDayLog(DayLog(day: day, bleeding: level));
-
-    Future<List<(String, String?)>> spans() async => [
-      for (final p in await database.select(database.periods).get())
-        (p.start.iso, p.end?.iso),
-    ];
-
-    test('across the new year', () async {
-      await bleed(Day(2026, 12, 30), Bleeding.medium);
-      await bleed(Day(2027, 1, 1), Bleeding.light);
-      expect(await spans(), [('2026-12-30', '2027-01-01')]);
-      // The period is part of both months.
-      expect((await database.readMonth(2026, 12)).periods, hasLength(1));
-      expect((await database.readMonth(2027, 1)).periods, hasLength(1));
-      expect((await database.readMonth(2027, 2)).periods, isEmpty);
-    });
-
-    test('split, then delete', () async {
-      for (var i = 0; i < 4; i++) {
-        await bleed(day.addDays(i), Bleeding.medium);
-      }
-      await bleed(day.addDays(1), Bleeding.none);
-      await bleed(day.addDays(2), Bleeding.none);
-      expect(await spans(), [
-        ('2026-12-01', '2026-12-01'),
-        ('2026-12-04', '2026-12-04'),
-      ]);
-      await bleed(day, null);
-      await bleed(day.addDays(3), null);
-      expect(await spans(), isEmpty);
-    });
-
-    test('keeps the note and the exclusion', () async {
-      await database
-          .into(database.periods)
-          .insert(
-            PeriodsCompanion.insert(
-              start: day,
-              excludedFromPrediction: const Value(true),
-              note: const Value('n'),
-            ),
-          );
-      await bleed(day.addDays(1), Bleeding.heavy);
-      final period = await database.select(database.periods).getSingle();
-      expect(period.end, day.addDays(1));
-      expect(period.excludedFromPrediction, isTrue);
-      expect(period.note, 'n');
-    });
-
-    test('a rejected record leaves the periods as they were', () async {
-      await expectLater(
-        database.saveDayLog(
-          DayLog(day: day, bleeding: Bleeding.heavy, pain: 9),
-        ),
-        throwsFailure(DatabaseFailureKind.operation),
-      );
-      expect(await spans(), isEmpty);
-      expect(await raw('SELECT count(*) FROM day_logs'), [0]);
-    });
-  });
-
   test('settings are written, replaced and removed', () async {
     expect(await database.readSetting('a'), isNull);
     await database.writeSetting('a', '1');
@@ -222,5 +160,73 @@ void main() {
     expect(await database.readSetting('a'), '2');
     await database.writeSetting('a', null);
     expect(await database.readSetting('a'), isNull);
+  });
+
+  group('only DatabaseFailure leaves, without the value', () {
+    Future<void> expectClean(Future<Object?> Function() call) async {
+      Object? error;
+      try {
+        await call();
+      } on Object catch (e) {
+        error = e;
+      }
+      expect(error, isA<DatabaseFailure>());
+      expect('$error'.contains('secret'), isFalse);
+      expect('$error'.contains('2026'), isFalse);
+    }
+
+    test('a value that Drift rejects before the SQL runs', () async {
+      Future<int> insert() => database
+          .into(database.labels)
+          .insert(const LabelsCompanion(customName: Value('secret')));
+      // Drift on its own shows the value.
+      await expectLater(
+        insert(),
+        throwsA(
+          isA<InvalidDataException>().having(
+            (e) => '$e'.contains('secret'),
+            'shows value',
+            isTrue,
+          ),
+        ),
+      );
+      await expectClean(() => guardFailures(insert));
+    });
+
+    test('a damaged row', () async {
+      await database.customStatement('PRAGMA ignore_check_constraints = ON');
+      await database.customStatement(
+        'INSERT INTO day_logs (day, bleeding, note) VALUES '
+        "('2026-12-1x', 77, 'secret')",
+      );
+      await expectClean(() => database.readMonth(2026, 12));
+      await expectClean(
+        () => database.saveDayLog(DayLog(day: day, note: 'secret')),
+      );
+    });
+
+    test('bad arguments and unknown periods', () async {
+      final before = day.addDays(-1);
+      await expectClean(() => database.readMonth(2026, 13));
+      await expectClean(() => database.addPeriod(day, before));
+      await expectClean(() => database.editPeriod(9, before, day));
+      await expectClean(() => database.deletePeriod(9));
+      await expectClean(
+        () => database.savePeriodDetails(
+          9,
+          note: 'secret',
+          excludedFromPrediction: false,
+        ),
+      );
+      await expectClean(
+        () => database.saveDayLog(DayLog(day: day, mood: 9, note: 'secret')),
+      );
+    });
+
+    test('a closed database', () async {
+      await database.close();
+      await expectClean(() => database.writeSetting('secret', 'secret'));
+      await expectClean(() => database.readSetting('secret'));
+    });
   });
 }

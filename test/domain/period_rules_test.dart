@@ -3,67 +3,74 @@ import 'package:regula/domain/day.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
 
-/// Applies bleeding entries one by one, the way the store does.
+/// Day records of a small diary, by day number. Every change goes through the
+/// whole rule set, the way the store does it for a part of the diary.
 class _Diary {
   _Diary(this.origin);
 
   /// Day number 1 of the test.
   final Day origin;
   final Map<Day, Bleeding> bleeding = {};
+  final Set<Day> marked = {};
   List<Period> periods = [];
   int _nextId = 1;
 
   Day day(int number) => origin.addDays(number - 1);
 
-  void addPeriod(int start, int? end, {bool excluded = false, String? note}) {
-    periods.add(
-      Period(
-        id: _nextId++,
-        start: day(start),
-        end: end == null ? null : day(end),
-        excludedFromPrediction: excluded,
-        note: note,
-      ),
-    );
+  void mark(int start, int end) {
+    marked.addAll(DayRange(day(start), day(end)).days);
+    _update();
   }
 
-  PeriodChanges set(int number, Bleeding? level) {
-    final changes = updatePeriods(
-      periods: periods,
-      bleeding: bleeding,
-      day: day(number),
-      level: level,
-    );
-    if (level == null) {
-      bleeding.remove(day(number));
-    } else {
-      bleeding[day(number)] = level;
-    }
-    final updated = {for (final p in changes.updated) p.id: p};
+  void details(int start, {String? note, bool excluded = false}) {
     periods = [
       for (final p in periods)
-        if (!changes.deletedIds.contains(p.id)) updated[p.id] ?? p,
-      for (final n in changes.inserted)
+        p.start == day(start)
+            ? Period(
+                id: p.id,
+                start: p.start,
+                end: p.end,
+                excludedFromPrediction: excluded,
+                note: note,
+              )
+            : p,
+    ];
+  }
+
+  PeriodPlan set(int number, Bleeding? level) {
+    level == null
+        ? bleeding.remove(day(number))
+        : bleeding[day(number)] = level;
+    return _update();
+  }
+
+  PeriodPlan _update() {
+    final plan = planPeriods(
+      periods,
+      periodRanges(bleeding: bleeding, marked: marked),
+    );
+    final updated = {for (final p in plan.updated) p.id: p};
+    periods = [
+      for (final p in periods)
+        if (!plan.deletedIds.contains(p.id)) updated[p.id] ?? p,
+      for (final n in plan.inserted)
         Period(
           id: _nextId++,
-          start: n.start,
-          end: n.end,
+          start: n.range.start,
+          end: n.range.end,
           excludedFromPrediction: n.excludedFromPrediction,
-          note: n.note,
+          note: null,
         ),
     ]..sort((a, b) => a.start.compareTo(b.start));
-    return changes;
+    return plan;
   }
 
   void setAll(Map<int, Bleeding?> levels) => levels.forEach(set);
 
   /// Periods as day numbers.
-  List<(int, int?)> get spans => [
+  List<(int, int)> get spans => [
     for (final p in periods)
-      (
-        p.start.difference(origin) + 1,
-        p.end == null ? null : p.end!.difference(origin) + 1,
-      ),
+      (p.start.difference(origin) + 1, p.end.difference(origin) + 1),
   ];
 }
 
@@ -203,29 +210,51 @@ void main() {
   group('exclusion and note', () {
     test('stay when the period grows or shrinks', () {
       diary
-        ..addPeriod(1, 2, excluded: true, note: 'n')
-        ..setAll({3: medium, 1: none});
+        ..mark(1, 2)
+        ..details(1, note: 'n', excluded: true);
+      expect(diary.set(3, medium).losesDetails, isFalse);
+      expect(diary.set(1, none).losesDetails, isFalse);
       expect(diary.spans, [(2, 3)]);
       expect(diary.periods.single.id, 1);
       expect(diary.periods.single.excludedFromPrediction, isTrue);
       expect(diary.periods.single.note, 'n');
     });
 
-    test('are combined when two periods join', () {
+    test('are combined when two periods join, and the join is reported', () {
       diary
-        ..addPeriod(1, 2, note: 'a')
-        ..addPeriod(6, 7, excluded: true, note: 'b')
-        ..set(4, medium);
+        ..mark(1, 2)
+        ..mark(6, 7)
+        ..details(1, note: 'a')
+        ..details(6, note: 'b', excluded: true);
+      final plan = diary.set(4, medium);
+      expect(plan.merged.single.map((p) => p.note), ['a', 'b']);
       expect(diary.spans, [(1, 7)]);
       expect(diary.periods.single.id, 1);
       expect(diary.periods.single.excludedFromPrediction, isTrue);
       expect(diary.periods.single.note, 'a\nb');
     });
 
+    test('are reported when the period disappears', () {
+      diary
+        ..set(1, medium)
+        ..details(1, note: 'n');
+      expect(diary.set(1, none).removed.single.note, 'n');
+    });
+
+    test('nothing is reported for periods without them', () {
+      diary.setAll({1: medium, 5: medium});
+      expect(diary.set(3, medium).losesDetails, isFalse);
+      diary.setAll({1: null, 3: null});
+      expect(diary.set(5, null).losesDetails, isFalse);
+      expect(diary.periods, isEmpty);
+    });
+
     test('on a split the note stays with the first, exclusion with both', () {
       diary
-        ..addPeriod(1, 6, excluded: true, note: 'n')
-        ..setAll({3: none, 4: none});
+        ..mark(1, 6)
+        ..details(1, note: 'n', excluded: true);
+      expect(diary.set(3, none).losesDetails, isFalse);
+      expect(diary.set(4, none).losesDetails, isFalse);
       expect(diary.spans, [(1, 2), (5, 6)]);
       expect(diary.periods.map((p) => p.note), ['n', null]);
       expect(diary.periods.map((p) => p.excludedFromPrediction), [true, true]);
@@ -233,54 +262,39 @@ void main() {
     });
   });
 
-  group('periods entered by hand, without day records', () {
-    test('are not touched by bleeding far away', () {
-      diary.addPeriod(1, 5);
-      final changes = diary.set(40, medium);
-      expect(diary.spans, [(1, 5), (40, 40)]);
-      expect(changes.updated, isEmpty);
-      expect(changes.deletedIds, isEmpty);
-    });
-
-    test('do not change when a day inside is recorded', () {
-      diary.addPeriod(1, 5);
-      expect(diary.set(3, heavy).isEmpty, isTrue);
-      expect(diary.set(1, spotting).isEmpty, isTrue);
-      expect(diary.set(5, spotting).isEmpty, isTrue);
+  group('days entered by hand', () {
+    test('count until a level is recorded, spotting included', () {
+      diary
+        ..mark(1, 5)
+        ..setAll({1: spotting, 3: heavy, 5: spotting});
       expect(diary.spans, [(1, 5)]);
     });
 
     test('recording none on separate inner days does not split them', () {
       diary
-        ..addPeriod(1, 5)
+        ..mark(1, 5)
         ..setAll({2: none, 4: none});
       expect(diary.spans, [(1, 5)]);
     });
 
-    test('recording none on the last day shortens them', () {
+    test('none on the last day shortens, removing the record restores', () {
       diary
-        ..addPeriod(1, 5)
+        ..mark(1, 5)
         ..set(5, none);
       expect(diary.spans, [(1, 4)]);
-    });
-
-    test('without an end, bleeding next to the start sets the end', () {
-      diary
-        ..addPeriod(1, null)
-        ..set(2, medium);
-      expect(diary.spans, [(1, 2)]);
-    });
-
-    test('without an end, recording the start day leaves the end empty', () {
-      diary.addPeriod(1, null);
-      expect(diary.set(1, medium).isEmpty, isTrue);
-      expect(diary.spans, [(1, null)]);
+      diary.set(5, null);
+      expect(diary.spans, [(1, 5)]);
     });
   });
 
-  test('saving the same level again changes nothing', () {
-    diary.setAll({1: medium, 2: medium});
-    expect(diary.set(2, medium).isEmpty, isTrue);
+  test('spotting every other day joins two periods', () {
+    // Fixed as it is today. Whether the chain needs a limit is still open.
+    diary.set(1, medium);
+    for (var day = 3; day <= 13; day += 2) {
+      diary.set(day, spotting);
+    }
+    diary.set(15, medium);
+    expect(diary.spans, [(1, 15)]);
   });
 
   test('entry order does not change the result', () {

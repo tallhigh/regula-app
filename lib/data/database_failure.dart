@@ -11,6 +11,9 @@ enum DatabaseFailureKind {
   /// The file was written by a newer app version, or a migration is missing.
   unsupportedSchema,
 
+  /// The call named a period that does not exist, or an end before the start.
+  invalidInput,
+
   /// Any other error while reading or writing.
   operation,
 }

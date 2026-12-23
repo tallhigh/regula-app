@@ -177,6 +177,22 @@ void main() {
       );
     });
 
+    test('a key with numbers that are not bytes', () {
+      for (final value in [256, 257, -1]) {
+        expect(
+          () => DatabaseKey(List.filled(32, value)),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '$e'.contains('$value'),
+              'shows bytes',
+              isFalse,
+            ),
+          ),
+        );
+      }
+      expect(DatabaseKey(List.filled(32, 255)), isA<DatabaseKey>());
+    });
+
     test('a note in a rejected statement', () async {
       final database = await RegulaDatabase.open(tempDatabaseFile(), testKey());
       addTearDown(database.close);

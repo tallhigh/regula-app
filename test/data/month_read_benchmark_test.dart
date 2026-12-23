@@ -50,7 +50,7 @@ Future<void> fillTenYears(RegulaDatabase database) async {
       if (i % 31 == 0) {
         batch.insert(
           database.periods,
-          PeriodsCompanion.insert(start: day, end: Value(day.addDays(4))),
+          PeriodsCompanion.insert(start: day, end: day.addDays(4)),
         );
       }
       for (var id = 1; id <= 5; id++) {

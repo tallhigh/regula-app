@@ -32,10 +32,22 @@ class MonthRecords {
   final List<MedicationLog> medicationLogs;
 }
 
-/// The encrypted diary. All errors are [DatabaseFailure]s.
+/// The encrypted diary.
+///
+/// Use the methods declared in this class. They throw nothing but
+/// [DatabaseFailure], whose text holds no user data. Features must not query
+/// the tables themselves: errors raised by Drift before the SQL runs contain
+/// the values. Add a method here instead and wrap it in [guardFailures].
+///
+/// Never log a generated `*Companion`. Its `toString` shows notes and days.
+///
+/// The day records ([dayLogs] and [periodDays]) decide where periods are. The
+/// rows of [periods] are derived from them in the same transaction and add
+/// only a note and the exclusion from predictions.
 @DriftDatabase(
   tables: [
     Periods,
+    PeriodDays,
     DayLogs,
     Labels,
     DayLabels,
@@ -52,7 +64,10 @@ class RegulaDatabase extends _$RegulaDatabase {
   ///
   /// The folder of [file] must hold nothing but the diary, because the iOS
   /// protection is set on the whole folder. SQL runs in its own isolate.
-  static Future<RegulaDatabase> open(File file, DatabaseKey key) async {
+  static Future<RegulaDatabase> open(File file, DatabaseKey key) =>
+      guardFailures(() => _open(file, key));
+
+  static Future<RegulaDatabase> _open(File file, DatabaseKey key) async {
     // Checked in memory first: without encryption not even an empty file
     // is created.
     final probe = sqlite3.openInMemory();
@@ -124,27 +139,267 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   /// Replaces the record of one day and updates the periods around it.
   ///
-  /// A record without any value is removed: the day is "not recorded".
-  Future<PeriodChanges> saveDayLog(DayLog log) => transaction(() async {
-    final changes = await _periodChanges(log);
-    if (log.isEmpty) {
-      await (delete(dayLogs)..where((t) => t.day.equalsValue(log.day))).go();
-    } else {
-      await into(dayLogs).insertOnConflictUpdate(
-        DayLogsCompanion.insert(
-          day: log.day,
-          bleeding: Value(log.bleeding),
-          pain: Value(log.pain),
-          mood: Value(log.mood),
-          sleepMinutes: Value(log.sleepMinutes),
-          note: Value(log.note),
-        ),
+  /// A record without any value is removed: the day is "not recorded". A mark
+  /// set by [addPeriod] stays, so such a day is a period day again.
+  Future<PeriodResult> saveDayLog(DayLog log, {bool confirmed = false}) =>
+      _changePeriods(
+        changed: DayRange(log.day, log.day),
+        levels: {log.day: log.bleeding},
+        confirmed: confirmed,
+        write: () => _writeDayLog(log),
+      );
+
+  /// Enters a period by hand. No bleeding level is made up for its days.
+  Future<PeriodResult> addPeriod(Day start, Day end, {bool confirmed = false}) {
+    final range = DayRange(start, end);
+    return _changePeriods(
+      changed: range,
+      marks: range,
+      clear: (bleeding) => _nonesAgainst(range, bleeding),
+      confirmed: confirmed,
+    );
+  }
+
+  /// Gives a period new first and last days. It keeps its note and exclusion.
+  Future<PeriodResult> editPeriod(
+    int id,
+    Day start,
+    Day end, {
+    bool confirmed = false,
+  }) => _run(() async {
+    final old = await _period(id);
+    final range = DayRange(start, end);
+    return _changePeriods(
+      changed: DayRange(
+        start < old.start ? start : old.start,
+        end > old.end ? end : old.end,
+      ),
+      unmarks: old.range,
+      marks: range,
+      edited: Period(
+        id: id,
+        start: start,
+        end: end,
+        excludedFromPrediction: old.excludedFromPrediction,
+        note: old.note,
+      ),
+      clear: (bleeding) => [
+        for (final day in old.range.days)
+          if (!range.contains(day) && _bled(bleeding[day])) day,
+        ..._nonesAgainst(range, bleeding),
+      ],
+      confirmed: confirmed,
+    );
+  });
+
+  /// Removes a period: its marks and the bleeding levels of its days. All
+  /// other values of those days stay.
+  Future<PeriodResult> deletePeriod(int id, {bool confirmed = false}) =>
+      _run(() async {
+        final old = await _period(id);
+        return _changePeriods(
+          changed: old.range,
+          unmarks: old.range,
+          clear: (bleeding) => [
+            for (final day in old.range.days)
+              if (_bled(bleeding[day])) day,
+          ],
+          confirmed: confirmed,
+        );
+      });
+
+  /// Replaces the note and the exclusion of a period.
+  Future<void> savePeriodDetails(
+    int id, {
+    required String? note,
+    required bool excludedFromPrediction,
+  }) => _run(() async {
+    await _period(id);
+    await (update(periods)..where((t) => t.id.equals(id))).write(
+      PeriodsCompanion(
+        note: Value(note),
+        excludedFromPrediction: Value(excludedFromPrediction),
+      ),
+    );
+  });
+
+  Future<T> _run<T>(Future<T> Function() action) =>
+      guardFailures(() => transaction(action));
+
+  Future<Period> _period(int id) async =>
+      await (select(
+        periods,
+      )..where((t) => t.id.equals(id))).getSingleOrNull() ??
+      (throw const DatabaseFailure(DatabaseFailureKind.invalidInput));
+
+  static bool _bled(Bleeding? level) => level != null && level != Bleeding.none;
+
+  /// Days recorded as "none" that would cut the entered [range] short or in
+  /// two. A single one inside the range does not.
+  static List<Day> _nonesAgainst(DayRange range, Map<Day, Bleeding> bleeding) {
+    bool none(Day day) => bleeding[day] == Bleeding.none;
+    return [
+      for (final day in range.days)
+        if (none(day) &&
+            (day == range.start ||
+                day == range.end ||
+                none(day.addDays(-1)) ||
+                none(day.addDays(1))))
+          day,
+    ];
+  }
+
+  /// Applies one change to the day records and brings the periods in line.
+  ///
+  /// Returns [ConfirmationNeeded] before the first write if a note, an
+  /// exclusion or a recorded level would be lost and [confirmed] is false.
+  Future<PeriodResult> _changePeriods({
+    required DayRange changed,
+    required bool confirmed,
+    Map<Day, Bleeding?> levels = const {},
+    DayRange? unmarks,
+    DayRange? marks,
+    Period? edited,
+    List<Day> Function(Map<Day, Bleeding>)? clear,
+    Future<void> Function()? write,
+  }) => _run(() async {
+    if (changed.end < changed.start ||
+        (marks != null && marks.end < marks.start)) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final (:range, :bleeding, :marked) = await _recordsAround(changed);
+
+    final cleared = clear?.call(bleeding) ?? const <Day>[];
+    for (final MapEntry(key: day, value: level) in levels.entries) {
+      level == null ? bleeding.remove(day) : bleeding[day] = level;
+    }
+    cleared.forEach(bleeding.remove);
+    if (unmarks != null) marked.removeWhere(unmarks.contains);
+    if (marks != null) marked.addAll(marks.days);
+
+    final stored = [
+      for (final period in await _periodsIn(range))
+        period.id == edited?.id ? edited! : period,
+    ];
+    final plan = planPeriods(
+      stored,
+      periodRanges(bleeding: bleeding, marked: marked),
+    );
+    if (!confirmed && (plan.losesDetails || cleared.isNotEmpty)) {
+      return ConfirmationNeeded(
+        removed: plan.removed,
+        merged: plan.merged,
+        clearedDays: cleared,
       );
     }
 
-    await (delete(periods)..where((t) => t.id.isIn(changes.deletedIds))).go();
-    for (final period in changes.updated) {
-      await (update(periods)..where((t) => t.id.equals(period.id))).write(
+    await write?.call();
+    for (final day in cleared) {
+      await _clearBleeding(day);
+    }
+    if (unmarks != null) {
+      await (delete(periodDays)..where((t) => _within(t.day, unmarks))).go();
+    }
+    for (final day in marks?.days ?? const <Day>[]) {
+      await into(periodDays).insert(
+        PeriodDaysCompanion.insert(day: day),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+    if (edited != null) await _writePeriod(edited);
+    await _applyPlan(plan);
+    return PeriodsSaved(await _periodsIn(marks ?? changed));
+  });
+
+  /// The records of all days that can matter for a change in [changed].
+  Future<({DayRange range, Map<Day, Bleeding> bleeding, Set<Day> marked})>
+  _recordsAround(DayRange changed) async {
+    for (var margin = 32; ; margin *= 2) {
+      final loaded = DayRange(
+        changed.start.addDays(-margin),
+        changed.end.addDays(margin),
+      );
+      final logs =
+          await (selectOnly(dayLogs)
+                ..addColumns([dayLogs.day, dayLogs.bleeding])
+                ..where(
+                  dayLogs.bleeding.isNotNull() & _within(dayLogs.day, loaded),
+                ))
+              .get();
+      final bleeding = {
+        for (final row in logs)
+          row.readWithConverter(dayLogs.day)!:
+              Bleeding.values[row.read(dayLogs.bleeding)!],
+      };
+      final marked = {
+        for (final row in await (select(
+          periodDays,
+        )..where((t) => _within(t.day, loaded))).get())
+          row.day,
+      };
+      final range = connectedRange(
+        changed,
+        (day) => isPeriodDay(bleeding[day], marked: marked.contains(day)),
+      );
+      // Otherwise the stretch may go on beyond the loaded days.
+      if (loaded.contains(range.start.addDays(-periodReach)) &&
+          loaded.contains(range.end.addDays(periodReach))) {
+        return (
+          range: range,
+          bleeding: bleeding..removeWhere((day, _) => !range.contains(day)),
+          marked: marked..removeWhere((day) => !range.contains(day)),
+        );
+      }
+    }
+  }
+
+  static Expression<bool> _within(Expression<String> day, DayRange range) =>
+      day.isBetweenValues(range.start.iso, range.end.iso);
+
+  Future<List<Period>> _periodsIn(DayRange range) =>
+      (select(periods)
+            ..where(
+              (t) =>
+                  t.start.isSmallerOrEqualValue(range.end.iso) &
+                  t.end.isBiggerOrEqualValue(range.start.iso),
+            )
+            ..orderBy([(t) => OrderingTerm(expression: t.start)]))
+          .get();
+
+  Future<void> _writeDayLog(DayLog log) async {
+    if (log.isEmpty) {
+      await (delete(dayLogs)..where((t) => t.day.equalsValue(log.day))).go();
+      return;
+    }
+    await into(dayLogs).insertOnConflictUpdate(
+      DayLogsCompanion.insert(
+        day: log.day,
+        bleeding: Value(log.bleeding),
+        pain: Value(log.pain),
+        mood: Value(log.mood),
+        sleepMinutes: Value(log.sleepMinutes),
+        note: Value(log.note),
+      ),
+    );
+  }
+
+  Future<void> _clearBleeding(Day day) async {
+    final log = await (select(
+      dayLogs,
+    )..where((t) => t.day.equalsValue(day))).getSingle();
+    await _writeDayLog(
+      DayLog(
+        day: day,
+        pain: log.pain,
+        mood: log.mood,
+        sleepMinutes: log.sleepMinutes,
+        note: log.note,
+      ),
+    );
+  }
+
+  Future<void> _writePeriod(Period period) =>
+      (update(periods)..where((t) => t.id.equals(period.id))).write(
         PeriodsCompanion(
           start: Value(period.start),
           end: Value(period.end),
@@ -152,80 +407,53 @@ class RegulaDatabase extends _$RegulaDatabase {
           note: Value(period.note),
         ),
       );
+
+  Future<void> _applyPlan(PeriodPlan plan) async {
+    if (plan.deletedIds.isNotEmpty) {
+      await (delete(periods)..where((t) => t.id.isIn(plan.deletedIds))).go();
     }
-    for (final period in changes.inserted) {
+    await Future.forEach(plan.updated, _writePeriod);
+    for (final period in plan.inserted) {
       await into(periods).insert(
         PeriodsCompanion.insert(
-          start: period.start,
-          end: Value(period.end),
+          start: period.range.start,
+          end: period.range.end,
           excludedFromPrediction: Value(period.excludedFromPrediction),
-          note: Value(period.note),
         ),
       );
     }
-    return changes;
-  });
-
-  Future<PeriodChanges> _periodChanges(DayLog log) async {
-    final rows =
-        await (selectOnly(dayLogs)
-              ..addColumns([dayLogs.day, dayLogs.bleeding])
-              ..where(dayLogs.bleeding.isNotNull()))
-            .get();
-    return updatePeriods(
-      periods: await select(periods).get(),
-      bleeding: {
-        for (final row in rows)
-          row.readWithConverter(dayLogs.day)!:
-              Bleeding.values[row.read(dayLogs.bleeding)!],
-      },
-      day: log.day,
-      level: log.bleeding,
-    );
   }
 
-  Future<MonthRecords> readMonth(int year, int month) {
+  Future<MonthRecords> readMonth(int year, int month) => _run(() async {
     final first = Day(year, month, 1);
     final next = month == 12 ? Day(year + 1, 1, 1) : Day(year, month + 1, 1);
-    Expression<bool> inMonth(Expression<String> day) =>
-        day.isBiggerOrEqualValue(first.iso) & day.isSmallerThanValue(next.iso);
+    final days = DayRange(first, next.addDays(-1));
 
-    return transaction(
-      () async => MonthRecords(
-        periods:
-            await (select(periods)
-                  ..where(
-                    (t) =>
-                        t.start.isSmallerThanValue(next.iso) &
-                        coalesce([t.end, t.start])
-                            .isBiggerOrEqualValue(first.iso),
-                  )
-                  ..orderBy([(t) => OrderingTerm(expression: t.start)]))
-                .get(),
-        dayLogs:
-            await (select(dayLogs)
-                  ..where((t) => inMonth(t.day))
-                  ..orderBy([(t) => OrderingTerm(expression: t.day)]))
-                .get(),
-        dayLabels: await (select(
-          dayLabels,
-        )..where((t) => inMonth(t.day))).get(),
-        medicationLogs: await (select(
-          medicationLogs,
-        )..where((t) => inMonth(t.day))).get(),
-      ),
+    return MonthRecords(
+      periods: await _periodsIn(days),
+      dayLogs:
+          await (select(dayLogs)
+                ..where((t) => _within(t.day, days))
+                ..orderBy([(t) => OrderingTerm(expression: t.day)]))
+              .get(),
+      dayLabels: await (select(
+        dayLabels,
+      )..where((t) => _within(t.day, days))).get(),
+      medicationLogs: await (select(
+        medicationLogs,
+      )..where((t) => _within(t.day, days))).get(),
     );
-  }
+  });
 
-  Future<String?> readSetting(String key) async {
+  Future<String?> readSetting(String key) => _run(() async {
     final row = await (select(
       settings,
     )..where((t) => t.key.equals(key))).getSingleOrNull();
     return row?.value;
-  }
+  });
 
   /// Writes a setting, or removes it when [value] is `null`.
-  Future<void> writeSetting(String key, String? value) async {
+  Future<void> writeSetting(String key, String? value) => _run(() async {
     if (value == null) {
       await (delete(settings)..where((t) => t.key.equals(key))).go();
     } else {
@@ -233,5 +461,8 @@ class RegulaDatabase extends _$RegulaDatabase {
         SettingsCompanion.insert(key: key, value: value),
       );
     }
-  }
+  });
+
+  @override
+  Future<void> close() => guardFailures(super.close);
 }
