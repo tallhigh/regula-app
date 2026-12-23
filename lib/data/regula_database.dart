@@ -21,6 +21,7 @@ class MonthRecords {
   const MonthRecords({
     required this.periods,
     required this.dayLogs,
+    required this.markedDays,
     required this.dayLabels,
     required this.medicationLogs,
   });
@@ -28,6 +29,10 @@ class MonthRecords {
   /// Periods that touch the month.
   final List<Period> periods;
   final List<DayLog> dayLogs;
+
+  /// Days entered as period days by hand. A level recorded for such a day
+  /// comes first, and "none" hides the mark.
+  final Set<Day> markedDays;
   final List<DayLabel> dayLabels;
   final List<MedicationLog> medicationLogs;
 }
@@ -161,6 +166,7 @@ class RegulaDatabase extends _$RegulaDatabase {
   }
 
   /// Gives a period new first and last days. It keeps its note and exclusion.
+  /// Saving the dates it already has changes nothing.
   Future<PeriodResult> editPeriod(
     int id,
     Day start,
@@ -168,13 +174,15 @@ class RegulaDatabase extends _$RegulaDatabase {
     bool confirmed = false,
   }) => _run(() async {
     final old = await _period(id);
+    if (start == old.start && end == old.end) return PeriodsSaved([old]);
     final range = DayRange(start, end);
+    final unmarks = await _withHiddenMarks(old);
     return _changePeriods(
       changed: DayRange(
-        start < old.start ? start : old.start,
-        end > old.end ? end : old.end,
+        start < unmarks.start ? start : unmarks.start,
+        end > unmarks.end ? end : unmarks.end,
       ),
-      unmarks: old.range,
+      unmarks: unmarks,
       marks: range,
       edited: Period(
         id: id,
@@ -197,9 +205,10 @@ class RegulaDatabase extends _$RegulaDatabase {
   Future<PeriodResult> deletePeriod(int id, {bool confirmed = false}) =>
       _run(() async {
         final old = await _period(id);
+        final unmarks = await _withHiddenMarks(old);
         return _changePeriods(
-          changed: old.range,
-          unmarks: old.range,
+          changed: unmarks,
+          unmarks: unmarks,
           clear: (bleeding) => [
             for (final day in old.range.days)
               if (_bled(bleeding[day])) day,
@@ -249,10 +258,31 @@ class RegulaDatabase extends _$RegulaDatabase {
     ];
   }
 
+  /// The days of [period] and the marks next to it that a "none" hides. They
+  /// belong to the same entry and would bring the period back later.
+  Future<DayRange> _withHiddenMarks(Period period) async {
+    final others = await (select(
+      periods,
+    )..where((t) => t.id.equals(period.id).not())).get();
+    final records = await _recordsAround(
+      period.range,
+      (bleeding, marked) => widenRange(
+        period.range,
+        reaches: (day) =>
+            marked.contains(day) && bleeding[day] == Bleeding.none,
+        stops: (day) => others.any((other) => other.range.contains(day)),
+      ),
+    );
+    return records.range;
+  }
+
   /// Applies one change to the day records and brings the periods in line.
   ///
   /// Returns [ConfirmationNeeded] before the first write if a note, an
   /// exclusion or a recorded level would be lost and [confirmed] is false.
+  ///
+  /// [unmarks] loses its marks, except for days that are also in [marks]. In
+  /// [marks] only days that need a mark to form the period get one.
   Future<PeriodResult> _changePeriods({
     required DayRange changed,
     required bool confirmed,
@@ -267,15 +297,35 @@ class RegulaDatabase extends _$RegulaDatabase {
         (marks != null && marks.end < marks.start)) {
       throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
     }
-    final (:range, :bleeding, :marked) = await _recordsAround(changed);
+    final (:range, :bleeding, :marked) = await _recordsAround(
+      changed,
+      (bleeding, marked) => widenRange(
+        changed,
+        reaches: (day) =>
+            isPeriodDay(bleeding[day], marked: marked.contains(day)),
+      ),
+    );
 
     final cleared = clear?.call(bleeding) ?? const <Day>[];
     for (final MapEntry(key: day, value: level) in levels.entries) {
       level == null ? bleeding.remove(day) : bleeding[day] = level;
     }
     cleared.forEach(bleeding.remove);
-    if (unmarks != null) marked.removeWhere(unmarks.contains);
-    if (marks != null) marked.addAll(marks.days);
+    final unmarked = {
+      for (final day in marked)
+        if ((unmarks?.contains(day) ?? false) &&
+            !(marks?.contains(day) ?? false))
+          day,
+    };
+    marked.removeAll(unmarked);
+    final newMarks = [
+      for (final day in marks?.days ?? const <Day>[])
+        if (bleeding[day] == null ||
+            // Spotting does not start a period on its own.
+            day == marks!.start && bleeding[day] == Bleeding.spotting)
+          day,
+    ];
+    marked.addAll(newMarks);
 
     final stored = [
       for (final period in await _periodsIn(range))
@@ -297,10 +347,10 @@ class RegulaDatabase extends _$RegulaDatabase {
     for (final day in cleared) {
       await _clearBleeding(day);
     }
-    if (unmarks != null) {
-      await (delete(periodDays)..where((t) => _within(t.day, unmarks))).go();
+    for (final day in unmarked) {
+      await (delete(periodDays)..where((t) => t.day.equalsValue(day))).go();
     }
-    for (final day in marks?.days ?? const <Day>[]) {
+    for (final day in newMarks) {
       await into(periodDays).insert(
         PeriodDaysCompanion.insert(day: day),
         mode: InsertMode.insertOrIgnore,
@@ -311,9 +361,13 @@ class RegulaDatabase extends _$RegulaDatabase {
     return PeriodsSaved(await _periodsIn(marks ?? changed));
   });
 
-  /// The records of all days that can matter for a change in [changed].
+  /// The records of [changed] widened by [widen]. Loads more days until the
+  /// widened range lies well inside of them.
   Future<({DayRange range, Map<Day, Bleeding> bleeding, Set<Day> marked})>
-  _recordsAround(DayRange changed) async {
+  _recordsAround(
+    DayRange changed,
+    DayRange Function(Map<Day, Bleeding> bleeding, Set<Day> marked) widen,
+  ) async {
     for (var margin = 32; ; margin *= 2) {
       final loaded = DayRange(
         changed.start.addDays(-margin),
@@ -331,16 +385,8 @@ class RegulaDatabase extends _$RegulaDatabase {
           row.readWithConverter(dayLogs.day)!:
               Bleeding.values[row.read(dayLogs.bleeding)!],
       };
-      final marked = {
-        for (final row in await (select(
-          periodDays,
-        )..where((t) => _within(t.day, loaded))).get())
-          row.day,
-      };
-      final range = connectedRange(
-        changed,
-        (day) => isPeriodDay(bleeding[day], marked: marked.contains(day)),
-      );
+      final marked = await _marksIn(loaded);
+      final range = widen(bleeding, marked);
       // Otherwise the stretch may go on beyond the loaded days.
       if (loaded.contains(range.start.addDays(-periodReach)) &&
           loaded.contains(range.end.addDays(periodReach))) {
@@ -352,6 +398,13 @@ class RegulaDatabase extends _$RegulaDatabase {
       }
     }
   }
+
+  Future<Set<Day>> _marksIn(DayRange range) async => {
+    for (final row in await (select(
+      periodDays,
+    )..where((t) => _within(t.day, range))).get())
+      row.day,
+  };
 
   static Expression<bool> _within(Expression<String> day, DayRange range) =>
       day.isBetweenValues(range.start.iso, range.end.iso);
@@ -436,6 +489,7 @@ class RegulaDatabase extends _$RegulaDatabase {
                 ..where((t) => _within(t.day, days))
                 ..orderBy([(t) => OrderingTerm(expression: t.day)]))
               .get(),
+      markedDays: await _marksIn(days),
       dayLabels: await (select(
         dayLabels,
       )..where((t) => _within(t.day, days))).get(),

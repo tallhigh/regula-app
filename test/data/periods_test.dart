@@ -284,6 +284,134 @@ void main() {
     });
   });
 
+  Future<List<int>> marks() async => [
+    for (final row in await database.select(database.periodDays).get())
+      row.day.difference(day(1)) + 1,
+  ]..sort();
+
+  group('a deleted or moved period does not come back', () {
+    for (final note in [null, 'N']) {
+      test('deleted, with a "none" on its last day, note $note', () async {
+        await database.addPeriod(day(1), day(5));
+        await details(1, note: note);
+        await bleed(5, none);
+        expect(await shown(), ['1..4${note == null ? '' : ' N'}']);
+        await database.deletePeriod(await idOf(1), confirmed: true);
+        await bleed(5, null);
+        expect(await shown(), isEmpty);
+      });
+    }
+
+    test('moved, with a "none" on its first day', () async {
+      await database.addPeriod(day(1), day(5));
+      await bleed(1, none);
+      await database.editPeriod(await idOf(2), day(20), day(24));
+      await bleed(1, null);
+      expect(await shown(), ['20..24']);
+    });
+
+    test('shortened, with a "none" after the old end', () async {
+      await database.addPeriod(day(1), day(5));
+      await bleed(5, none);
+      await database.editPeriod(await idOf(1), day(1), day(2));
+      await bleed(5, null);
+      expect(await shown(), ['1..2']);
+    });
+
+    test('one part of a split period, the other part stays', () async {
+      await database.addPeriod(day(1), day(8));
+      await bleed(4, none);
+      await bleed(5, none);
+      expect(await shown(), ['1..3', '6..8']);
+      await database.deletePeriod(await idOf(1));
+      expect(await shown(), ['6..8']);
+      expect(await marks(), [6, 7, 8]);
+      await bleed(4, null);
+      await bleed(5, null);
+      expect(await shown(), ['6..8']);
+    });
+
+    test('hidden marks on both sides', () async {
+      await database.addPeriod(day(1), day(3));
+      for (final number in [1, 2, 3]) {
+        await bleed(number, none);
+      }
+      expect(await shown(), isEmpty);
+      // Taking one "none" back is an undo, so the entered day returns.
+      await bleed(2, null);
+      expect(await shown(), ['2..2']);
+      await database.deletePeriod(await idOf(2));
+      await bleed(1, null);
+      await bleed(3, null);
+      expect(await shown(), isEmpty);
+    });
+
+    test('more hidden days than the first loaded window', () async {
+      await database.addPeriod(day(1), day(100));
+      for (var number = 2; number <= 100; number++) {
+        await bleed(number, none);
+      }
+      expect(await shown(), ['1..1']);
+      await database.deletePeriod(await idOf(1));
+      expect(await marks(), isEmpty);
+    });
+  });
+
+  group('only days without a level are marked', () {
+    test('saving a recorded period with the same dates', () async {
+      for (final number in [1, 2, 3]) {
+        await bleed(number, medium);
+      }
+      await database.editPeriod(await idOf(1), day(1), day(3));
+      expect(await marks(), isEmpty);
+      await bleed(3, null);
+      expect(await shown(), ['1..2']);
+    });
+
+    test('making a recorded period longer', () async {
+      for (final number in [1, 2, 3]) {
+        await bleed(number, medium);
+      }
+      await database.editPeriod(await idOf(1), day(1), day(5));
+      expect(await marks(), [4, 5]);
+    });
+
+    test('entering a period over recorded days', () async {
+      await bleed(2, medium);
+      await database.addPeriod(day(1), day(3));
+      expect(await marks(), [1, 3]);
+      expect(await shown(), ['1..3']);
+    });
+
+    test('a first day with spotting is marked, or it would not start '
+        'the period', () async {
+      await bleed(1, spotting);
+      await bleed(3, spotting);
+      await database.addPeriod(day(1), day(3));
+      expect(await marks(), [1, 2]);
+      expect(await shown(), ['1..3']);
+    });
+
+    test('an edit keeps marks that lie under a level', () async {
+      await database.addPeriod(day(1), day(5));
+      await bleed(1, medium);
+      await database.editPeriod(await idOf(1), day(1), day(6));
+      await bleed(1, null);
+      expect(await shown(), ['1..6']);
+    });
+  });
+
+  test('a month shows which days were entered by hand', () async {
+    await database.addPeriod(day(1), day(3));
+    await database.addPeriod(day(31), day(32));
+    await bleed(6, medium);
+    await bleed(8, medium);
+    expect(await shown(), ['1..3', '6..8', '31..32']);
+    final december = await database.readMonth(2026, 12);
+    expect(december.markedDays, {day(1), day(2), day(3), day(31)});
+    expect((await database.readMonth(2027, 1)).markedDays, {day(32)});
+  });
+
   test('across the new year, and part of both months', () async {
     await database.saveDayLog(DayLog(day: Day(2026, 12, 30), bleeding: medium));
     await database.saveDayLog(DayLog(day: Day(2027, 1, 1), bleeding: medium));
@@ -438,6 +566,82 @@ void main() {
         }
       }
       expect(questions, greaterThan(50));
+    });
+
+    test('clearing records never brings a removed period back', () async {
+      var hidden = 0;
+      for (var seed = 0; seed < 150; seed++) {
+        final random = Random(seed);
+        await clear();
+        // Long entries with many "none" days leave many hidden marks.
+        for (var step = 0; step < 4; step++) {
+          final first = random.nextInt(days) + 1;
+          await database.addPeriod(
+            day(first),
+            day(first + random.nextInt(9)),
+            confirmed: true,
+          );
+          for (var i = 0; i < 5; i++) {
+            await bleed(
+              random.nextInt(days) + 1,
+              random.nextInt(3) == 0 ? level(random) : none,
+            );
+          }
+        }
+        final before = await periods();
+        if (before.isEmpty) continue;
+        final gone = before[random.nextInt(before.length)];
+        final marked = {...await marks()};
+        final levels = {
+          for (final log in await database.select(database.dayLogs).get())
+            log.day.difference(day(1)) + 1: log.bleeding,
+        };
+        bool isOther(int number) =>
+            before.any((p) => p.id != gone.id && p.range.contains(day(number)));
+
+        // The old days, and hidden marks up to two days further each time.
+        final first = gone.start.difference(day(1)) + 1;
+        final last = gone.end.difference(day(1)) + 1;
+        final region = {for (var i = first; i <= last; i++) i};
+        for (final (edge, direction) in [(first, -1), (last, 1)]) {
+          var from = edge;
+          for (var step = 1; step <= 2; step++) {
+            final next = from + step * direction;
+            if (isOther(next)) break;
+            region.add(next);
+            if (marked.contains(next) && levels[next] == none) {
+              hidden++;
+              from = next;
+              step = 0;
+            }
+          }
+        }
+
+        if (random.nextBool()) {
+          await database.deletePeriod(gone.id, confirmed: true);
+        } else {
+          final start = random.nextInt(days) + 1;
+          final end = start + random.nextInt(4);
+          // The same dates are no change.
+          if (start == first && end == last) continue;
+          await database.editPeriod(
+            gone.id,
+            day(start),
+            day(end),
+            confirmed: true,
+          );
+        }
+        final after = await periods();
+        final result = await stored();
+        region.removeWhere(
+          (number) => after.any((p) => p.range.contains(day(number))),
+        );
+        for (final number in region.toList()..shuffle(random)) {
+          await bleed(number, null);
+          expect(await stored(), result, reason: 'seed $seed, day $number');
+        }
+      }
+      expect(hidden, greaterThan(100));
     });
   });
 }
