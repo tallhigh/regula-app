@@ -1,4 +1,5 @@
-/// Android release birleşmiş manifestinde ağ, konum ve reklam kimliği izni arar.
+/// Android release birleşmiş manifestinde ağ, konum, reklam kimliği ve tam
+/// zamanlı alarm izni arar.
 ///
 /// Play Billing `play-services-location` kütüphanesini de getirir. Konum
 /// izinleri bu yüzden denetlenir.
@@ -19,6 +20,12 @@ const bannedPermissions = <String>{
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.ACCESS_BACKGROUND_LOCATION',
   'com.google.android.gms.permission.AD_ID',
+  // Hatırlatma yaklaşık alarmla çalışır, bunlara gerek yoktur.
+  'android.permission.SCHEDULE_EXACT_ALARM',
+  'android.permission.USE_EXACT_ALARM',
+  'android.permission.VIBRATE',
+  'android.permission.WAKE_LOCK',
+  'android.permission.FOREGROUND_SERVICE',
 };
 
 const _intermediates = 'build/app/intermediates';

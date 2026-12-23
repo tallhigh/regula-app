@@ -34,6 +34,28 @@ void main() {
     expect(findBannedPermissions(manifest), names);
   });
 
+  test('allows what the reminder needs, and no more', () {
+    String manifest(Iterable<String> names) => [
+      for (final name in names)
+        '<uses-permission android:name="android.permission.$name"/>',
+    ].join();
+    expect(
+      findBannedPermissions(
+        manifest(['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED']),
+      ),
+      isEmpty,
+    );
+    expect(
+      findBannedPermissions(
+        manifest([
+          ...['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'VIBRATE'],
+          ...['WAKE_LOCK', 'FOREGROUND_SERVICE'],
+        ]),
+      ),
+      hasLength(5),
+    );
+  });
+
   test('ignores comments and other elements', () {
     const manifest = '''
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
