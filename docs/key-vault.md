@@ -25,7 +25,9 @@ Yuva: sürüm, Argon2id alanları (sürüm, paralellik, tur, bellek), tuz, nonce
 - Kullanılmayan yuva: saklanmayan rastgele anahtar.
 - Şifre: XChaCha20-Poly1305. Yuva sırası, ayarlar ve tuz ek veridir.
 
-PIN kurma, değiştirme ve kaldırma aynı içeriği yeniden sarar. Veritabanı anahtarı değişmez.
+PIN kurma, değiştirme ve kaldırma aynı içeriği yeniden sarar. İçerikteki günlük anahtarları kasanın ömrü boyunca değişmez.
+
+Günlük anahtarı veritabanını doğrudan açmaz. Veritabanının anahtarı günlük dosyasının yanında, bu anahtarla mühürlü durur (`diary/n.key`). `Tüm verileri sil` yalnızca onu yeniler, kasaya yazmaz. Tasarım ve sınırlar: `docs/session.md`, Silmede anahtar.
 
 ## İki günlük
 
@@ -86,7 +88,7 @@ Keychain, uygulama silinince kalabilir. Kasa kaydı yalnızca şu üçü birlikt
 - Bu saldırgan ikinci günlüğün PIN'ini bilirse, o yuvanın asıl olmadığını içerikten anlar.
 - Biyometri kaydının varlığı görünür. İkinci PIN hakkında bir şey söylemez.
 - Anahtarlar libsodium belleğinde sıfırlanır. Android'de Kotlin'in düz bayt dizileri de sıfırlanır: yazarken iş bitince, okurken Flutter'a gönderilince. Şunlara ulaşılamaz: Dart çöp toplayıcısının taşıdığı kopyalar, yöntem kanalının kendi arabelleği, Android `Cipher` içindeki kopyalar ve iOS'ta Keychain'in verdiği değişmez `Data`.
-- Veritabanı dosyalarının boyu ve tarihi bu kasanın dışındadır.
+- Veritabanı ve mühürlü anahtar dosyalarının boyu ve tarihi bu kasanın dışındadır.
 
 ## Kalan sınırlar: ikinci günlük
 

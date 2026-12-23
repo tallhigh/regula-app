@@ -66,9 +66,9 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 
 ## Dosyalar
 
-`diary/0.db` ve `diary/1.db`. Ad, kasadaki rastgele yuva numarasıdır.
+`diary/0.db`, `diary/1.db` ve anahtarları `diary/0.key`, `diary/1.key`. Ad, kasadaki rastgele yuva numarasıdır.
 
-- İki dosya da ilk açılışta oluşur, ikinci PIN kurulmasa da. Dosya sayısı herkeste aynıdır.
+- Hepsi ilk açılışta oluşur, ikinci PIN kurulmasa da. Dosya sayısı herkeste aynıdır.
 - İki dosya da oluşunca `settings/diaries_made` işareti yazılır. İşaret cihaz düzeyindedir, herkeste vardır ve ikinci PIN hakkında bir şey söylemez. Günlük klasörü kaybolsa da kalsın diye onun dışındadır.
 - İşaretten sonra eksik ya da boş (0 bayt) dosya yeniden oluşturulmaz. O günlüğün PIN'i `damaged` hatası verir, iki günlükte de aynı biçimde. Öteki günlük açılmaya devam eder ve kayıptan söz etmez. Silme bu kurala takılmaz, `erasing` işareti önce gelir.
 - **Bilinen sınır:** `diaries_made` işareti günlük dosyalarıyla birlikte kaybolursa (işaret ve dosya, ya da `settings` ve `diary` klasörleri) hata çıkmaz, sessizce boş günlük kurulur. Bunun için iki ayrı kayıp gerekir. İşaret olmadan bu durum ilk kurulumdan ayırt edilemez.
@@ -80,27 +80,69 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 
 ## Tüm verileri sil
 
-- `eraseData()` açık günlüğü siler ve boş olarak yeniden açar. İkinci günlükte başka hiçbir dosyaya ve kasaya dokunmaz.
+- `eraseData()` açık günlüğü siler, anahtarını yeniler ve boş olarak yeniden açar. İkinci günlükte başka hiçbir dosyaya ve kasaya dokunmaz.
 - Asıl günlükte iki günlük de silinir. Onay ekranındaki sayılar yalnızca açık günlüğü sayar. İki günlüğün toplamı ya da ikinci günlükten söz eden bir metin gösterilmez.
 - Kilit süresi ve yetki kalır. Hatırlatma iki günlükte de kapanır, bekleyen bildirim kalmaz (`docs/notifications.md`).
 - Silme `erasing` dosyasına yazılınca kesinleşir. Uygulama yarıda kapanırsa sonraki açılış dosyaları siler ve bildirimleri iptal eder, ilgili günlük açılınca boş hâli kurulur.
 - `erasing` içeriği tanınmıyorsa (boş dosya dahil) açılış `damaged` hatası verir. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Kurtarma yolu, kaybolan günlükle aynı karara bağlıdır.
-- Adı yuva numarasıyla başlayan her dosya (`-journal`, `-wal`, `-shm`) silinir.
+- Önce `n.key`, sonra adı `n.db` ile başlayan her dosya (`-journal`, `-wal`, `-shm`) silinir.
 
-### Karar bekliyor: PIN ve anahtar
+## Silmede anahtar
 
-`Delete-All` tasarımı "PIN ve şifreleme anahtarı silinir" der. Bugün ikisi de kalır. Bu yalnızca dosya silmedir, **kriptografik silme değildir**: flash bellekte kalan eski sayfalar, anahtar kasada durduğu sürece o anahtarla çözülebilir. Anahtarı yenilemek iki seçenekte de kasaya yöntem ister.
+**Karar (23 Aralık 2026):** PIN iki günlükte de kalır, silmede günlüğün anahtarı yenilenir.
 
-| | A: PIN kalır | B: Kasa sıfırlanır |
-| --- | --- | --- |
-| Ne olur | Bugünkü davranış. Aynı PIN aynı günlüğü boş açar. | Asıl günlükte iki dosya, PIN'ler, biyometri ve anahtarlar silinir, uygulama ilk kurulum gibi açılır. |
-| Ekran metni | Değişir: PIN ve anahtardan söz etmez. | Tasarımdaki gibi kalır. |
-| İş | Çeviri metni | Kasaya "sıfırla" yöntemi, ayrı görev |
-| Sahte günlükte | Aynı davranış | PIN silinemez: silinirse uygulama PIN'siz asıl günlüğü açar ya da ona ulaşılamaz. PIN kalırsa metin orada yanlış olur. |
-| Kural 7 | İki günlük aynı davranır | Metni okuyup silen kişi PIN'in hâlâ sorulduğunu görür ve ikinci günlüğü anlar. Sahte günlük için ilk kurulumu taklit etmek gerekir, o zaman da asıl günlüğün PIN'i bir yerde kalır. |
-| Kriptografik silme | Yok. A ile birlikte istenirse kasaya "açık günlüğün anahtarını yenile" yöntemi eklenir. Sahte günlüğün yeni anahtarı asıl yuvadaki kopyayla uyuşmaz, bu da çözülmelidir. | Asıl günlükte var. Sahte günlükte ayrıca çözülmelidir. |
+Kod: `sealed_keys.dart`. Her veritabanının rastgele bir anahtarı vardır. `diary/n.key` içinde, kasadaki günlük anahtarından türetilen anahtarla mühürlü durur (73 bayt: sürüm, nonce, mühürlü anahtar. Yuva numarası ek veridir). Yalnızca libsodium çağrılır.
 
-Öneri: A. Anahtar yenileme ayrı bir kasa görevi olarak değerlendirilir.
+- Yeni veritabanı her zaman yeni anahtarla kurulur. Silme dışında hiçbir işlem anahtarı değiştirmez.
+- Kasa kaydı, biyometri kaydı ve sayaç silmede hiç yazılmaz. Biyometri penceresi açılmaz, PIN türetmesi yapılmaz.
+- Asıl günlük ötekinin kasadaki anahtarını bildiği için onun `n.key` dosyasını da açar ve yeniler. İkinci günlükten silme öteki dosyalara dokunmaz.
+- Kayıp, bozuk ya da öteki yuvaya ait `n.key` `damaged` verir ve yenisi üretilmez. Bu dosya kaybolursa günlük de kaybolur, tıpkı `n.db` gibi.
+
+### Sıra ve yarıda kalma
+
+Silme: işaret yazılır, veritabanı kapanır, bildirimler iptal edilir, `n.key` silinir, `n.db*` silinir, yeni `n.key` yazılır (`n.key.new`, sonra ad değişimi), yeni `n.db` kurulur, işaret kalkar.
+
+| Durduğu yer | Sonraki açılış |
+| --- | --- |
+| İşaret adını almadan önce | Silmeye karar verilmemiştir, günlük eski anahtarıyla açılır |
+| İşaretten sonra, yeni günlük hazır olana kadar her yer | Kalan her şey silinir, günlük yeni bir anahtarla boş kurulur |
+| Günlüklerden biri hazır, öteki değil | Hazır olan kalır, öteki silinir ve kurulur |
+| Yalnızca `r` kaldı | Günlük hazırdır, bildirimler iptal edilir |
+
+İşaret, yeni anahtar ve yeni günlük hazır olmadan kalkmaz. Bu yüzden yeni günlük eski anahtarla kurulmaz ve eski günlük yeni anahtarla açılmaya çalışılmaz.
+
+### Silmeden sonra kim neyi açabilir
+
+| Elindeki | Sonuç |
+| --- | --- |
+| Eski `n.db` kopyası, telefon ve kasayı açan yol | Açılmaz |
+| Eski `n.db` kopyası, bugünkü `n.key` ve kasadaki anahtar | Açılmaz |
+| Eski `n.db` **ve** eski `n.key` kopyası, telefon ve kasayı açan yol | **Açılır.** Kasadaki anahtar değişmedi. Bu kişi silmeden önce de açabilirdi. |
+| Yukarıdaki iki kopya, telefon (kasa) yok | Açılmaz, PIN bilinse de |
+| Yukarıdaki iki kopya ve telefon, PIN kurulu ama kasayı açan yol yok | Uygulamadan açılmaz. Ele geçirilmiş cihazda kısa PIN denemeyle bulunabilir (`docs/key-vault.md`, Korunmayanlar). |
+
+Kasayı açan yol:
+
+- **PIN kurulu değilse yalnızca telefon yeter.** Kasa bir şey sormadan açılır.
+- PIN kuruluysa o günlüğün PIN'i.
+- Biyometri açıksa asıl günlük için biyometri de yeter. Silme biyometri kaydını ve kasadaki anahtarı değiştirmez.
+- Asıl günlüğün kasa içeriği iki günlüğün de anahtarını taşır. Onu açan, ikinci günlüğün eski iki kopyasını da çözebilir.
+
+**Bilinen sınır:** dosya silmek flash bellekteki eski sayfaları hemen yok etmez. Eskiden kalan her veritabanı sayfası kasadaki anahtarla çözülebilirdi. Şimdi önce eski `n.key` dosyasının da bulunması gerekir. Bu dosya tek bloktur ve ilk silinendir. Dosyanın üstüne yazılmaz: flash bellek yeni veriyi başka yere koyar, bu yüzden güvence vermezdi. Bu bir iyileşmedir, donanımın garanti ettiği bir silme değildir. Ekran metni "kurtarılamaz" gibi kesin söz vermemelidir.
+
+### Reddedilen yollar
+
+| Yol | Neden olmadı |
+| --- | --- |
+| Kasadaki anahtarı yenilemek | Asıl yuva iki anahtarı da taşır. İkinci günlük asıl yuvayı açamaz, oradaki kopya eskir ve asıl günlükten ikinci PIN kurmak ya da silmek bozulur. Asıl günlük de ikinci PIN'i bilmediği için o yuvayı yeniden saramaz. Biyometri kaydı eskir, yenilemek pencere açar. |
+| Asıl yuvadan öteki günlüğün anahtarını çıkarmak | Kayıt biçimi değişir. Asıl günlük ötekini silemez, ikinci PIN'i sonradan kuramaz ve değiştiremez. |
+| Yeni anahtarı asıl günlüğe açık anahtarla şifreleyip bırakmak | Kayıt biçimi büyür, iki yuva birbirinden ayrılır, biyometri kaydı yine eskir. |
+| Mühürlü anahtarı Keychain ve Keystore'da tutmak | Bugünkü yerel kodla kasa kaydıyla aynı anahtara bağlı olurdu, silme güvencesi artmazdı. iOS'ta uygulama silinince de kalırdı. |
+| Günlük başına ayrı Keystore anahtarı | Donanım anahtarı silinebildiği için daha güçlü olabilir. İki platformda yerel kod ister, ayrı görevdir. |
+
+### Eski kurulumlar
+
+Yayınlanmış sürüm yoktur, geçiş yazılmadı. Bu düzenden önce kurulmuş bir geliştirme cihazında `n.key` yoktur ve günlük `damaged` hatası verir. Uygulama silinip yeniden kurulmalıdır.
 
 ## Ayar ekranı için kurallar
 
@@ -129,6 +171,7 @@ Bildirim: `docs/notifications.md`. Widget henüz yok, eklendiğinde bu kurallar 
 
 - Dosya boyu ve değişme tarihi: dolu günlük büyüktür. Dosyalara erişebilen biri görür.
 - İkinci PIN kaldırılıp yeniden kurulursa ikinci günlük eski içeriğiyle açılır.
+- Silme süresi: asıl günlükten silme yaklaşık %45 uzun sürer (ortanca 15,5 ms ve 10,7 ms, bu makinede, zayıf Argon2id ayarıyla. Silmede türetme yoktur), çünkü iki günlüğü yeniden kurar. Anahtar yenilemeden önce de aynıydı. Telefonda ölçülmedi. Giderilmesi ayrı görevdir.
 - Kilit süresi, hatırlatma ve yetki ortaktır, ikinci günlükten değiştirilen süre asıl günlükte de geçerlidir.
 - Uygulama güncellemesinden sonraki ilk açılışta yeni etiketler yazılır, o açılış biraz uzun sürer. İki günlükte aynıdır.
 - Kaybolan dosya: dosyalara erişebilen biri birini silerse o PIN'in hatası, PIN'in bir günlüğe ait olduğunu gösterir. PIN'i zaten bilmesi gerekir.
