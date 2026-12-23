@@ -85,6 +85,19 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 2. `fvm flutter run -d <cihaz> -t integration_test/notifications_test.dart --dart-define=LEAVE=true`, izni ver, test bitince uygulamayı kapat ve telefonu kilitle. Beklenen: `Beklenen:` satırındaki saatte kilit ekranında `Regula` ve `Günlüğün hazır.`, başka hiçbir şey. Android'de bir saate kadar gecikebilir. Gecikmeyi yaz.
 3. Bildirime kilitliyken ve uygulama açıkken dokun. Beklenen: kilitliyse kilit ekranı, açıksa kaldığı yer.
 
+### Simülatör ve emülatör sonuçları, 23 Aralık 2026
+
+| Deneme | iOS 26.4 simülatörü | Android 16 emülatörü |
+| --- | --- | --- |
+| `notifications_test` | 2/2: 30 bekleyen, kayıttan sonra yarından başlar, silmeden sonra 0 | 2/2, aynı |
+| Uygulama kapalıyken gelen bildirim | Tam dakikasında, `Regula` ve `Günlüğün hazır.` | 1 dakika içinde, kilit ekranında aynı metin |
+| İzin | Soru göründü, dokunulamadı. İzin ve ret simülatörün ayar dosyasıyla verildi: `granted`, `refused` | Soru: ver, reddet (`denied`), ikinci ret sonrası `deniedForGood` ve soru yok |
+| Budist takvim | Geldi | - |
+| Saat dilimi, uygulama kapalı | Denenmedi, simülatör bilgisayarın dilimini kullanır | New York'ta alarmlar yeni yerel 21.00'e kuruldu |
+| Yeniden başlatma, uygulama açılmadan | Denenmedi | Kilit açılınca alarmların hepsi geri geldi |
+| Dokunma | Denenmedi | Takvim sekmesi olduğu gibi durdu |
+| Başka uygulamadan bağlantı | Denenmedi, kayıtlı adres yok | Bağlantı açıkken Ayarlar'a gitti, kapalıyken Bugün'de kaldı |
+
 Aşağıdaki adımlar hatırlatma ekranı eklendikten sonra yapılır.
 
 4. Uygulamayı ilk kez kur ve aç. Beklenen: izin sorusu yok. Hatırlatmayı aç. Beklenen: soru gelir.

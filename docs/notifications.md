@@ -30,6 +30,7 @@ Ayar ekranı `remindersProvider` okur: `on`, `time`, `access`.
 - İlk açılışta izin istenmez. İzni yalnızca `enableDailyReminder` ister.
 - iOS'ta ret ile ayarlardan kapatma ayırt edilemez, ikisi de `refused` olur. Apple soruyu bir kez sorar.
 - Android 13 ve üstünde sistemin yeniden soracağı ancak sorulunca anlaşılır. Kullanıcı ilk soruyu yanıtlamadan kapatırsa da `deniedForGood` dönebilir, sonraki deneme yine sorabilir.
+- İzin yokken iOS plan kabul etmez (simülatörde görüldü). İzin sistem ayarından geri verilirse pencere uygulamaya dönünce kurulur.
 
 ## Zamanlama
 
@@ -49,7 +50,8 @@ Ayar ekranı `remindersProvider` okur: `on`, `time`, `access`.
 ### Saat dilimi
 
 - **iOS:** `DateComponents` içine `timeZone` ve `calendar` yazılmaz. Başvuru belgesi saat dilimini anlatmaz. Apple mühendisinin yanıtı (Developer Forums 811265, Ocak 2026): dilim verilmezse bildirim, bileşenler yerel saatle eşleşince gelir. Aynı başlıkta bir geliştirici tersini yazar. Bu yüzden cihaz denemesi gerekir. Uygulama açılınca pencere zaten yeniden kurulur.
-- **iOS takvimi:** `calendar` verilirse tetikleyici o anki saat dilimine çivilenir (`nextTriggerDate` ile ölçüldü: New York 21.00, Tokyo'da ertesi gün 11.00). Verilmezse yıl, kullanıcının takviminde okunur: Budist takvimde 2026 hiç gelmez, bildirim de gelmez. Bu yüzden gün kullanıcının takvimine çevrilir. Gregoryen, Budist, Japon, İslami, İbrani, İran ve Çin takvimlerinde 400'er gün, iki saat diliminde macOS'ta denendi. Takvim ayarı değişirse düzelme uygulama açılınca olur.
+- **iOS takvimi:** `calendar` verilirse tetikleyici o anki saat dilimine çivilenir (`nextTriggerDate` ile ölçüldü: New York 21.00, Tokyo'da ertesi gün 11.00). Verilmezse yıl, kullanıcının takviminde okunur: Budist takvimde 2026 hiç gelmez, bildirim de gelmez. Bu yüzden gün kullanıcının takvimine çevrilir. Gregoryen, Budist, Japon, İslami, İbrani, İran ve Çin takvimlerinde 400'er gün, iki saat diliminde macOS'ta denendi. Budist takvimde bildirim simülatörde gerçekten geldi. Takvim ayarı değişirse düzelme uygulama açılınca olur.
+- Doğuya gidince bugünün saati bir anda geçmiş olabilir. Android o zaman 3 saate kadar hemen gösterir. Aynı gün ikinci kez göstermez.
 - **Android:** alıcı `TIMEZONE_CHANGED` ve `TIME_SET` gelince alarmları yeni yerel saate göre kurar.
 
 ### Yaz saati
