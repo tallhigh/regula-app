@@ -5,6 +5,8 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    - '**/*.g.dart'
+    - test/data/generated/**
   language:
     strict-casts: true
     strict-inference: true

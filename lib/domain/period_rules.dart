@@ -1,0 +1,180 @@
+import 'package:regula/domain/day.dart';
+import 'package:regula/domain/records.dart';
+
+/// Days between two bleeding days of one period: at most one is empty.
+const periodReach = 2;
+
+/// Whether a day can be part of a period.
+///
+/// [marked] means the user entered the day as a period day by hand. It counts
+/// until a level is recorded: "none" wins over the mark.
+bool isPeriodDay(Bleeding? recorded, {required bool marked}) =>
+    recorded == null ? marked : recorded != Bleeding.none;
+
+/// The periods that follow from the day records. Nothing else decides them,
+/// so the order in which the days were entered does not matter.
+///
+/// - Period days with at most one other day between them are one period.
+/// - Spotting does not start a period. After the first day it belongs to the
+///   period. On a marked day it counts like any other bleeding.
+List<DayRange> periodRanges({
+  required Map<Day, Bleeding> bleeding,
+  required Set<Day> marked,
+}) {
+  final days = {...bleeding.keys, ...marked}.toList()..sort();
+  final ranges = <DayRange>[];
+  for (final day in days) {
+    final isMarked = marked.contains(day);
+    if (!isPeriodDay(bleeding[day], marked: isMarked)) continue;
+    if (ranges.isNotEmpty && day.difference(ranges.last.end) <= periodReach) {
+      ranges.last = DayRange(ranges.last.start, day);
+    } else if (isMarked || bleeding[day] != Bleeding.spotting) {
+      ranges.add(DayRange(day, day));
+    }
+  }
+  return ranges;
+}
+
+/// Widens [range] over all period days connected to it. Days outside the
+/// result cannot be affected by a change inside [range].
+DayRange connectedRange(DayRange range, bool Function(Day) isPeriodDay) {
+  Day walk(Day from, int direction) {
+    var edge = from;
+    for (var step = 1; step <= periodReach; step++) {
+      final day = edge.addDays(direction * step);
+      if (isPeriodDay(day)) {
+        edge = day;
+        step = 0;
+      }
+    }
+    return edge;
+  }
+
+  return DayRange(walk(range.start, -1), walk(range.end, 1));
+}
+
+/// A period that has no id yet.
+class NewPeriod {
+  const NewPeriod({required this.range, required this.excludedFromPrediction});
+
+  final DayRange range;
+  final bool excludedFromPrediction;
+}
+
+/// How the stored periods have to change to match the day records.
+class PeriodPlan {
+  const PeriodPlan({
+    required this.inserted,
+    required this.updated,
+    required this.deletedIds,
+    required this.removed,
+    required this.merged,
+  });
+
+  final List<NewPeriod> inserted;
+  final List<Period> updated;
+  final List<int> deletedIds;
+
+  /// Periods with a note or an exclusion that would disappear.
+  final List<Period> removed;
+
+  /// Groups that would become one period, where at least one period of the
+  /// group has a note or an exclusion.
+  final List<List<Period>> merged;
+
+  bool get losesDetails => removed.isNotEmpty || merged.isNotEmpty;
+}
+
+/// Compares the stored periods with the ranges that follow from the records.
+/// Both lists must cover the same connected stretch of days.
+///
+/// - A period keeps its id, note and exclusion while it still has a day.
+/// - After a split the first part keeps the id and the note. The exclusion
+///   goes to every part, because all of them come from the unusual cycle.
+/// - A joined period keeps the first id. It gets all notes, one per line, and
+///   is excluded if one of its parts was.
+PeriodPlan planPeriods(List<Period> before, List<DayRange> after) {
+  final stored = [...before]..sort((a, b) => a.start.compareTo(b.start));
+  final sources = [for (final _ in after) <Period>[]];
+  final deleted = <Period>[];
+  for (final period in stored) {
+    final first = after.indexWhere(period.range.overlaps);
+    first < 0 ? deleted.add(period) : sources[first].add(period);
+  }
+
+  final inserted = <NewPeriod>[];
+  final updated = <Period>[];
+  final joinedIds = <int>[];
+  final merged = <List<Period>>[];
+  for (final (i, range) in after.indexed) {
+    final touching = stored.where((p) => p.range.overlaps(range)).toList();
+    final excluded = touching.any((p) => p.excludedFromPrediction);
+    if (touching.length > 1 && touching.any((p) => p.hasDetails)) {
+      merged.add(touching);
+    }
+    if (sources[i].isEmpty) {
+      inserted.add(NewPeriod(range: range, excludedFromPrediction: excluded));
+      continue;
+    }
+    final kept = sources[i].first;
+    joinedIds.addAll(sources[i].skip(1).map((p) => p.id));
+    if (sources[i].length == 1 &&
+        kept.start == range.start &&
+        kept.end == range.end &&
+        kept.excludedFromPrediction == excluded) {
+      continue;
+    }
+    final notes = sources[i]
+        .map((p) => p.note)
+        .nonNulls
+        .where((note) => note.isNotEmpty);
+    updated.add(
+      Period(
+        id: kept.id,
+        start: range.start,
+        end: range.end,
+        excludedFromPrediction: excluded,
+        note: notes.isEmpty ? null : notes.join('\n'),
+      ),
+    );
+  }
+  return PeriodPlan(
+    inserted: inserted,
+    updated: updated,
+    deletedIds: [...deleted.map((p) => p.id), ...joinedIds],
+    removed: deleted.where((p) => p.hasDetails).toList(),
+    merged: merged,
+  );
+}
+
+/// Result of a change that can affect periods.
+sealed class PeriodResult {
+  const PeriodResult();
+}
+
+/// The change was written.
+class PeriodsSaved extends PeriodResult {
+  const PeriodsSaved(this.periods);
+
+  /// The periods that now touch the changed days.
+  final List<Period> periods;
+}
+
+/// Nothing was written. The same call with `confirmed: true` writes it.
+class ConfirmationNeeded extends PeriodResult {
+  const ConfirmationNeeded({
+    required this.removed,
+    required this.merged,
+    required this.clearedDays,
+  });
+
+  /// Periods that would disappear together with their note or exclusion.
+  final List<Period> removed;
+
+  /// Groups of periods that would become one.
+  final List<List<Period>> merged;
+
+  /// Days whose recorded bleeding contradicts the entered period. Their level
+  /// would go back to "not recorded".
+  final List<Day> clearedDays;
+}
