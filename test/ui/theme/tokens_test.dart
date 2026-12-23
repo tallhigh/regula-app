@@ -154,4 +154,19 @@ void main() {
     ];
     expect(offenders, isEmpty);
   });
+
+  test('spaced styles are read from the theme, not used directly', () {
+    // Only the theme removes the spacing for Arabic and Devanagari.
+    final pattern = RegExp(r'RegulaText\s*\.\s*(?:display|title)\b');
+    final offenders = [
+      for (final file in Directory(
+        'lib',
+      ).listSync(recursive: true).whereType<File>())
+        if (file.path.endsWith('.dart') &&
+            !file.path.endsWith('regula_theme.dart') &&
+            pattern.hasMatch(file.readAsStringSync()))
+          file.path,
+    ];
+    expect(offenders, isEmpty);
+  });
 }
