@@ -365,6 +365,20 @@
             "dsl_features": []
           },
           {
+            "name": "no_symptoms",
+            "getter_name": "noSymptoms",
+            "moor_type": "bool",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"no_symptoms\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"no_symptoms\" IN (0, 1))"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "note",
             "getter_name": "note",
             "moor_type": "string",
@@ -383,7 +397,8 @@
           "CHECK (NOT not_period OR ifnull(bleeding, 0) > 0)",
           "CHECK (pain BETWEEN 0 AND 5)",
           "CHECK (mood BETWEEN 1 AND 5)",
-          "CHECK (sleep_minutes BETWEEN 0 AND 1440)"
+          "CHECK (sleep_minutes BETWEEN 0 AND 1440)",
+          "CHECK (no_symptoms = 1)"
         ],
         "strict": true,
         "explicit_pk": [
@@ -870,7 +885,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"day_logs\" (\"day\" TEXT NOT NULL, \"bleeding\" INTEGER NULL, \"not_period\" INTEGER NOT NULL DEFAULT 0 CHECK (\"not_period\" IN (0, 1)), \"pain\" INTEGER NULL, \"mood\" INTEGER NULL, \"sleep_minutes\" INTEGER NULL, \"note\" TEXT NULL, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\")), CHECK (bleeding BETWEEN 0 AND 4), CHECK (NOT not_period OR ifnull(bleeding, 0) > 0), CHECK (pain BETWEEN 0 AND 5), CHECK (mood BETWEEN 1 AND 5), CHECK (sleep_minutes BETWEEN 0 AND 1440)) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"day_logs\" (\"day\" TEXT NOT NULL, \"bleeding\" INTEGER NULL, \"not_period\" INTEGER NOT NULL DEFAULT 0 CHECK (\"not_period\" IN (0, 1)), \"pain\" INTEGER NULL, \"mood\" INTEGER NULL, \"sleep_minutes\" INTEGER NULL, \"no_symptoms\" INTEGER NULL CHECK (\"no_symptoms\" IN (0, 1)), \"note\" TEXT NULL, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\")), CHECK (bleeding BETWEEN 0 AND 4), CHECK (NOT not_period OR ifnull(bleeding, 0) > 0), CHECK (pain BETWEEN 0 AND 5), CHECK (mood BETWEEN 1 AND 5), CHECK (sleep_minutes BETWEEN 0 AND 1440), CHECK (no_symptoms = 1)) STRICT;"
         }
       ]
     },

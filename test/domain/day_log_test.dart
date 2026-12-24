@@ -19,6 +19,13 @@ void main() {
     }
   });
 
+  test('"no symptoms" is a record of its own and never false', () {
+    expect(DayLog(day: day).noSymptoms, isNull);
+    expect(DayLog(day: day, noSymptoms: false).noSymptoms, isNull);
+    expect(DayLog(day: day, noSymptoms: false).isEmpty, isTrue);
+    expect(DayLog(day: day, noSymptoms: true).isEmpty, isFalse);
+  });
+
   group('copyWith', () {
     final log = DayLog(
       day: day,
@@ -27,6 +34,7 @@ void main() {
       pain: 1,
       mood: 2,
       sleepMinutes: 3,
+      noSymptoms: true,
       note: 'n',
     );
     List<Object?> values(DayLog log) => [
@@ -36,6 +44,7 @@ void main() {
       log.pain,
       log.mood,
       log.sleepMinutes,
+      log.noSymptoms,
       log.note,
     ];
 
@@ -45,7 +54,7 @@ void main() {
 
     test('changes one value and keeps the mark', () {
       final other = log.copyWith(pain: () => 5);
-      expect(values(other), [day, Bleeding.medium, true, 5, 2, 3, 'n']);
+      expect(values(other), [day, Bleeding.medium, true, 5, 2, 3, true, 'n']);
       final heavier = log.copyWith(bleeding: () => Bleeding.heavy);
       expect(heavier.notPeriod, isTrue);
       expect(log.copyWith(notPeriod: false).notPeriod, isFalse);
@@ -57,9 +66,10 @@ void main() {
         pain: () => null,
         mood: () => null,
         sleepMinutes: () => null,
+        noSymptoms: () => null,
         note: () => null,
       );
-      expect(values(empty), [day, null, false, null, null, null, null]);
+      expect(values(empty), [day, null, false, null, null, null, null, null]);
       expect(empty.isEmpty, isTrue);
     });
 

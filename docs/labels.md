@@ -15,6 +15,26 @@ Süre `null` ise yazılmamıştır, sıfır değildir. `duration` türünü tasa
 
 Türe uymayan kayıt `invalidInput` hatası verir. Bu denetim `saveDayLabel` içindedir, SQLite kısıtı değildir. Yedekten geri yükleme bu yöntemi kullanmalı ya da `LabelKind.allows` ile denetlemelidir.
 
+## "Belirti yok"
+
+`DayLog.noSymptoms`, sütunu `day_logs.no_symptoms`.
+
+| Değer | Anlamı |
+| --- | --- |
+| `true` (1) | Kullanıcı o gün için "belirti yok" seçti |
+| `null` | Dokunulmadı. Belirtiler hakkında bir şey bilinmiyor, etiket varsa etiket geçerlidir |
+
+`false` yoktur. `DayLog` onu `null` yapar, tablo kısıtı reddeder. Seçimi kaldırmak `copyWith(noSymptoms: () => null)` ile yapılır. Seçim tek başına bir gün kaydıdır.
+
+Bir günde hem bu seçim hem belirti etiketi olamaz. Belirti, tetikleyiciler dışındaki her etikettir, kullanıcının kendi etiketi de sayılır (`isSymptomKey`). Tetikleyici ile seçim birlikte durabilir. Kuralı veritabanı yöntemleri korur, SQLite kısıtı değildir:
+
+- `saveDayLabel` belirti yazınca seçimi `null` yapar. Günün öbür değerleri kalır. Etiket sonradan silinse de seçim geri gelmez.
+- `saveDayLog` belirti etiketi olan günde seçimi saklamaz, `null` yazar. Etiket silinmez, hata da dönmez. Böylece ekrandaki eski bir kopya kaydedilince kanama gibi değerler kaybolmaz.
+
+Kayıt ekranı (RG-17) etiketli günde "belirti yok" seçtirecekse önce etiketleri `removeDayLabel` ile kaldırmalı, sonra seçimi kaydetmelidir. Kaydettikten sonra günü yeniden okumalıdır.
+
+Yedek ve CSV bu alanı da taşımalıdır. Geri yükleme `saveDayLog` ve `saveDayLabel` kullanmalı ya da kuralı kendisi denetlemelidir.
+
 ## Kataloğu değiştirmek
 
 - Yeni etiket: `BuiltInLabel` değerini grubunun içine ekle, iki ARB dosyasına adını yaz, `test/domain/label_catalog_test.dart` listesine satır ekle.

@@ -127,14 +127,11 @@ class PatternOutcome {
 }
 
 /// Which day the outcome is from, counted from the day of the factor.
-enum PatternLag {
-  sameDay(0),
-  nextDay(1);
-
-  const PatternLag(this.days);
-
-  final int days;
-}
+///
+/// Sleep belongs to the night that ended on the morning of its record. The day
+/// after that night is the day of the record, so for sleep [nextDay] is that
+/// day, and there is no [sameDay].
+enum PatternLag { sameDay, nextDay }
 
 enum PatternGroupKey {
   sleepUnder6Hours,
@@ -269,7 +266,7 @@ PatternReport findPatterns(PatternRecords records, Day today) {
           factor.factor.id == outcome.outcome.labelId) {
         continue;
       }
-      for (final lag in PatternLag.values) {
+      for (final lag in factor.offsets.keys) {
         final grouped = diary.group(factor, outcome, lag);
         if (_missingDays(grouped.sizes) <= 0) {
           enough.add(_Candidate(factor, outcome, lag, grouped));
@@ -356,11 +353,19 @@ class _Candidate {
 
 /// The group of every day, as a position in [groups]. Null if not known.
 class _FactorRow {
-  const _FactorRow(this.factor, this.groups, this.byDay);
+  const _FactorRow(
+    this.factor,
+    this.groups,
+    this.byDay, {
+    this.offsets = const {PatternLag.sameDay: 0, PatternLag.nextDay: 1},
+  });
 
   final PatternFactor factor;
   final List<PatternGroupKey> groups;
   final List<int?> byDay;
+
+  /// Days from the record of the factor to the record of the outcome.
+  final Map<PatternLag, int> offsets;
 }
 
 /// The value of every day. Null if not recorded.
@@ -371,27 +376,77 @@ class _OutcomeRow {
   final List<int?> byDay;
 }
 
-/// The records as one row per factor and outcome over the filled days.
+/// What is known about one day.
+class _DiaryDay {
+  const _DiaryDay(this.day, this.log, {required this.hasSymptom});
+
+  final Day day;
+
+  /// Null if the day only has labels.
+  final DayLog? log;
+
+  /// Whether a symptom label is recorded.
+  final bool hasSymptom;
+
+  /// Whether the daily form was filled in. Only then does a trigger or a
+  /// medication without a record mean "not there" or "not taken".
+  bool get isFilled =>
+      log?.pain != null || log?.mood != null || log?.sleepMinutes != null;
+
+  /// Whether a symptom without a record means "not there". The other values of
+  /// the day do not say that anyone looked at the symptoms.
+  bool get symptomsKnown => hasSymptom || log?.noSymptoms == true;
+}
+
+/// The records as one row per factor and outcome over the days that count.
 class _Diary {
-  _Diary(PatternRecords records, Day today)
-    : _logs = [
-        for (final log in records.dayLogs)
-          if (_isFilled(log) && log.day <= today) log,
-      ]..sort((a, b) => a.day.compareTo(b.day)) {
-    for (final (i, log) in _logs.indexed) {
-      _position[log.day] = i;
+  factory _Diary(PatternRecords records, Day today) {
+    final symptoms = {
+      for (final label in records.labels)
+        if (isSymptomKey(label.key)) label.id,
+    };
+    final symptomDays = {
+      for (final record in records.dayLabels)
+        if (symptoms.contains(record.labelId)) record.day,
+    };
+    final logs = {for (final log in records.dayLogs) log.day: log};
+    final days = [
+      for (final day in {...symptomDays, ...logs.keys})
+        if (day <= today)
+          _DiaryDay(day, logs[day], hasSymptom: symptomDays.contains(day)),
+    ];
+    return _Diary._(
+      records,
+      today,
+      symptoms,
+      [
+        for (final day in days)
+          if (day.isFilled || day.symptomsKnown) day,
+      ]..sort((a, b) => a.day.compareTo(b.day)),
+    );
+  }
+
+  _Diary._(PatternRecords records, Day today, Set<int> symptoms, this._days) {
+    for (final (i, day) in _days.indexed) {
+      _position[day.day] = i;
     }
     final labelValues = <int, Map<int, int?>>{};
     for (final record in records.dayLabels) {
       final i = _position[record.day];
-      if (i != null) (labelValues[record.labelId] ??= {})[i] = record.severity;
+      if (i == null) continue;
+      if (_days[i].isFilled || symptoms.contains(record.labelId)) {
+        (labelValues[record.labelId] ??= {})[i] = record.severity;
+      }
     }
     final taken = <int, Map<int, int?>>{};
     for (final record in records.medicationLogs) {
       final i = _position[record.day];
-      if (i != null) (taken[record.medicationId] ??= {})[i] = null;
+      if (i == null || !_days[i].isFilled) continue;
+      (taken[record.medicationId] ??= {})[i] = null;
     }
 
+    final filled = [for (final day in _days) day.isFilled];
+    final symptomsKnown = [for (final day in _days) day.symptomsKnown];
     factors.add(
       _FactorRow(
         const PatternFactor.sleep(),
@@ -400,7 +455,8 @@ class _Diary {
           PatternGroupKey.sleep6To7AndHalfHours,
           PatternGroupKey.sleepOver7AndHalfHours,
         ],
-        [for (final log in _logs) _sleepGroup(log.sleepMinutes)],
+        [for (final day in _days) _sleepGroup(day.log?.sleepMinutes)],
+        offsets: const {PatternLag.nextDay: 0},
       ),
     );
     factors.add(
@@ -417,25 +473,29 @@ class _Diary {
         _FactorRow(PatternFactor.medication(medication.id), const [
           PatternGroupKey.medicationTaken,
           PatternGroupKey.medicationNotTaken,
-        ], _presence(days, stillUsed: medication.enabled)),
+        ], _presence(days, filled, stillUsed: medication.enabled)),
       );
     }
 
     outcomes
       ..add(
         _OutcomeRow(const PatternOutcome.pain(), [
-          for (final log in _logs) log.pain,
+          for (final day in _days) day.log?.pain,
         ]),
       )
       ..add(
         _OutcomeRow(const PatternOutcome.mood(), [
-          for (final log in _logs) log.mood,
+          for (final day in _days) day.log?.mood,
         ]),
       );
     for (final label in records.labels) {
       final days = labelValues[label.id];
       if (days == null || !_hasName(label)) continue;
-      final present = _presence(days, stillUsed: label.enabled);
+      final present = _presence(
+        days,
+        isSymptomKey(label.key) ? symptomsKnown : filled,
+        stillUsed: label.enabled,
+      );
       factors.add(
         _FactorRow(PatternFactor.label(label.id), const [
           PatternGroupKey.labelPresent,
@@ -458,18 +518,13 @@ class _Diary {
     }
   }
 
-  final List<DayLog> _logs;
+  /// The oldest first.
+  final List<_DiaryDay> _days;
   final _position = <Day, int>{};
   final factors = <_FactorRow>[];
   final outcomes = <_OutcomeRow>[];
 
-  int get dayCount => _logs.length;
-
-  /// Whether the daily form was filled in. Only then does a label or a
-  /// medication without a record mean "not there" or "not taken". Bleeding and
-  /// labels are not enough: the today screen records them without the form.
-  static bool _isFilled(DayLog log) =>
-      log.pain != null || log.mood != null || log.sleepMinutes != null;
+  int get dayCount => _days.length;
 
   /// An older app version may not know the key of a label. No screen can name
   /// it then.
@@ -484,15 +539,20 @@ class _Diary {
       ? 1
       : 2;
 
-  /// 0 on the recorded [days], 1 on other days. Null before the first one, and
-  /// after the last one if it is closed: it was not offered then, or that is
-  /// not known.
-  List<int?> _presence(Map<int, int?> days, {required bool stillUsed}) {
+  /// 0 on the recorded [days], 1 on other days that are [known], else null.
+  ///
+  /// Also null before the first one, and after the last one if it is closed: it
+  /// was not offered then, or that is not known.
+  List<int?> _presence(
+    Map<int, int?> days,
+    List<bool> known, {
+    required bool stillUsed,
+  }) {
     final first = days.keys.reduce(min);
     final last = stillUsed ? dayCount - 1 : days.keys.reduce(max);
     return [
       for (var i = 0; i < dayCount; i++)
-        i < first || i > last
+        !known[i] || i < first || i > last
             ? null
             : days.containsKey(i)
             ? 0
@@ -510,15 +570,15 @@ class _Diary {
     final cycles = completedCycles(periods);
     final groups = List<int?>.filled(dayCount, null);
     var p = -1;
-    for (final (i, log) in _logs.indexed) {
-      while (p + 1 < periods.length && periods[p + 1].start <= log.day) {
+    for (final (i, _DiaryDay(:day)) in _days.indexed) {
+      while (p + 1 < periods.length && periods[p + 1].start <= day) {
         p++;
       }
       if (p < 0) continue;
-      if (periods[p].range.contains(log.day)) {
+      if (periods[p].range.contains(day)) {
         groups[i] = 0;
       } else if (p < cycles.length) {
-        final left = cycles[p].nextStart.difference(log.day);
+        final left = cycles[p].nextStart.difference(day);
         groups[i] = left <= daysBeforePeriod ? 2 : 1;
       }
     }
@@ -527,13 +587,13 @@ class _Diary {
 
   GroupedDays group(_FactorRow factor, _OutcomeRow outcome, PatternLag lag) {
     final counts = [for (final _ in factor.groups) List.filled(6, 0)];
+    final offset = factor.offsets[lag]!;
     for (var i = 0; i < dayCount; i++) {
       final group = factor.byDay[i];
       if (group == null) continue;
-      final j = i + lag.days;
+      final j = i + offset;
       if (j >= dayCount ||
-          lag != PatternLag.sameDay &&
-              _logs[j].day.difference(_logs[i].day) != lag.days) {
+          offset != 0 && _days[j].day.difference(_days[i].day) != offset) {
         continue;
       }
       final value = outcome.byDay[j];

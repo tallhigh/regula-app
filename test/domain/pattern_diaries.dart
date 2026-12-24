@@ -31,7 +31,8 @@ class Numbers {
 }
 
 /// The example of `design/png/Pattern-Detail.png`: 44 nights, each with the
-/// pain of the next day. Nothing is recorded in between.
+/// pain of the day after. Both are in the record of the morning the night ended
+/// on. The day after that has other pain, which must not be used.
 ///
 /// 37 / 11 = 3.4, 44 / 19 = 2.3 and 22 / 14 = 1.6.
 PatternRecords designExample({Day? first}) {
@@ -45,8 +46,8 @@ PatternRecords designExample({Day? first}) {
     periods: const [],
     dayLogs: [
       for (final (i, (sleep, pain)) in nights.indexed) ...[
-        DayLog(day: start.addDays(i * 3), sleepMinutes: sleep),
-        DayLog(day: start.addDays(i * 3 + 1), pain: pain),
+        DayLog(day: start.addDays(i * 3), sleepMinutes: sleep, pain: pain),
+        DayLog(day: start.addDays(i * 3 + 1), pain: 5 - pain),
       ],
     ],
     labels: const [],
@@ -69,6 +70,8 @@ PatternMedication medication(int id) =>
 ///
 /// With [carryOver] above 0 each day also resembles the day before. The rows
 /// are still made separately, so there is no relation between them.
+///
+/// On a filled day without a label the user chose "no symptoms".
 PatternRecords unrelatedDiary(
   int seed, {
   int? length,
@@ -141,6 +144,7 @@ PatternRecords unrelatedDiary(
     }
   }
 
+  final labelled = {for (final record in dayLabels) record.day};
   return PatternRecords(
     periods: periodsFrom(starts),
     dayLogs: [
@@ -154,6 +158,7 @@ PatternRecords unrelatedDiary(
               0.1,
               (410 + 70 * sleep[i]).round().clamp(0, 1440),
             ),
+            noSymptoms: !labelled.contains(first.addDays(i)),
           ),
     ],
     labels: [

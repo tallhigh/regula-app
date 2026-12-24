@@ -318,6 +318,14 @@ class DayLogs extends Table with TableInfo {
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<int> noSymptoms = GeneratedColumn<int>(
+    'no_symptoms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL CHECK (no_symptoms IN (0, 1))',
+  );
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
     'note',
     aliasedName,
@@ -334,6 +342,7 @@ class DayLogs extends Table with TableInfo {
     pain,
     mood,
     sleepMinutes,
+    noSymptoms,
     note,
   ];
   @override
@@ -364,6 +373,7 @@ class DayLogs extends Table with TableInfo {
     'CHECK (pain BETWEEN 0 AND 5)',
     'CHECK (mood BETWEEN 1 AND 5)',
     'CHECK (sleep_minutes BETWEEN 0 AND 1440)',
+    'CHECK (no_symptoms = 1)',
   ];
   @override
   bool get dontWriteConstraints => true;
