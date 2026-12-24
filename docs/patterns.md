@@ -59,7 +59,11 @@ Hiç eşleşen günü olmayan çift dönmez. Üç grubun her biri 5 gün ister: 
 
 `Pattern`: etken, sonuç, `lag` (aynı gün ya da ertesi gün), `titleKey` (`patternSleepPain` gibi, 4 etken × 3 sonuç), grupların anahtarı, gün sayısı ve yuvarlanmamış ortalaması. Etiketin ve ilacın adı kimlikten bulunur. Örüntüler en büyük farktan küçüğe sıralıdır. Aynı çift iki `lag` için de dönebilir.
 
-Sonuç sağlık verisidir: saklanmaz, loga yazılmaz. Okuduğu günlüğe aittir, günlük değişince ya da kilitlenince ekran onu bırakmalıdır.
+Sonuç sağlık verisidir: saklanmaz, loga yazılmaz. Yalnızca okuduğu günlüğe aittir.
+
+**Ekran görevi için.** Hesap sürerken uygulama kilitlenebilir ya da başka bir günlük açılabilir. Hesap ayrı isolate'te biter ve sonucu yine gelir. Ekran, sonucu göstermeden önce oturumun hesabı başlatan oturum olduğunu denetler, değilse sonucu atar. Yoksa bir günlüğün örüntüsü öbüründe görünür (değişmez kural 7). Önceden gösterilen sonuç da kilitlenince bırakılır.
+
+**Okuma ve kapanış.** `readPatternRecords` notları, etiket ve ilaç adlarını, dozu okumaz. Günlük okuma sürerken kapanırsa `close` çalışan sorgunun bitmesini bekler, okuma `DatabaseFailure` ile sonlanır. Okuma bittiyse hesap sürer ve sonuç döner, onu atmak ekranın işidir.
 
 ## Ölçümler
 
@@ -78,8 +82,13 @@ Günlükler üretilmiştir. Süreler geliştirme bilgisayarındadır, telefonda 
 
 ## Bilinen sınırlar
 
-- **Birbirine benzeyen günler.** Permütasyon testi günleri bağımsız sayar. Gerçek ağrı, uyku ve ruh hali günlerce sürebilir. O zaman ilişkisiz iki şey de örüntü gibi görünür, tablo bunun hızını gösterir. Çözümü günleri tek tek değil bloklar halinde dağıtmaktır, bu görevin kuralını değiştirir.
-- **Çok karşılaştırma.** 2000 tekrarla en küçük p 1/2001'dir. Ailede 100'den çok karşılaştırma varsa tek başına duran bir örüntü, ne kadar belirgin olursa olsun düzeltmeden geçemez. Tasarımdaki uyku ve ağrı ilişkisi 180 günlük üretilmiş günlüklere konunca:
+`İnsan kararı bekliyor` yazan maddelerde kural bilerek değiştirilmedi.
+
+- **Birbirine benzeyen günler. İnsan kararı bekliyor.** Permütasyon testi günleri bağımsız sayar. Gerçek ağrı, uyku ve ruh hali günlerce sürebilir. O zaman ilişkisiz iki şey de örüntü gibi görünür. Bağımsız kontrol, ilişki içermeyen gerçekçi 180 günlük günlüklerin %69,5'inde örüntü buldu. Günler 14 günlük bloklar halinde dağıtılınca oran %27,5 oldu, yani blok tek başına yetmiyor. Yukarıdaki tablo daha yalın bir üreteçle ölçülmüştür.
+- **"Dolu gün" yanlış sıfır üretebilir. İnsan kararı bekliyor.** Yalnızca uykusunu yazıp belirtilere bakmayan kişinin o günkü bütün belirtileri 0, ilaçları "alınmadı" sayılır. Gerçekte bilinmiyordur. Bu, ortalamaları düşürür ve kayıt alışkanlığını örüntü gibi gösterebilir.
+- **Uyku gününün anlamı tanımsız. İnsan kararı bekliyor.** Bir güne yazılan uykunun o güne uyanılan gece mi, o günün akşamı başlayan gece mi olduğu hiçbir yerde yazmaz. "Ertesi gün" karşılaştırmasının anlamı buna bağlıdır: ilkinde uykunun üzerinden bir gün geçmiştir, ikincisinde hemen sonraki gündür.
+- **90 günden uzun döngü. İnsan kararı bekliyor.** Ortadaki günler de "arası" grubuna girer. Arada kaydı unutulmuş bir regl varsa onun günleri ve öncesindeki günler yanlış gruptadır.
+- **Çok karşılaştırma. İnsan kararı bekliyor.** 2000 tekrarla en küçük p 1/2001'dir. Ailede 100'den çok karşılaştırma varsa tek başına duran bir örüntü, ne kadar belirgin olursa olsun düzeltmeden geçemez. Tasarımdaki uyku ve ağrı ilişkisi 180 günlük üretilmiş günlüklere konunca:
 
   | Belirti etiketi | Ortalama karşılaştırma | 2000 tekrar | 20 000 tekrar |
   | --- | --- | --- | --- |

@@ -1,4 +1,6 @@
-import 'package:drift/drift.dart' hide isNull;
+import 'dart:async';
+
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/regula_database.dart';
@@ -8,9 +10,10 @@ import 'package:regula/domain/records.dart';
 
 import 'support.dart';
 
-/// Keeps every row that the database gives back.
+/// Keeps every row that the database gives back, and can pause after a query.
 class _Rows extends QueryInterceptor {
   final rows = <Map<String, Object?>>[];
+  Future<void> Function()? afterSelect;
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
@@ -20,6 +23,7 @@ class _Rows extends QueryInterceptor {
   ) async {
     final result = await executor.runSelect(statement, args);
     rows.addAll(result);
+    await afterSelect?.call();
     return result;
   }
 }
@@ -130,27 +134,37 @@ void main() {
     expect(watcher.rows.join(), isNot(contains('ZZ')));
   });
 
-  test('all lists are from one moment, also while days are saved', () async {
-    final medication = await database
-        .into(database.medications)
+  test('all lists are from one moment, also while a day is saved', () async {
+    await database.close();
+    final watcher = _Rows();
+    final file = tempDatabaseFile();
+    file.parent.createSync(recursive: true);
+    final watched = RegulaDatabase.withExecutor(
+      RegulaDatabase.encryptedExecutor(file, testKey()).interceptWith(watcher),
+    );
+    addTearDown(watched.close);
+    final medication = await watched
+        .into(watched.medications)
         .insert(
           MedicationsCompanion.insert(
             name: 'a medication',
             kind: MedicationKind.medication,
           ),
         );
-    final writes = <Future<void>>[];
-    for (var i = 0; i < 60; i++) {
-      final day = Day(2026, 1, 1).addDays(i);
-      // One day log and one medication log at once, never one without the
-      // other.
-      writes.add(
-        database.transaction(() async {
-          await database
-              .into(database.dayLogs)
+    final day = Day(2026, 12, 22);
+
+    // Right after the first list is read, a day log and a medication log are
+    // saved together. The pause is long enough for that, unless it has to wait.
+    Future<void>? saving;
+    watcher.afterSelect = () async {
+      if (saving != null) return;
+      saving = Zone.root.run(
+        () => watched.transaction(() async {
+          await watched
+              .into(watched.dayLogs)
               .insert(DayLogsCompanion.insert(day: day, pain: const Value(1)));
-          await database
-              .into(database.medicationLogs)
+          await watched
+              .into(watched.medicationLogs)
               .insert(
                 MedicationLogsCompanion.insert(
                   day: day,
@@ -159,11 +173,17 @@ void main() {
               );
         }),
       );
-      if (i % 10 != 5) continue;
-      final records = await database.readPatternRecords();
-      expect(records.medicationLogs, hasLength(records.dayLogs.length));
-    }
-    await Future.wait(writes);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    };
+    final during = await watched.readPatternRecords();
+    expect(saving, isNotNull);
+    expect(during.dayLogs, isEmpty);
+    expect(during.medicationLogs, isEmpty);
+
+    await saving;
+    final after = await watched.readPatternRecords();
+    expect(after.dayLogs, hasLength(1));
+    expect(after.medicationLogs, hasLength(1));
   });
 
   test('only DatabaseFailure leaves', () async {
