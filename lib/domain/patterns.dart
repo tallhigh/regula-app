@@ -24,7 +24,33 @@ const daysBeforePeriod = 7;
 /// A pattern needs an adjusted p value below this.
 const patternLevel = 0.05;
 
-/// Everything the engine reads.
+/// A label without its name.
+class PatternLabel {
+  const PatternLabel({
+    required this.id,
+    required this.key,
+    required this.kind,
+    required this.enabled,
+  });
+
+  final int id;
+
+  /// The key of a built-in label, null for a label the user made.
+  final String? key;
+  final LabelKind kind;
+  final bool enabled;
+}
+
+/// A medication without its name and dose.
+class PatternMedication {
+  const PatternMedication({required this.id, required this.enabled});
+
+  final int id;
+  final bool enabled;
+}
+
+/// Everything the engine reads. It has no use for text the user wrote, so the
+/// notes of the [periods] and [dayLogs] should be left out.
 class PatternRecords {
   const PatternRecords({
     required this.periods,
@@ -37,9 +63,9 @@ class PatternRecords {
 
   final List<Period> periods;
   final List<DayLog> dayLogs;
-  final List<Label> labels;
+  final List<PatternLabel> labels;
   final List<DayLabel> dayLabels;
-  final List<Medication> medications;
+  final List<PatternMedication> medications;
   final List<MedicationLog> medicationLogs;
 }
 
@@ -447,8 +473,8 @@ class _Diary {
 
   /// An older app version may not know the key of a label. No screen can name
   /// it then.
-  static bool _hasName(Label label) =>
-      label.customName != null || BuiltInLabel.byKey(label.key) != null;
+  static bool _hasName(PatternLabel label) =>
+      label.key == null || BuiltInLabel.byKey(label.key) != null;
 
   static int? _sleepGroup(int? minutes) => minutes == null
       ? null
@@ -511,7 +537,12 @@ class _Diary {
         continue;
       }
       final value = outcome.byDay[j];
-      if (value != null) counts[group][value]++;
+      if (value == null) continue;
+      // A RangeError would show the value.
+      if (value < 0 || value >= counts[group].length) {
+        throw ArgumentError('A recorded value is out of range');
+      }
+      counts[group][value]++;
     }
     return GroupedDays(counts);
   }

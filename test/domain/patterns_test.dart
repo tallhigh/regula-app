@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/pattern_statistics.dart';
 import 'package:regula/domain/patterns.dart';
 import 'package:regula/domain/records.dart';
 
@@ -11,9 +12,9 @@ final today = Day(2026, 12, 23);
 PatternRecords diary({
   List<Period> periods = const [],
   List<DayLog> dayLogs = const [],
-  List<Label> labels = const [],
+  List<PatternLabel> labels = const [],
   List<DayLabel> dayLabels = const [],
-  List<Medication> medications = const [],
+  List<PatternMedication> medications = const [],
   List<MedicationLog> medicationLogs = const [],
 }) => PatternRecords(
   periods: periods,
@@ -324,14 +325,11 @@ void main() {
         diary(
           dayLogs: [DayLog(day: first, pain: 1)],
           labels: const [
-            Label(
+            PatternLabel(
               id: 1,
               key: 'fromALaterVersion',
-              customName: null,
-              group: 'body',
               kind: LabelKind.severity,
               enabled: true,
-              position: 0,
             ),
           ],
           dayLabels: [DayLabel(day: first, labelId: 1, severity: 1)],
@@ -483,6 +481,141 @@ void main() {
       expect(result.comparedCount, 1);
       expect(result.patterns, isEmpty);
     });
+  });
+
+  group('each limit on its own', () {
+    final first = Day(2025, 1, 1);
+    const factor = PatternFactor.medication(1);
+
+    /// [values] every second day, so that no day has a next one. The first
+    /// half is with the medication.
+    PatternReport halves(
+      DayLog Function(Day day, int value) log,
+      List<int> values, {
+      List<PatternLabel> labels = const [],
+      List<DayLabel> dayLabels = const [],
+    }) => findPatterns(
+      diary(
+        dayLogs: [
+          for (final (i, value) in values.indexed)
+            log(first.addDays(i * 2), value),
+        ],
+        labels: labels,
+        dayLabels: dayLabels,
+        medications: [medication(1)],
+        medicationLogs: [
+          for (var i = 0; i < values.length ~/ 2; i++)
+            dose(first.addDays(i * 2)),
+        ],
+      ),
+      today,
+    );
+    List<int> times(int count, List<int> values) => [
+      for (var i = 0; i < count; i++) ...values,
+    ];
+    DayLog painLog(Day day, int value) => DayLog(day: day, pain: value);
+    DayLog moodLog(Day day, int value) => DayLog(day: day, mood: value);
+
+    test('mood: 0.8 is enough, 0.7 is not', () {
+      final enough = halves(moodLog, [
+        ...times(8, [4, 4, 4, 4, 4]),
+        ...times(8, [3, 3, 3, 3, 4]),
+      ]);
+      expect(enough.patterns.single.outcome, const PatternOutcome.mood());
+      final less = halves(moodLog, [
+        ...times(4, times(10, [4])),
+        ...times(4, [
+          ...times(7, [3]),
+          4,
+          4,
+          4,
+        ]),
+      ]);
+      expect(less.comparedCount, 1);
+      expect(less.patterns, isEmpty);
+    });
+
+    test('a symptom: 0.5 is enough, 0.4 is not', () {
+      // Severity 1 on [days] of the 40 days with the medication.
+      PatternReport symptom(int days) => halves(
+        painLog,
+        times(80, [1]),
+        labels: [severityLabel(1)],
+        dayLabels: [
+          for (var i = 0; i < days; i++)
+            DayLabel(day: first.addDays(i * 2), labelId: 1, severity: 1),
+        ],
+      );
+      Iterable<Pattern> found(PatternReport report) =>
+          report.patterns.where((p) => p.factor == factor);
+      expect(
+        found(symptom(20)).single.outcome,
+        const PatternOutcome.symptom(1),
+      );
+      expect(found(symptom(16)), isEmpty);
+    });
+
+    test('0.7 points are too few, also if the values could give more', () {
+      // Without the smallest difference, this would be a sure pattern.
+      final result = halves(painLog, [
+        ...times(20, [5, 4, 3, 2, 2, 1, 3, 4, 3, 3]),
+        ...times(20, [4, 3, 2, 1, 1, 0, 2, 4, 3, 3]),
+      ]);
+      expect(result.comparedCount, 1);
+      expect(result.patterns, isEmpty);
+    });
+
+    test('an adjusted p value between 0.05 and 0.1 is no pattern', () {
+      final a = [4, 3, 2, 3, 3, 4, 2];
+      final b = [2, 1, 3, 0, 2, 1, 3];
+      List<int> counts(List<int> values) => [
+        for (var v = 0; v < 6; v++) values.where((x) => x == v).length,
+      ];
+      final p = PermutationTest(14).pValue(GroupedDays([counts(a), counts(b)]));
+      expect(p, allOf(greaterThan(0.05), lessThan(0.1)));
+      final result = halves(painLog, [...a, ...b]);
+      expect(result.comparedCount, 1);
+      expect(result.patterns, isEmpty);
+    });
+
+    test('comparisons that cannot reach the limit do not hide others', () {
+      // 120 symptoms, each on one day only. With them in the family, the
+      // smallest p value there is would be above the level.
+      final result = halves(
+        painLog,
+        [
+          ...times(40, [4]),
+          ...times(40, [1]),
+        ],
+        labels: [for (var id = 1; id <= 120; id++) severityLabel(id)],
+        dayLabels: [
+          for (var id = 1; id <= 120; id++)
+            DayLabel(day: first, labelId: id, severity: 1),
+        ],
+      );
+      expect(result.comparedCount, 121);
+      expect(result.patterns.single.outcome, pain);
+    });
+  });
+
+  test('a value out of range is an error that does not show it', () {
+    expect(
+      () => findPatterns(
+        diary(
+          dayLogs: [
+            DayLog(day: Day(2026, 5, 1), sleepMinutes: 300, pain: 7391),
+          ],
+        ),
+        today,
+      ),
+      throwsA(
+        isA<ArgumentError>().having(
+          (error) => '$error',
+          'text',
+          isNot(contains('7391')),
+        ),
+      ),
+    );
   });
 
   test('an empty diary gives nothing', () {

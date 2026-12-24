@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -606,21 +607,68 @@ class RegulaDatabase extends _$RegulaDatabase {
     );
   });
 
-  /// Everything `computePatterns` needs, from one moment. Notes and
-  /// bleeding levels stay out, so never save one of these day logs.
-  Future<PatternRecords> readPatternRecords() => _run(() async {
-    final logs =
-        await (selectOnly(dayLogs)..addColumns([
-              dayLogs.day,
-              dayLogs.pain,
-              dayLogs.mood,
-              dayLogs.sleepMinutes,
-            ]))
-            .get();
+  bool _closing = false;
+  final _patternReads = <Future<void>>{};
+
+  /// Everything `computePatterns` needs, from one moment.
+  ///
+  /// Nothing the user wrote is read: no note, no name and no dose. Bleeding
+  /// levels stay out too, so never save one of these records.
+  ///
+  /// [close] ends the reading with a [DatabaseFailure].
+  Future<PatternRecords> readPatternRecords() {
+    final reading = _run(_readPatternRecords);
+    final ended = reading.then<void>((_) {}, onError: (Object _) {});
+    _patternReads.add(ended);
+    unawaited(ended.whenComplete(() => _patternReads.remove(ended)));
+    return reading;
+  }
+
+  Future<PatternRecords> _readPatternRecords() async {
+    void stopIfClosing() {
+      if (_closing) {
+        throw const DatabaseFailure(DatabaseFailureKind.operation);
+      }
+    }
+
+    Future<List<TypedResult>> rows(
+      ResultSetImplementation<Table, dynamic> table,
+      List<Expression<Object>> columns,
+    ) {
+      stopIfClosing();
+      return (selectOnly(table)..addColumns(columns)).get();
+    }
+
+    // For the large tables, which hold no text. Reading them by columns takes
+    // the calling isolate three times as long.
+    Future<List<D>> all<T extends Table, D>(TableInfo<T, D> table) {
+      stopIfClosing();
+      return select(table).get();
+    }
+
     return PatternRecords(
-      periods: await readPeriods(),
+      periods: [
+        for (final row in await rows(periods, [
+          periods.id,
+          periods.start,
+          periods.end,
+          periods.excludedFromPrediction,
+        ]))
+          Period(
+            id: row.read(periods.id)!,
+            start: row.readWithConverter(periods.start)!,
+            end: row.readWithConverter(periods.end)!,
+            excludedFromPrediction: row.read(periods.excludedFromPrediction)!,
+            note: null,
+          ),
+      ],
       dayLogs: [
-        for (final row in logs)
+        for (final row in await rows(dayLogs, [
+          dayLogs.day,
+          dayLogs.pain,
+          dayLogs.mood,
+          dayLogs.sleepMinutes,
+        ]))
           DayLog(
             day: row.readWithConverter(dayLogs.day)!,
             pain: row.read(dayLogs.pain),
@@ -628,12 +676,34 @@ class RegulaDatabase extends _$RegulaDatabase {
             sleepMinutes: row.read(dayLogs.sleepMinutes),
           ),
       ],
-      labels: await readLabels(),
-      dayLabels: await select(dayLabels).get(),
-      medications: await select(medications).get(),
-      medicationLogs: await select(medicationLogs).get(),
+      labels: [
+        for (final row in await rows(labels, [
+          labels.id,
+          labels.key,
+          labels.kind,
+          labels.enabled,
+        ]))
+          PatternLabel(
+            id: row.read(labels.id)!,
+            key: row.read(labels.key),
+            kind: row.readWithConverter(labels.kind)!,
+            enabled: row.read(labels.enabled)!,
+          ),
+      ],
+      dayLabels: await all(dayLabels),
+      medications: [
+        for (final row in await rows(medications, [
+          medications.id,
+          medications.enabled,
+        ]))
+          PatternMedication(
+            id: row.read(medications.id)!,
+            enabled: row.read(medications.enabled)!,
+          ),
+      ],
+      medicationLogs: await all(medicationLogs),
     );
-  });
+  }
 
   /// Fills the label list of a new diary and stores the chosen [topics].
   ///
@@ -1018,6 +1088,13 @@ class RegulaDatabase extends _$RegulaDatabase {
     }
   });
 
+  /// Waits until a running [readPatternRecords] has stopped, at most one query.
+  /// Closing in the middle of its transaction would raise an error in the
+  /// isolate of the database, where nobody can catch it.
   @override
-  Future<void> close() => guardFailures(super.close);
+  Future<void> close() => guardFailures(() async {
+    _closing = true;
+    await Future.wait(_patternReads.toList());
+    await super.close();
+  });
 }

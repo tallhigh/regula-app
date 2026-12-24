@@ -56,33 +56,14 @@ PatternRecords designExample({Day? first}) {
   );
 }
 
-Label severityLabel(int id, {bool enabled = true}) => Label(
-  id: id,
-  key: null,
-  customName: 'symptom $id',
-  group: 'custom',
-  kind: LabelKind.severity,
-  enabled: enabled,
-  position: id,
-);
+PatternLabel severityLabel(int id, {bool enabled = true}) =>
+    PatternLabel(id: id, key: null, kind: LabelKind.severity, enabled: enabled);
 
-Label presenceLabel(int id) => Label(
-  id: id,
-  key: null,
-  customName: 'label $id',
-  group: 'custom',
-  kind: LabelKind.presence,
-  enabled: true,
-  position: id,
-);
+PatternLabel presenceLabel(int id) =>
+    PatternLabel(id: id, key: null, kind: LabelKind.presence, enabled: true);
 
-Medication medication(int id, {bool enabled = true}) => Medication(
-  id: id,
-  name: 'medication $id',
-  dose: null,
-  kind: MedicationKind.medication,
-  enabled: enabled,
-);
+PatternMedication medication(int id) =>
+    PatternMedication(id: id, enabled: true);
 
 /// A diary in which nothing is related to anything else.
 ///

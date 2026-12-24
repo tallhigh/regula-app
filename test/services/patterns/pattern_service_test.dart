@@ -1,9 +1,16 @@
 import 'dart:async';
+import 'dart:collection';
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show ApplyInterceptor, QueryExecutor, Value;
+import 'package:drift/isolate.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/data/cipher.dart';
 import 'package:regula/data/database_failure.dart';
+import 'package:regula/data/failure_interceptor.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/patterns.dart';
@@ -37,10 +44,10 @@ Future<void> store(RegulaDatabase database, PatternRecords records) =>
           database.labels,
           LabelsCompanion.insert(
             id: Value(label.id),
-            customName: Value(label.customName),
-            group: label.group,
+            customName: Value('label ${label.id}'),
+            group: 'custom',
             kind: label.kind,
-            position: label.position,
+            position: label.id,
           ),
         );
       }
@@ -59,8 +66,8 @@ Future<void> store(RegulaDatabase database, PatternRecords records) =>
           database.medications,
           MedicationsCompanion.insert(
             id: Value(medication.id),
-            name: medication.name,
-            kind: medication.kind,
+            name: 'medication ${medication.id}',
+            kind: MedicationKind.medication,
           ),
         );
       }
@@ -74,6 +81,59 @@ Future<void> store(RegulaDatabase database, PatternRecords records) =>
         );
       }
     });
+
+/// Notes whether its content was read in the isolate that made it. A copy in
+/// another isolate has a field of its own.
+class _WatchedLogs extends ListBase<DayLog> {
+  _WatchedLogs(this._logs);
+
+  final List<DayLog> _logs;
+  bool readHere = false;
+
+  @override
+  int get length => _logs.length;
+
+  @override
+  set length(int value) => throw UnsupportedError('read only');
+
+  @override
+  DayLog operator [](int index) {
+    readHere = true;
+    return _logs[index];
+  }
+
+  @override
+  void operator []=(int index, DayLog value) =>
+      throw UnsupportedError('read only');
+}
+
+class _FixedDiary extends RegulaDatabase {
+  _FixedDiary(this._records) : super.withExecutor(NativeDatabase.memory());
+
+  final PatternRecords _records;
+
+  @override
+  Future<PatternRecords> readPatternRecords() async => _records;
+}
+
+/// The diary as `RegulaDatabase.open` makes it, except that errors nobody
+/// catches in the isolate of the database go to [uncaught].
+Future<RegulaDatabase> _openWatched(File file, SendPort uncaught) async {
+  file.parent.createSync(recursive: true);
+  final isolate = await DriftIsolate.spawn(
+    _opener(file),
+    isolateSpawn: <T>(void Function(T) entry, T message) =>
+        Isolate.spawn(entry, message, onError: uncaught),
+  );
+  final connection = await isolate.connect(singleClientMode: true);
+  return RegulaDatabase.withExecutor(
+    connection.executor.interceptWith(FailureInterceptor()),
+  );
+}
+
+QueryExecutor Function() _opener(File file) =>
+    () =>
+        NativeDatabase(file, setup: (database) => unlock(database, testKey()));
 
 void main() {
   final today = Day(2026, 12, 23);
@@ -105,6 +165,61 @@ void main() {
       computePatterns(database, today),
       throwsFailure(DatabaseFailureKind.operation),
     );
+  });
+
+  test('the calculation does not run in the calling isolate', () async {
+    final example = designExample();
+    final logs = _WatchedLogs(example.dayLogs);
+    final database = _FixedDiary(
+      PatternRecords(
+        periods: const [],
+        dayLogs: logs,
+        labels: const [],
+        dayLabels: const [],
+        medications: const [],
+        medicationLogs: const [],
+      ),
+    );
+    addTearDown(database.close);
+
+    final result = await computePatterns(database, today);
+    expect(result.patterns, hasLength(1));
+    expect(logs.readHere, isFalse);
+  });
+
+  test('closing the diary at any moment leaves no uncaught error', () async {
+    final records = unrelatedDiary(
+      1,
+      length: 1095,
+      symptoms: 12,
+      carryOver: 0.8,
+      last: today,
+    );
+    final uncaught = <Object?>[];
+    final port = ReceivePort()..listen(uncaught.add);
+    addTearDown(port.close);
+    var failed = 0;
+    // Null closes in the same turn, before the first query is sent.
+    for (final wait in [null, 0, 1, 2, 4, 6, 8, 12]) {
+      final database = await _openWatched(tempDatabaseFile(), port.sendPort);
+      await store(database, records);
+      final result = computePatterns(
+        database,
+        today,
+      ).then<Object>((report) => report, onError: (Object error) => error);
+      if (wait != null) {
+        await Future<void>.delayed(Duration(milliseconds: wait));
+      }
+      await database.close();
+      final end = await result.timeout(const Duration(seconds: 20));
+      expect(end, anyOf(isA<PatternReport>(), isA<DatabaseFailure>()));
+      if (end is DatabaseFailure) failed++;
+      if (wait == null) expect(end, isA<DatabaseFailure>());
+    }
+    // Errors of the other isolate need a moment to arrive.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(uncaught, isEmpty);
+    expect(failed, greaterThan(0));
   });
 
   // The limit of one second is for a phone, see docs/patterns.md. Here the
