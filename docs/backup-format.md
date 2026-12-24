@@ -73,6 +73,8 @@ Listede olmayan anahtar dosyaya girmez: `log_draft/...` (kaydedilmemiş taslak),
 
 Dosyada bulunmayanlar: günlüğün kimliği ya da yuvası, PIN, kasa, başka bir günlük, abonelik ve deneme süresi, bildirim ayarları, kilit süresi, silinmiş kayıtların izi. Dosya boyu kaydın miktarını kabaca belli eder.
 
+Dosya en çok 32 MiB olabilir (`BackupLimits.maxFileBytes`). Her günü dolu 5 yıllık günlük yaklaşık 415 KB'dir. Büyük dosya, özet ve Argon2id çalışmadan reddedilir. Bu boyu aşacak yedek de oluşturulmaz, çünkü geri yüklenemezdi. Dosya seçen kod aynı sınırı dosyayı belleğe almadan önce uygulamalıdır.
+
 Yedek oluşturulurken içerik bir kez geri okunur. Kendi kurallarına uymuyorsa dosya verilmez (`diaryNotReadable`), çünkü sorun ancak telefon kaybolunca fark edilirdi.
 
 ## Doğrulama
@@ -97,6 +99,7 @@ Hepsi veritabanına yazmadan önce biter: tür, aralık, tarih, tekrar, listeler
 | `settingsOutOfRange` | Argon2id ayarı sınır dışında |
 | `wrongPassword` | Dosya sağlam ama parola açmıyor |
 | `passwordTooShort` | Yalnızca oluştururken |
+| `tooLarge` | Dosya 32 MiB'tan büyük, ya da oluşturulacak yedek öyle olurdu |
 | `outOfMemory` | Türetme için bellek yetmedi, yeniden denenebilir |
 | `diaryNotReadable` | Yalnızca oluştururken |
 
@@ -113,32 +116,68 @@ Ayrılamayan durumlar:
 
 `open` dosyayı çözer ve doğrular, `restore` tek işlemde yazar. Uygulama kapanırsa ya da yazma hata verirse eski kayıtlar durur. Bütün satırlar yeni numara alır, bu yüzden ekranlar her şeyi yeniden okumalıdır.
 
-**Yerine koy:** açık günlüğün bütün kayıtları ve ayarları silinir, kaydedilmemiş taslak da. Dosyadakiler yazılır.
+İki kipte de kaydedilmemiş taslaklar (`log_draft/`) silinir. Eski bir taslak geri yüklenen günün üstüne yazabilirdi.
 
-**Birleştir:**
+**Yerine koy:** açık günlüğün bütün kayıtları ve ayarları silinir. Dosyadakiler yazılır.
+
+`RegulaDatabase.hasEntries()` günlükte kullanıcının girdiği bir şey olup olmadığını söyler: gün kaydı, etiket, ilaç, regl, özel etiket. Karşılamada girilen regl sayılır, seçilen konular ve hazır etiketler sayılmaz. Yanıt hayırsa ekran sormadan "yerine koy" kullanabilir.
+
+**Birleştir**
+
+**Karar (insan onayı bekliyor):** görevdeki "aynı gün iki yerde varsa en son düzenlenen kalır" kuralı günün parçalarına uygulanır. Gün bütün olarak alınsaydı, yalnızca regl işareti taşıyan yeni bir gün eski yedekteki notu ve ağrıyı silerdi.
+
+Günün dört parçası vardır: gün kaydı (kanama, "regl değil", ağrı, duygu, uyku, "belirti yok", not), etiketler, ilaçlar, elle girilen regl işareti.
+
+- Parça iki tarafta da varsa, günü daha yeni düzenleyen tarafın parçası bütünüyle kalır.
+- Parça tek tarafta varsa o kalır.
+- Gün, iki zamanın yenisini alır. Zamanlar eşitse içerik karşılaştırılır, sonuç yöne bağlı değildir.
+
+Birbiriyle çelişen iki parçada yeni taraf geçerlidir:
+
+| Yeni taraf | Eski taraf | Sonuç |
+| --- | --- | --- |
+| "Belirti yok" | Belirti etiketi | Etiket alınmaz, tetikleyiciler alınır |
+| Belirti etiketi | "Belirti yok" | Seçim alınmaz, günün öbür değerleri alınır |
+| Elle regl işareti, gün kaydı yok | Kanama `Yok` ya da "regl değil" | Yalnızca o değer alınmaz, regl görünür kalır |
+| Kanama `Yok` ya da "regl değil" | Elle regl işareti | İşaret saklanır ama gizli kalır, günlükteki kural gibi |
+
+Zaman eşitse belirti etiketi "belirti yok"a üstün gelir, işaret ise gizli kalır.
+
+Günün dışındakiler:
 
 | Ne | Kural |
 | --- | --- |
-| Gün | Bütün olarak alınır: gün kaydı, etiketleri, ilaçları ve elle işareti. En son düzenlenen kalır. Zaman eşitse içerik karşılaştırılır, sonuç yöne bağlı değildir |
 | Elle girilen aralık | Çakışanlar tek aralık olur. İşareti ve regli kalmayan aralık düşer |
 | Regl | Günlerden yeniden hesaplanır. Farklı notlar alt alta yazılır, aynı not yinelenmez. `Tahmine katma` iki taraftan birinde seçiliyse kalır. Bölünen reglde not ilk parçaya gider. Regli hiç kalmayan not düşer |
 | Uzun döngü yanıtı | Telefondaki geçerlidir. Döngüsü kalmayan yanıt düşer |
 | Hazır etiket | Anahtarla eşlenir. Açık ya da kapalı olması telefondaki gibi kalır |
 | Özel etiket | Adla eşlenir (`isSameLabelName`). Dosyadan gelen yeni etiketler sona eklenir. Türü farklı olan aynı ad numara alır: `ad 2` |
 | İlaç | Ad, doz ve tür aynıysa aynı ilaçtır |
-| Ayar | Telefondaki geçerlidir. Telefonda günlük hiç kurulmadıysa dosyadaki alınır |
+| Ayar | Telefondaki geçerlidir. Telefonda konu hiç seçilmediyse (karşılamanın ilk ekranı) dosyadaki alınır |
 
+Bilinen sınırlar:
+
+- **Silinen parça geri gelir.** Silme izi tutulmaz. Telefonda silinen gün ya da parça, kısaltılan reglin günü ya da silinen özel etiket, onu içeren eski yedekle birleştirilince geri gelir.
+- **Saati ileride olan telefon kazanır.** Saati yanlışlıkla ileri alınmış telefonda yazılan eski kayıt, sonradan başka telefonda yazılan kaydın yerine geçer. Aynı telefonda yapılan her değişiklik ise saat geri alınsa da öncekinden yenidir.
 - Ücretsiz plandaki özel etiket sınırı geri yüklemeyi engellemez.
-- Silinen kaydın izi tutulmaz. Telefonda silinmiş bir gün eski yedekle birleştirilince geri gelir.
-- "En son" telefonların saatine göredir. Saati ileride olan telefonun kaydı kazanır.
 
 ### Düzenleme zamanı
 
-Yeni tablo `day_edits`: gün ve UTC saniye. `lib/data/day_edits.drift` içindeki tetikleyiciler `day_logs`, `day_labels`, `medication_logs` ve `period_days` değişince yazar, bu yüzden yeni bir yöntem onu unutamaz. Hiç kaydı kalmayan günün satırı silinir. Şema sürümü 1 kalır, uygulama yayınlanmadı. Eski geliştirme kurulumlarında tablo yoktur, uygulama silinip yeniden kurulmalıdır.
+Tablo `day_edits`: gün ve UTC saniye. Kod: `lib/data/day_edits.dart`.
+
+**Zaman yalnızca günün içeriği gerçekten değişince ilerler.** Bir regli uzatmak bütün işaretleri silip yeniden yazar, ama yalnızca eklenen günün zamanı değişir.
+
+- Geçici tetikleyiciler bir işlemin dokunduğu günleri ve ilk hallerini bellekteki bir tabloya yazar. İşlemin sonunda (`RegulaDatabase.transaction`) içerik karşılaştırılır. Dosyada bir iz kalmaz. Yazan yöntemin bir şey yapması gerekmez, yalnızca işlem içinde çalışmalıdır.
+- Gün, son yedekten ya da açılıştan beri olan ilk haline dönerse (örneğin `Geri al`) eski zamanını da alır. Arada yedek alındıysa almaz, çünkü ara hal başka bir yerde olabilir.
+- Etiket listesindeki işlemler gün düzenlemesi değildir: özel etiketi silmek, adlandırmak, kapatmak, sıralamak ve yeni sürümün bir tetikleyiciyi belirtiye çevirmesi zamanı değiştirmez.
+- Hiç kaydı kalmayan günün satırı silinir.
+- Reglin notu, `Tahmine katma` ve uzun döngü yanıtı günün parçası değildir, zaman taşımaz.
+
+Şema sürümü 1 kalır, uygulama yayınlanmadı. Eski geliştirme kurulumlarında tablo yoktur, uygulama silinip yeniden kurulmalıdır.
 
 ## CSV
 
-UTF-8, BOM ile başlar. RFC 4180: virgül, çift tırnak, satır sonu CRLF. Şifresizdir, ekran bunu önceden söylemelidir. Yalnızca açık günlüğü içerir.
+UTF-8, BOM ile başlar. RFC 4180: çift tırnak, satır sonu CRLF. Ayırıcı `CsvSeparator` ile seçilir, varsayılanı virgüldür (**`;` kararı insan onayı bekliyor**). Şifresizdir, ekran bunu önceden söylemelidir. Yalnızca açık günlüğü içerir.
 
 Kaydı olan her gün bir satırdır, eskiden yeniye. Boş hücre "kayıt yok", `0` sıfırdır. Başlıkları ve düzey adlarını çağıran verir (`CsvTexts`), servis metin içermez.
 
@@ -155,9 +194,10 @@ Kaydı olan her gün bir satırdır, eskiden yeniye. Boş hücre "kayıt yok", `
 | Etiketin süresi | Etiketin hemen sağında, yalnızca süresi yazılmış etiketlerde, dakika |
 | Her ilaç için bir sütun | Alındığı saatler: `08:05; 21:30`. Saati yazılmamışsa çağıranın verdiği metin |
 
-- `=`, `+`, `-`, `@`, sekme ya da satır sonu ile başlayan hücrenin başına `'` konur. Yoksa tablo programı onu formül olarak çalıştırabilir.
+- `=`, `+`, `-`, `@`, bunların tam genişlikli biçimleri (`＝＋－＠`), sekme ya da satır sonu ile başlayan hücrenin başına `'` konur. Baştaki boşluklar sayılmaz. Yoksa tablo programı onu formül olarak çalıştırabilir.
+- `,` ya da `;` içeren hücre, ayırıcı hangisi olursa olsun tırnaklanır.
 - Uzun döngü yanıtları, konular ve kapalı etiketler CSV'de yoktur. CSV geri yüklenemez.
-- Bilinen sınır: liste ayırıcısı `;` olan Excel (Türkçe dahil) dosyayı çift tıklayınca tek sütunda açabilir. `Veri > Metinden` ile doğru açılır.
+- Bilinen sınır: liste ayırıcısı `;` olan Excel (Türkçe dahil) virgüllü dosyayı çift tıklayınca tek sütunda açabilir. `Veri > Metinden` ile doğru açılır.
 
 ## Dosya adı
 
@@ -165,4 +205,4 @@ Kaydı olan her gün bir satırdır, eskiden yeniye. Boş hücre "kayıt yok", `
 
 ## Testler
 
-`test/services/backup/vector_v1.regula` bir kez üretildi, parolası `doğru parola`. İçinde uydurma kayıt vardır. Sonraki her sürüm onu açmalıdır, dosya yeniden üretilmez. Gerçek iOS ve Android cihazı arasında deneme yapılmadı.
+`test/services/backup/vector_v1.regula` bir kez üretildi, parolası `doğru parola`. İçinde uydurma kayıt vardır. `vector_v1_standard.regula` aynı parolayla, uygulamanın kendi ayarıyla (3 tur, 64 MiB) üretildi. Sonraki her sürüm ikisini de açmalıdır, dosyalar yeniden üretilmez. Gerçek iOS ve Android cihazı arasında deneme yapılmadı.
