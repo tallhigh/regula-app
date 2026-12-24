@@ -55,10 +55,18 @@ class _LockRowsState extends ConsumerState<_LockRows> {
   bool? _hasOther;
   bool _opening = false;
 
+  /// False while another tab or screen covers this one.
+  bool _visible = false;
+
+  /// A PIN can be set from other places too, so this is read again whenever it
+  /// comes back into view.
   @override
-  void initState() {
-    super.initState();
-    unawaited(_read());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible == _visible) return;
+    _visible = visible;
+    if (visible) unawaited(_read());
   }
 
   Future<void> _read() async {
@@ -84,7 +92,6 @@ class _LockRowsState extends ConsumerState<_LockRows> {
     _opening = true;
     await context.push<void>(route.path);
     _opening = false;
-    if (mounted) await _read();
   }
 
   @override

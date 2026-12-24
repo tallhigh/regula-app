@@ -47,9 +47,6 @@ class _AppLockScreenState extends PinSetupState<AppLockScreen> {
   String get newHeading => needsCurrent ? _l10n.pinNew : _l10n.pinCreate;
 
   @override
-  String get notUsable => _l10n.pinNotUsable;
-
-  @override
   String get doneHeading => needsCurrent ? _l10n.pinChanged : _l10n.pinSetTitle;
 
   @override

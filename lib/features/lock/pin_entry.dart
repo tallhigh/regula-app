@@ -81,14 +81,16 @@ abstract class PinEntryState<T extends ConsumerStatefulWidget>
   }
 
   /// The same message and the same vibration for everything that went wrong.
-  void fail(String message, [Duration wait = Duration.zero]) {
+  /// Without [wait] a running countdown goes on. With one it stands for the
+  /// message.
+  void fail(String message, [Duration? wait]) {
     unawaited(HapticFeedback.errorNotification());
     setState(() {
       wipe();
       busy = false;
-      error = message;
+      error = (wait ?? Duration.zero) > Duration.zero ? null : message;
     });
-    waitFor(wait);
+    if (wait != null) waitFor(wait);
   }
 
   /// Shows what is left. The vault is asked again at the end.
@@ -128,6 +130,7 @@ abstract class PinEntryState<T extends ConsumerStatefulWidget>
     required String heading,
     required PinCorner? corner,
     String? detail,
+    String? note,
     double headingRoom = 0,
   }) {
     final format = ref.watch(regionalFormatProvider);
@@ -140,25 +143,19 @@ abstract class PinEntryState<T extends ConsumerStatefulWidget>
         corner: corner,
         formatDigit: format.number,
       ),
-      children: isWaiting
-          ? _waitingParts(context, format)
-          : [
-              _Heading(heading),
-              PinDots(entered: entered, atLeast: 0),
-              if (error ?? detail case final text?)
-                Semantics(
-                  liveRegion: error != null,
-                  child: Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: RegulaText.bodySmall.copyWith(
-                      color: error == null
-                          ? context.colors.sub
-                          : context.colors.blood,
-                    ),
-                  ),
-                ),
-            ],
+      children: [
+        if (isWaiting)
+          ..._waitingParts(context, format)
+        else ...[
+          _Heading(heading),
+          PinDots(entered: entered, atLeast: 0),
+        ],
+        if (error case final text?)
+          PinNote(text, isError: true)
+        else if (!isWaiting && detail != null)
+          PinNote(detail),
+        if (note != null) PinNote(note, isNews: true),
+      ],
     );
   }
 
@@ -186,6 +183,34 @@ abstract class PinEntryState<T extends ConsumerStatefulWidget>
       ),
     ];
   }
+}
+
+/// A line below the heading. News and errors are read out by themselves.
+class PinNote extends StatelessWidget {
+  const PinNote(
+    this.text, {
+    this.isError = false,
+    this.isNews = false,
+    this.align = TextAlign.center,
+    super.key,
+  });
+
+  final String text;
+  final bool isError;
+  final bool isNews;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: isError || isNews,
+    child: Text(
+      text,
+      textAlign: align,
+      style: RegulaText.bodySmall.copyWith(
+        color: isError ? context.colors.blood : context.colors.sub,
+      ),
+    ),
+  );
 }
 
 class _Heading extends StatelessWidget {

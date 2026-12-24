@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:regula/features/lock/broken_change.dart';
 import 'package:regula/features/lock/lock_by_hand.dart';
 import 'package:regula/features/lock/pin_entry.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
@@ -29,6 +30,9 @@ class _LockScreenState extends PinEntryState<LockScreen> {
   /// hand, it is not asked at all until then.
   late bool _asked;
 
+  /// Needed after the router has taken this screen away.
+  late final BrokenChange _brokenChange;
+
   LockControls get _controls => ref.read(lockControlsProvider);
 
   static bool get _inFront => switch (WidgetsBinding.instance.lifecycleState) {
@@ -40,6 +44,7 @@ class _LockScreenState extends PinEntryState<LockScreen> {
   void initState() {
     super.initState();
     _asked = ref.read(lockByHandProvider).take();
+    _brokenChange = ref.read(brokenChangeProvider.notifier);
     if (_inFront) unawaited(_arrive());
   }
 
@@ -111,6 +116,7 @@ class _LockScreenState extends PinEntryState<LockScreen> {
   }
 
   void _answer(UnlockAttempt attempt) {
+    if (attempt is UnlockDone) _brokenChange.told();
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     _checking = false;
@@ -142,6 +148,7 @@ class _LockScreenState extends PinEntryState<LockScreen> {
       top: const RegulaMark(),
       headingRoom: 74,
       heading: _checking ? l10n.lockChecking : l10n.lockEnterPin,
+      note: ref.watch(brokenChangeProvider) ? l10n.pinChangeBroken : null,
       corner: canConfirm
           ? PinCorner.confirm(label: l10n.lockConfirm, onTap: _confirm)
           : _biometrics

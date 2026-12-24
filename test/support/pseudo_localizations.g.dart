@@ -857,17 +857,7 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get otherPinEnter => pseudo(super.otherPinEnter);
 
   @override
-  String get otherPinNotUsable => pseudo(super.otherPinNotUsable);
-
-  @override
   String get otherPinDone => pseudo(super.otherPinDone);
-
-  @override
-  String biometricsStillOnTitle(String method) =>
-      pseudo(super.biometricsStillOnTitle(method));
-
-  @override
-  String get biometricsStillOnBody => pseudo(super.biometricsStillOnBody);
 
   @override
   String get pinSet => pseudo(super.pinSet);
@@ -877,4 +867,15 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get otherPinNeedsPinBody => pseudo(super.otherPinNeedsPinBody);
+
+  @override
+  String get pinChangeBroken => pseudo(super.pinChangeBroken);
+
+  @override
+  String biometricsOff(String method) =>
+      pseudo(super.biometricsOff(method));
+
+  @override
+  String otherPinBiometricsFailed(String method) =>
+      pseudo(super.otherPinBiometricsFailed(method));
 }

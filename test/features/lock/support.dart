@@ -88,6 +88,7 @@ class ScriptedSession extends SessionController {
   Future<void> disableBiometrics() async {
     disabled++;
     if (failDisable) throw SessionProblem.storage;
+    biometrics = BiometricState.available;
   }
 }
 

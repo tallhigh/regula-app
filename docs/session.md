@@ -147,7 +147,7 @@ Yayınlanmış sürüm yoktur, geçiş yazılmadı. Bu düzenden önce kurulmuş
 ## Ayar ekranı için kurallar
 
 - `biometricState()` cihazın gerçek durumunu verir. Biyometri asıl günlükte açıksa ikinci günlükte de `enabled` döner. Ekran değeri olduğu gibi gösterir, "bu günlükte açık değil" gibi bir metin yazmaz.
-- İkinci günlükte biyometri kapatılınca hiçbir şey değişmez ve durum `enabled` kalır. Açma `unavailable`, PIN kaldırma `ChangeNotAccepted` döner. Ekran iki günlükte de aynı genel metni kullanır (`docs/key-vault.md`).
+- Biyometri iki günlükten de kapanır ve durum `available` olur. İkinci günlükte açma `unavailable`, PIN kaldırma `ChangeNotAccepted` döner. Ekran iki günlükte de aynı genel metni kullanır (`docs/key-vault.md`).
 
 ## Klavye
 

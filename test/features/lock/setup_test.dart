@@ -62,17 +62,40 @@ void main() {
     expect(find.byType(RegulaSwitch), findsNothing);
   });
 
-  testWidgets('biometrics that stay on are told about', (tester) async {
-    await open(
-      tester,
-      ScriptedSession(open: true)..failDisable = true,
-      tr.screenOtherPin,
-    );
+  testWidgets('biometrics that stay on keep the PIN from being stored', (
+    tester,
+  ) async {
+    final session = ScriptedSession(open: true)..failDisable = true;
+    await open(tester, session, tr.screenOtherPin);
     await press(tester, tr.otherPinSet);
     await enter(tester, '4829');
     await enter(tester, '4829');
-    expect(find.text(tr.otherPinDone), findsOneWidget);
-    expect(find.text(tr.biometricsStillOnTitle(tr.biometrics)), findsOneWidget);
+    expect(session.calls, isEmpty);
+    expect(find.text(tr.otherPinDone), findsNothing);
+    expect(
+      find.text(tr.otherPinBiometricsFailed(tr.biometrics)),
+      findsOneWidget,
+    );
+    expect(find.text(tr.biometricsOff(tr.biometrics)), findsNothing);
+  });
+
+  testWidgets('a refused PIN leaves biometrics off and says so', (
+    tester,
+  ) async {
+    for (final change in const [
+      ChangeNotAccepted(Duration.zero),
+      ChangeMustWait(Duration(seconds: 90)),
+    ]) {
+      final session = ScriptedSession(open: true)..change = change;
+      await open(tester, session, tr.screenOtherPin);
+      await press(tester, tr.otherPinSet);
+      await enter(tester, '4829');
+      await enter(tester, '4829');
+      expect(session.disabled, 1);
+      expect(session.calls, hasLength(1));
+      expect(find.text(tr.biometricsOff(tr.biometrics)), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('an existing second PIN is changed with the current PIN', (

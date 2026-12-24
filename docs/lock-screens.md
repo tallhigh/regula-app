@@ -9,6 +9,7 @@ Kod: `lib/features/lock`. Ortak parçalar: `lib/ui/components/pin_pad.dart`, `re
 | `pin_setup.dart` | Şimdiki PIN, yeni PIN, kolay PIN uyarısı, yineleme, sonuç |
 | `app_lock_screen.dart`, `other_pin_screen.dart` | Bu adımların iki kullanımı |
 | `lock_by_hand.dart` | Kilitleyen düğmeden kilit ekranına tek bilgi: elle kilitlendi |
+| `broken_change.dart` | PIN ekranından kilit ekranına tek bilgi: değişiklik tamamlanmadı |
 
 Ekranlar PIN karşılaştırmaz, süre hesaplamaz, hangi günlüğün açık olduğunu bilmez.
 
@@ -24,13 +25,24 @@ Ekranlar PIN karşılaştırmaz, süre hesaplamaz, hangi günlüğün açık old
 
 Kalan süreyi kasa verir. Ekran saniye sayar, süre bitince ve uygulama öne gelince kasaya yeniden sorar. PIN değiştirme ve sahte PIN aynı sayacı kullanır.
 
+Bekleme sürerken yüz tuşunun hatası geri sayımı değiştirmez, sürenin altında yazılır.
+
+## Yalnızca PIN sor
+
+- Biyometri önce kapatılır, sahte PIN sonra yazılır. Kapatılamazsa PIN yazılmaz. PIN sonradan reddedilirse biyometri kapalı kalır ve ekran bunu yazar.
+- Bu yüzden hangi adımda çıkılırsa çıkılsın "PIN var, biyometri açık" hali oluşmaz.
+
+## Yarıda kalan değişiklik
+
+Uygulama PIN yazılmadan kilitlenirse kilit ekranı değişikliğin tamamlanmadığını söyler. Hangi PIN olduğunu yazmaz, metin iki günlükte ve bütün PIN'lerde aynıdır. Günlük açılınca silinir. Bilgi yalnızca bellektedir: sistem uygulamayı arka planda sonlandırırsa gösterilmez.
+
 ## İki günlükte aynı olanlar
 
 - Hata metni, titreşim, türetme ve yazma sayısı: `lock_test.dart`.
 - Sahte PIN akışının bütün metinleri: aynı test iki günlükte adım adım karşılaştırır.
 - Reddedilen PIN için tek metin vardır ve nedenini söylemez. Kendi PIN'i ve öteki günlüğün PIN'i aynı metni verir. PIN'in "kullanımda" olduğu yazılmaz.
 - **Kalan sınır:** ikinci günlükte asıl PIN'i doğru tahmin eden kişi, başka PIN kabul edilirken onun reddedildiğini görür. Kasanın davranışıdır (`docs/key-vault.md`, Kalan sınırlar, 1). Her deneme sayaca yazılır.
-- Biyometri kapatılınca `kapatıldı` yazılmaz, çünkü ikinci günlükte kapanmaz.
+- Biyometri iki günlükten de kapanır, aynı metin yazılır ve `Yalnızca PIN sor` kartı iki günlükte de kaybolur: `only_pin_test.dart`.
 
 ## Ekran okuyucu
 

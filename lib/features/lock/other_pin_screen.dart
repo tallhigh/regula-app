@@ -43,10 +43,12 @@ class _OtherPinScreenState extends PinSetupState<OtherPinScreen> {
 
   /// Suggested, so on at first.
   bool _onlyPin = true;
-  bool _biometricsStayed = false;
+  bool _turnedOff = false;
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
-  PrivacyControls get _controls => ref.read(privacyControlsProvider);
+
+  /// Kept, because the lock can take this screen away between two steps.
+  late final PrivacyControls _controls = ref.read(privacyControlsProvider);
 
   @override
   PinSetupStage get start => PinSetupStage.intro;
@@ -59,9 +61,6 @@ class _OtherPinScreenState extends PinSetupState<OtherPinScreen> {
 
   @override
   String get newHeading => _l10n.otherPinEnter;
-
-  @override
-  String get notUsable => _l10n.otherPinNotUsable;
 
   @override
   String get doneHeading => _l10n.otherPinDone;
@@ -101,24 +100,28 @@ class _OtherPinScreenState extends PinSetupState<OtherPinScreen> {
   Future<VaultChange> store(Uint8List pin, Uint8List? current) =>
       _controls.setOtherPin(pin, currentPin: current);
 
+  /// Biometrics first: they would open the real diary past a second PIN. They
+  /// stay off if the PIN is not stored afterwards.
   @override
-  Future<void> stored() async {
-    if (!_onlyPin || _biometrics != BiometricState.enabled) return;
+  Future<bool> prepare() async {
+    if (!_onlyPin || _biometrics != BiometricState.enabled) return true;
     try {
       await _controls.disableBiometrics();
     } on Exception {
-      _biometricsStayed = true;
+      return false;
     }
+    _biometrics = BiometricState.available;
+    _turnedOff = true;
+    return true;
   }
 
   @override
-  List<Widget> buildDoneNotes(AppLocalizations l10n) => [
-    if (_biometricsStayed)
-      NoticeCard(
-        title: l10n.biometricsStillOnTitle(biometricsName(l10n)),
-        body: l10n.biometricsStillOnBody,
-      ),
-  ];
+  String get notPrepared =>
+      _l10n.otherPinBiometricsFailed(biometricsName(_l10n));
+
+  @override
+  String? get note =>
+      _turnedOff ? _l10n.biometricsOff(biometricsName(_l10n)) : null;
 
   @override
   Widget buildIntro(BuildContext context) {

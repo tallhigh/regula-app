@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/domain/pin_rules.dart';
+import 'package:regula/features/lock/broken_change.dart';
 import 'package:regula/features/lock/lock_page.dart';
 import 'package:regula/features/lock/pin_entry.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
@@ -26,6 +27,11 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
   int _currentLength = 0;
   int _chosenLength = 0;
 
+  /// A PIN was refused while the app was away. If it locks before the user has
+  /// seen that, the lock screen has to say it.
+  bool _unseen = false;
+  late final BrokenChange _brokenChange;
+
   /// Where the screen begins and where a way back ends.
   PinSetupStage get start;
   late PinSetupStage stage = start;
@@ -35,21 +41,29 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
 
   String get title;
   String get newHeading;
-  String get notUsable;
   String get doneHeading;
+
+  /// What happened besides the PIN, shown with every later step.
+  String? get note => null;
+
+  /// Before [store]. False if the PIN must not be stored then.
+  Future<bool> prepare() async => true;
+
+  /// What the user is told if [prepare] says no.
+  String get notPrepared => AppLocalizations.of(context).saveFailed;
 
   /// Hands both PINs to the session, which wipes them.
   Future<VaultChange> store(Uint8List pin, Uint8List? current);
 
   Widget buildIntro(BuildContext context) => const SizedBox.shrink();
-  List<Widget> buildDoneNotes(AppLocalizations l10n) => const [];
-
-  /// After [store], before the user is told that it is done.
-  Future<void> stored() async {}
 
   @override
   void initState() {
     super.initState();
+    _brokenChange = ref.read(brokenChangeProvider.notifier);
+    ref.listenManual(sessionProvider, (_, session) {
+      if (_unseen && session is SessionLocked) _brokenChange.happened();
+    });
     unawaited(readWait());
   }
 
@@ -73,6 +87,7 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
   void _goTo(PinSetupStage next) => setState(() {
     wipe();
     error = null;
+    _unseen = false;
     stage = next;
   });
 
@@ -118,14 +133,24 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
       busy = true;
       error = null;
     });
+    var prepared = false;
     VaultChange? change;
     try {
-      change = await store(next, current);
-      if (change is ChangeDone) await stored();
+      prepared = await prepare();
+      if (prepared) change = await store(next, current);
     } on Exception {
       // The user is told below.
     }
-    if (!mounted) return;
+    if (!prepared) {
+      next.fillRange(0, next.length, 0);
+      current?.fillRange(0, current.length, 0);
+    }
+    // Locked meanwhile. The screen can still be there, because nothing is drawn
+    // in the background.
+    if (!mounted || ref.read(sessionProvider) is! SessionOpen) {
+      if (change is! ChangeDone) _brokenChange.happened();
+      return;
+    }
     _forgetChosen();
     switch (change) {
       case ChangeDone():
@@ -138,15 +163,21 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
         fail(l10n.pinCurrentWrong, wait);
       case ChangeNotAccepted(:final wait):
         _goTo(PinSetupStage.first);
-        fail(notUsable, wait);
+        fail(l10n.pinNotUsable, wait);
       case ChangeMustWait(:final remaining):
         busy = false;
         _goTo(PinSetupStage.first);
         waitFor(remaining);
       case null:
         _goTo(PinSetupStage.first);
-        fail(l10n.saveFailed);
+        fail(prepared ? l10n.saveFailed : notPrepared);
     }
+    _unseen =
+        change is! ChangeDone &&
+        switch (WidgetsBinding.instance.lifecycleState) {
+          null || AppLifecycleState.resumed => false,
+          _ => true,
+        };
   }
 
   bool get _leaves => !busy && (stage == start || stage == PinSetupStage.done);
@@ -204,7 +235,7 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
           ],
           children: [
             Semantics(liveRegion: true, child: LockHeading(doneHeading)),
-            ...buildDoneNotes(l10n),
+            if (note case final text?) PinNote(text, align: TextAlign.start),
           ],
         );
       case PinSetupStage.current || PinSetupStage.first || PinSetupStage.repeat:
@@ -221,6 +252,7 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
           detail: stage == PinSetupStage.first
               ? l10n.pinLength(minPinLength, maxPinLength)
               : null,
+          note: note,
           corner: canConfirm
               ? PinCorner.confirm(label: l10n.lockConfirm, onTap: _confirm)
               : null,

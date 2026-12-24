@@ -482,7 +482,8 @@ final class KeyVault {
   });
 
   Future<void> disableBiometrics(VaultSession session) => _exclusive(() async {
-    if (session.isPrimary) await _store.deleteBiometric();
+    session._open;
+    await _store.deleteBiometric();
   });
 
   /// Oturum yalnızca sonuç [BiometricOutcome.done] ise doludur. Yanlış PIN

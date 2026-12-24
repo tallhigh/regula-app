@@ -1337,26 +1337,9 @@
   "@otherPinEnter": {
     "description": "Heading when the decoy PIN is chosen."
   },
-  "otherPinNotUsable": "This PIN cannot be used. Choose another one. A decoy PIN must differ from the app PIN.",
-  "@otherPinNotUsable": {
-    "description": "Shown when a decoy PIN is refused, always this same text. Must not say which reason it was."
-  },
   "otherPinDone": "The decoy PIN is set",
   "@otherPinDone": {
     "description": "Heading after the decoy PIN was set or changed."
-  },
-  "biometricsStillOnTitle": "{method} could not be turned off",
-  "@biometricsStillOnTitle": {
-    "description": "After the decoy PIN was set.",
-    "placeholders": {
-      "method": {
-        "type": "String"
-      }
-    }
-  },
-  "biometricsStillOnBody": "The decoy PIN is set all the same.",
-  "@biometricsStillOnBody": {
-    "description": "Below biometricsStillOnTitle."
   },
   "pinSet": "Set PIN",
   "@pinSet": {
@@ -1369,5 +1352,27 @@
   "otherPinNeedsPinBody": "A decoy PIN works when the app is locked with a PIN.",
   "@otherPinNeedsPinBody": {
     "description": "Below otherPinNeedsPinTitle."
+  },
+  "pinChangeBroken": "The PIN change you started was not finished. Open the diary and try again in the settings.",
+  "@pinChangeBroken": {
+    "description": "On the lock screen when the app was left while a PIN was being stored. Must not say which PIN."
+  },
+  "biometricsOff": "{method} is now off.",
+  "@biometricsOff": {
+    "description": "After the switch otherPinOnlyPin has taken effect, also when the PIN was then refused.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "otherPinBiometricsFailed": "{method} could not be turned off, so the decoy PIN was not saved. Try again.",
+  "@otherPinBiometricsFailed": {
+    "description": "Shown when biometrics cannot be turned off before the decoy PIN is stored.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
   }
 }

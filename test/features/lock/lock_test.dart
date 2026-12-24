@@ -374,7 +374,7 @@ void main() {
         await app.enter(digits);
         await app.until(
           () =>
-              find.text(tr.otherPinNotUsable).evaluate().isNotEmpty ||
+              find.text(tr.pinNotUsable).evaluate().isNotEmpty ||
               find.text(tr.otherPinDone).evaluate().isNotEmpty,
           'the answer',
         );
@@ -455,6 +455,9 @@ void main() {
     final app = await WelcomeApp.start(tester, phone);
     final controls = app.container.read(privacyControlsProvider);
     expect(await app.io(controls.hasPin), isFalse);
+    await app.openSettings();
+    await app.until(() => find.text(tr.pinSet).evaluate().isNotEmpty, 'no PIN');
+    await app.tap(find.text(tr.tabToday).last);
     await app.tap(find.bySemanticsLabel(tr.lockDiary));
     await app.next(tr.pinCreate);
     for (var i = 0; i < 2; i++) {
@@ -462,6 +465,11 @@ void main() {
       await app.settle();
     }
     await app.next(tr.done);
+    // The settings were already there and are read again.
+    await app.openSettings();
+    await app.settle();
+    expect(find.text(tr.pinChange), findsOneWidget);
+    await app.tap(find.text(tr.tabToday).last);
     await app.tap(find.bySemanticsLabel(tr.lockDiary));
     await app.expectScreen(LockScreen);
     await app.unlock(ownPin);

@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/features/lock/broken_change.dart';
+import 'package:regula/features/lock/lock_screen.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/list_group.dart';
 
@@ -41,6 +44,13 @@ void main() {
         tester,
         ScriptedSession(open: false)..face = BiometricOutcome.lockedOut,
       );
+    },
+    'lock_change_broken': (tester) async {
+      await pumpScripted(tester, ScriptedSession(open: false));
+      ProviderScope.containerOf(tester.element(find.byType(LockScreen)))
+          .read(brokenChangeProvider.notifier)
+          .happened();
+      await tester.pumpAndSettle();
     },
     'lock_wait': (tester) async {
       await pumpScripted(

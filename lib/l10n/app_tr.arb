@@ -273,11 +273,11 @@
   "otherPinSet": "Sahte PIN belirle",
   "otherPinChange": "Sahte PIN'i değiştir",
   "otherPinEnter": "Sahte PIN için rakam seç",
-  "otherPinNotUsable": "Bu PIN kullanılamıyor. Başka bir PIN seç. Sahte PIN, uygulama PIN'inden farklı olmalı.",
   "otherPinDone": "Sahte PIN kuruldu",
-  "biometricsStillOnTitle": "{method} kapatılamadı",
-  "biometricsStillOnBody": "Sahte PIN yine de kuruldu.",
   "pinSet": "PIN belirle",
   "otherPinNeedsPinTitle": "Önce uygulama PIN'i gerekir",
-  "otherPinNeedsPinBody": "Sahte PIN, uygulama PIN ile kilitliyken işe yarar."
+  "otherPinNeedsPinBody": "Sahte PIN, uygulama PIN ile kilitliyken işe yarar.",
+  "pinChangeBroken": "Başlattığın PIN değişikliği tamamlanmadı. Günlüğü açınca ayarlardan yeniden dene.",
+  "biometricsOff": "{method} kapatıldı.",
+  "otherPinBiometricsFailed": "{method} kapatılamadı. Bu yüzden sahte PIN kaydedilmedi. Yeniden dene."
 }
