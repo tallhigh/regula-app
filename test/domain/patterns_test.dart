@@ -342,15 +342,9 @@ void main() {
     });
 
     test('a trigger on a day without the form is left out', () {
-      const stress = PatternLabel(
-        id: 3,
-        key: 'stress',
-        kind: LabelKind.presence,
-        enabled: true,
-      );
       final result = findPatterns(
         diary(
-          labels: const [stress],
+          labels: [triggerLabel(3)],
           dayLogs: [
             DayLog(day: first, noSymptoms: true),
             // Not "absent": the trigger was not recorded on the form before.
@@ -386,12 +380,7 @@ void main() {
         diary(
           labels: [
             severityLabel(1),
-            const PatternLabel(
-              id: 3,
-              key: 'stress',
-              kind: LabelKind.presence,
-              enabled: true,
-            ),
+            triggerLabel(3, key: 'stress'),
           ],
           dayLogs: [
             DayLog(day: first, mood: 3),
@@ -507,6 +496,7 @@ void main() {
             PatternLabel(
               id: 1,
               key: 'fromALaterVersion',
+              group: 'pain',
               kind: LabelKind.severity,
               enabled: true,
             ),

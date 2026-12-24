@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/patterns.dart';
 import 'package:regula/domain/records.dart';
 
@@ -57,11 +58,21 @@ PatternRecords designExample({Day? first}) {
   );
 }
 
-PatternLabel severityLabel(int id, {bool enabled = true}) =>
-    PatternLabel(id: id, key: null, kind: LabelKind.severity, enabled: enabled);
+PatternLabel severityLabel(int id, {bool enabled = true}) => PatternLabel(
+  id: id,
+  key: null,
+  group: LabelGroup.custom.name,
+  kind: LabelKind.severity,
+  enabled: enabled,
+);
 
-PatternLabel presenceLabel(int id) =>
-    PatternLabel(id: id, key: null, kind: LabelKind.presence, enabled: true);
+PatternLabel presenceLabel(int id) => PatternLabel(
+  id: id,
+  key: null,
+  group: LabelGroup.custom.name,
+  kind: LabelKind.presence,
+  enabled: true,
+);
 
 PatternMedication medication(int id) =>
     PatternMedication(id: id, enabled: true);
@@ -216,3 +227,12 @@ PatternRecords symptomDiary(
     medicationLogs: const [],
   );
 }
+
+/// A trigger. With a null [key] it is one that the user made.
+PatternLabel triggerLabel(int id, {String? key}) => PatternLabel(
+  id: id,
+  key: key,
+  group: LabelGroup.trigger.name,
+  kind: LabelKind.presence,
+  enabled: true,
+);

@@ -38,7 +38,7 @@ Ağrı, ruh hali ya da uykudan en az biri yazılmış gün **doldurulmuş** say�
 | Doldurulmamış, "belirti yok" seçilmiş (`DayLog.noSymptoms`, `docs/labels.md`) | 0 | Bilinmiyor |
 | Öbür günler | Bilinmiyor | Bilinmiyor |
 
-Belirti etiketi, tetikleyiciler dışındaki her etikettir (`isSymptomKey`). Doldurulmamış günün etiket ve ilaç kayıtları da hesaba girmez. İlaç ve tetikleyici kuralını RG-70 değiştirmedi: "ilaç almadım" diyen bir alan yoktur, "belirti yok" seçimi de bunu söylemez.
+Belirti etiketi, grubu `trigger` olmayan her etikettir (`isSymptomGroup`), kullanıcının kendi etiketi de böyledir. Doldurulmamış günün etiket ve ilaç kayıtları da hesaba girmez. İlaç ve tetikleyici kuralını RG-70 değiştirmedi: "ilaç almadım" diyen bir alan yoktur, "belirti yok" seçimi de bunu söylemez.
 
 **Kural geçicidir.** Kalıcısına RG-69'da insan karar verecek.
 

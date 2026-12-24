@@ -86,6 +86,7 @@ void main() {
     expect(logs.map((l) => l.noSymptoms), [null, true]);
     expect(logs.map((l) => l.note), [null, null]);
     expect(records.labels.single.id, label.id);
+    expect(records.labels.single.group, 'custom');
     expect(records.dayLabels.single.severity, 2);
     expect(records.medications.single.id, medication);
     expect(records.medicationLogs.single.day, day);

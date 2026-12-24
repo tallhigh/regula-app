@@ -26,10 +26,11 @@ Türe uymayan kayıt `invalidInput` hatası verir. Bu denetim `saveDayLabel` iç
 
 `false` yoktur. `DayLog` onu `null` yapar, tablo kısıtı reddeder. Seçimi kaldırmak `copyWith(noSymptoms: () => null)` ile yapılır. Seçim tek başına bir gün kaydıdır.
 
-Bir günde hem bu seçim hem belirti etiketi olamaz. Belirti, tetikleyiciler dışındaki her etikettir, kullanıcının kendi etiketi de sayılır (`isSymptomKey`). Tetikleyici ile seçim birlikte durabilir. Kuralı veritabanı yöntemleri korur, SQLite kısıtı değildir:
+Bir günde hem bu seçim hem belirti etiketi olamaz. Belirtiyi etiketin grubu belirler: `trigger` dışındaki her grup belirtidir (`isSymptomGroup`), anahtara bakılmaz. Kullanıcının kendi etiketi şimdilik hep `custom` grubundadır, yani belirtidir. `trigger` grubuna konursa tetikleyici sayılır. Tetikleyici ile seçim birlikte durabilir. Kuralı veritabanı yöntemleri korur, SQLite kısıtı değildir:
 
 - `saveDayLabel` belirti yazınca seçimi `null` yapar. Günün öbür değerleri kalır. Etiketi kaldırmak seçimi kendiliğinden geri getirmez. Ama etiketten önce okunmuş eski bir `DayLog` kopyası etiket kaldırıldıktan sonra kaydedilirse seçim yeniden yazılır, çünkü veritabanı kopyanın eski olduğunu bilemez.
 - `saveDayLog` belirti etiketi olan günde seçimi saklamaz, `null` yazar. Etiket silinmez, hata da dönmez. Böylece ekrandaki eski bir kopya kaydedilince kanama gibi değerler kaybolmaz.
+- Yeni sürüm hazır bir tetikleyiciyi belirti grubuna taşırsa `updateLabelCatalog` o etiketin yazıldığı günlerde seçimi kaldırır. Kullanıcı etiketinin grubunu değiştiren bir yöntem yoktur, eklenirse aynısını yapmalıdır.
 
 Kayıt ekranı (RG-17) etiketli günde "belirti yok" seçtirecekse önce etiketleri `removeDayLabel` ile kaldırmalı, sonra seçimi kaydetmelidir. Etiket ekledikten, kaldırdıktan ya da günü kaydettikten sonra elindeki `DayLog` kopyasını atıp günü yeniden okumalıdır, yoksa kaldırılmış bir seçimi geri yazar.
 

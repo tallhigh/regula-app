@@ -29,6 +29,7 @@ class PatternLabel {
   const PatternLabel({
     required this.id,
     required this.key,
+    required this.group,
     required this.kind,
     required this.enabled,
   });
@@ -37,6 +38,9 @@ class PatternLabel {
 
   /// The key of a built-in label, null for a label the user made.
   final String? key;
+
+  /// [Label.group], which is no text of the user.
+  final String group;
   final LabelKind kind;
   final bool enabled;
 }
@@ -469,7 +473,7 @@ class _Diary {
       if (days == null || !_hasName(label)) continue;
       final present = _presence(
         days,
-        isSymptomKey(label.key) ? symptomsKnown : filled,
+        isSymptomGroup(label.group) ? symptomsKnown : filled,
         stillUsed: label.enabled,
       );
       factors.add(

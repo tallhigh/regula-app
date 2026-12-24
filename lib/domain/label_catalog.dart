@@ -91,11 +91,10 @@ enum BuiltInLabel {
   static BuiltInLabel? byKey(String? key) => values.asNameMap()[key];
 }
 
-/// Whether a label with this key says something about symptoms, so that it
-/// contradicts [DayLog.noSymptoms]. Everything but the triggers does, also a
-/// label the user made, whose key is null.
-bool isSymptomKey(String? key) =>
-    BuiltInLabel.byKey(key)?.group != LabelGroup.trigger;
+/// Whether a label of this [Label.group] says something about symptoms, so that
+/// it contradicts [DayLog.noSymptoms]. Every group but the triggers does, also
+/// [LabelGroup.custom]. The key does not matter.
+bool isSymptomGroup(String group) => group != LabelGroup.trigger.name;
 
 /// What the user chose to track, in the order of the welcome screen. Several
 /// can be chosen. Stored by name.

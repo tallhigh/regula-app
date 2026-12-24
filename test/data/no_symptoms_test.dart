@@ -113,18 +113,58 @@ void main() {
       expect(await database.readDayLabels(day), hasLength(1));
     });
 
-    test('a label of the user counts as a symptom', () async {
+    test('the group of a label of the user decides, not its key', () async {
       final added = await database.insertCustomLabel(
         'a label',
         LabelKind.presence,
         maxCustom: null,
         reservedNames: const [],
       );
-      await database.saveDayLog(DayLog(day: day, mood: 3, noSymptoms: true));
       final id = (added as CustomLabelSaved).label.id;
-      await database.saveDayLabel(DayLabel(day: day, labelId: id));
-      expect(await stored(), [null]);
+      // No method puts a label of the user into another group yet.
+      Future<void> group(LabelGroup group) => database.customStatement(
+        'UPDATE labels SET "group" = ? WHERE id = ?',
+        [group.name, id],
+      );
+      final log = DayLog(day: day, mood: 3, noSymptoms: true);
+      for (final (its, kept) in [
+        (LabelGroup.trigger, 1),
+        (LabelGroup.custom, null),
+        (LabelGroup.pain, null),
+      ]) {
+        await group(its);
+        await database.removeDayLabel(day, id);
+        await database.saveDayLog(log);
+        expect(await stored(), [1], reason: its.name);
+        await database.saveDayLabel(DayLabel(day: day, labelId: id));
+        expect(await stored(), [kept], reason: its.name);
+        await database.saveDayLog(log);
+        expect(await stored(), [kept], reason: its.name);
+      }
     });
+
+    test(
+      'a trigger that a new version makes a symptom takes it away',
+      () async {
+        await database.customStatement(
+          "UPDATE labels SET \"group\" = 'trigger' WHERE id = ?",
+          [cramps.labelId],
+        );
+        await database.saveDayLog(DayLog(day: day, mood: 3, noSymptoms: true));
+        await database.saveDayLabel(cramps);
+        final other = day.addDays(1);
+        await database.saveDayLog(DayLog(day: other, noSymptoms: true));
+        await database.saveDayLabel(
+          DayLabel(day: other, labelId: stress.labelId),
+        );
+        expect(await stored(), [1, 1]);
+
+        await database.updateLabelCatalog();
+        expect(await stored(), [null, 1]);
+        expect((await read(day))!.mood, 3);
+        expect(await database.readDayLabels(day), hasLength(1));
+      },
+    );
 
     test('a trigger is no symptom, both stay', () async {
       await database.saveDayLog(DayLog(day: day, noSymptoms: true));
