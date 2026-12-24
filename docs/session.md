@@ -8,11 +8,11 @@ Kod: `lib/services/session`, `lib/app/{app,router,session_scope,privacy_cover}.d
 | --- | --- | --- |
 | `SessionStarting` | Uygulama açılıyor | `waitingRoutesProvider` |
 | `SessionLocked` | Kilitli. PIN varsa her açılış böyle başlar. | `lockedRoutesProvider` |
-| `SessionOpen` | Günlük açık. `afterErasing`, silme yeni bittiyse `true`. | `diaryRoutesProvider` |
+| `SessionOpen` | Günlük açık. `afterErasing`, silme ya da baştan başlama yeni bittiyse `true`. | `diaryRoutesProvider` |
 | `SessionErasing` | Onaylanan silme sürüyor. PIN ve biyometri istenmez, denense de çalışmaz. | `waitingRoutesProvider` |
 | `SessionFailed` | Açılış ya da silme olmadı, nedeni `problem` | `waitingRoutesProvider` |
 
-Kilit ekranı `lockControlsProvider` kullanır: `unlockWithPin`, `unlockWithBiometrics`, `biometricState`, `remainingWait`. `SessionFailed` ekranı aynı arayüzün `retry()` işlemini çağırır. Uygulama arka plandan dönünce de yeniden denenir.
+Kilit ekranı `lockControlsProvider` kullanır: `unlockWithPin`, `unlockWithBiometrics`, `biometricState`, `remainingWait`, `startOver`. `SessionFailed` ekranı aynı arayüzün `retry()` işlemini, `damaged` için ayrıca `startOver()` işlemini çağırır. Uygulama arka plandan dönünce de yeniden denenir.
 
 ## Bir açılıştan ötekine ne geçer
 
@@ -70,11 +70,11 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 
 - Hepsi ilk açılışta oluşur, ikinci PIN kurulmasa da. Dosya sayısı herkeste aynıdır.
 - İki dosya da oluşunca `settings/diaries_made` işareti yazılır. İşaret cihaz düzeyindedir, herkeste vardır ve ikinci PIN hakkında bir şey söylemez. Günlük klasörü kaybolsa da kalsın diye onun dışındadır.
-- İşaretten sonra eksik ya da boş (0 bayt) dosya yeniden oluşturulmaz. O günlüğün PIN'i `damaged` hatası verir, iki günlükte de aynı biçimde. Öteki günlük açılmaya devam eder ve kayıptan söz etmez. Silme bu kurala takılmaz, `erasing` işareti önce gelir.
+- İşaretten sonra eksik ya da boş (0 ya da 1 bayt, SQLite ikisini de yeni veritabanı sayar) dosya kendiliğinden yeniden oluşturulmaz. O günlüğün PIN'i `damaged` hatası verir, iki günlükte de aynı biçimde. Öteki günlük açılmaya devam eder ve kayıptan söz etmez. Silme bu kurala takılmaz, `erasing` işareti önce gelir. Çıkış yolu: Baştan başlama.
+- Dosyanın yokluğu klasör listelenerek anlaşılır. Klasör okunamıyorsa sonuç `storage` olur, `damaged` olmaz, ve baştan başlama çalışmaz.
 - **Bilinen sınır:** `diaries_made` işareti günlük dosyalarıyla birlikte kaybolursa (işaret ve dosya, ya da `settings` ve `diary` klasörleri) hata çıkmaz, sessizce boş günlük kurulur. Bunun için iki ayrı kayıp gerekir. İşaret olmadan bu durum ilk kurulumdan ayırt edilemez.
-- **Bilinen sınır, iOS:** `diary` klasörü ve kasanın kurulum işareti birlikte kaybolursa `KeyVault.prepare` kasayı önceki kurulumdan kalma sayar, siler ve yenisini kurar. Uygulama PIN'siz ve boş açılır. Kasa bunu yeniden kurulumdan ayırt edemez, bu yüzden davranış değişmedi (`docs/key-vault.md`, iOS ilk açılış).
-- **Karar bekliyor:** aynı kayıpta `settings/diaries_made` duruyorsa durum ayırt edilebilir. Uygulama silinince o da silinir, yani varlığı yeniden kurulum olmadığını gösterir. Yokluğu bir şey göstermez. Oturum, kasa varken bu işareti de `appDataExists` sayarsa kasa kalır, PIN sorulur, sonra `damaged` hatası gelir. Kasa yokken saymamalıdır: işaret başka bir telefondan gelmişse açılış kalıcı olarak `missing` verirdi. Günlük geri gelmez, bu yüzden kurtarma yolu kararıyla birlikte ele alınmalıdır.
-- **Karar bekliyor:** kaybolan günlük için kurtarma yolu. Bugün yalnızca hata ve yeniden deneme vardır. "Baştan başla" seçeneği ekran görevinin işidir.
+- **Bilinen sınır, iOS:** `diary` klasörü, `diaries_made` ve kasanın kurulum işareti birlikte kaybolursa `KeyVault.prepare` kasayı önceki kurulumdan kalma sayar, siler ve yenisini kurar. Uygulama PIN'siz ve boş açılır. Kasa bunu yeniden kurulumdan ayırt edemez (`docs/key-vault.md`, iOS ilk açılış).
+- `diaries_made` duruyorsa ayırt edilir: uygulama silinince o da silinir, yani kasanın yanında varlığı yeniden kurulum olmadığını gösterir. Oturum o zaman `appDataExists` değerini `true` verir. Kasa ve PIN kalır, sonra `damaged` gelir ve baştan başlanır. Kasa yokken işaret sayılmaz: başka bir telefondan gelmiş olabilir ve açılış kalıcı olarak `missing` verirdi.
 - `appDataExists`: `diary` klasöründe herhangi bir şey varsa `true`. Klasör listelenerek bakılır, çünkü `existsSync` okuma hatasında da "yok" der ve iOS'ta kasa silinebilirdi. Listeleme hatası açılışı durdurur.
 - İkinci günlük konu seçilmemiş varsayılan etiketlerle kurulur. Asıl günlüğün konuları kopyalanmaz, bu bilgi sızdırırdı. Karşılama da gösterilmez, PIN'den hemen sonra gelen karşılama ikinci günlüğü belli ederdi.
 
@@ -84,8 +84,44 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 - Asıl günlükte iki günlük de silinir. Onay ekranındaki sayılar yalnızca açık günlüğü sayar. İki günlüğün toplamı ya da ikinci günlükten söz eden bir metin gösterilmez.
 - Kilit süresi ve yetki kalır. Hatırlatma iki günlükte de kapanır, bekleyen bildirim kalmaz (`docs/notifications.md`).
 - Silme `erasing` dosyasına yazılınca kesinleşir. Uygulama yarıda kapanırsa sonraki açılış dosyaları siler ve bildirimleri iptal eder, ilgili günlük açılınca boş hâli kurulur.
-- `erasing` içeriği tanınmıyorsa (boş dosya dahil) açılış `damaged` hatası verir. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Kurtarma yolu, kaybolan günlükle aynı karara bağlıdır.
+- `erasing` içeriği tanınmıyorsa (boş dosya ve metin olmayan baytlar dahil) uygulama kilitli başlar ve her PIN `damaged` verir. PIN yoksa açılış `SessionFailed(damaged)` olur. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Çıkış yolu: Baştan başlama.
 - Önce `n.key`, sonra adı `n.db` ile başlayan her dosya (`-journal`, `-wal`, `-shm`) silinir.
+
+## Baştan başlama
+
+**Karar (23 Aralık 2026):** kaybolan ya da bozulan günlüğün yerine, kullanıcı onaylayınca boş günlük kurulur.
+
+`LockControls.startOver([pin])`. PIN kilit ekranındaki gibi sınanır ve aynı sayaca yazılır. PIN kurulu değilse `pin` verilmez. PIN kuruluyken verilmezse hiçbir şey olmaz. Biyometri yetmez. Ekran bu yolu yalnızca `damaged` için gösterir ve önce onay ister.
+
+| Durum | Sonuç | Sonraki durum |
+| --- | --- | --- |
+| Kilitli, günlük bozuk ya da kayıp, PIN doğru | `UnlockDone` | `SessionOpen`, `afterErasing: true` |
+| `SessionFailed(damaged)`, PIN yok | `UnlockDone` | `SessionOpen`, `afterErasing: true` |
+| Günlük açılıyor (sağlam ya da arada geri gelmiş) | `UnlockDone`, dosyaya dokunulmaz | `SessionOpen`, `afterErasing: false` |
+| PIN yanlış, bekleme sürüyor | `UnlockWrongPin`, `UnlockMustWait` | Değişmez |
+| `newerVersion`, `storage`, `deviceLocked` | `UnlockFailed`, dosyaya dokunulmaz | Aynı, `SessionFailed` ise yeni nedenle |
+| Kasanın kendisi bozuk | `UnlockFailed(damaged)`, dosyaya dokunulmaz | Değişmez |
+| Günlük zaten açık, silme sürüyor, arada kilitlendi | `UnlockInterrupted` | Değişmez |
+
+Hangi kayıpta ne olur:
+
+| `diaries_made` | `n.db` | `n.key` | PIN'in yanıtı |
+| --- | --- | --- | --- |
+| Var | Yok ya da boş | Herhangi | `damaged` |
+| Herhangi | Var | Yok ya da bozuk | `damaged` |
+| Herhangi | Bozuk | Herhangi | `damaged` |
+| Yok | Yok ya da boş | Herhangi | Sessizce boş günlük, yukarıdaki bilinen sınır |
+
+- Silme kararı önceki hatadan değil, o anda yeniden yapılan açma denemesinin `damaged` sonucundan doğar. Açılan günlük hiçbir yoldan silinmez.
+- Bozuk sayılanlar: SQLite'ın veritabanı saymadığı (`SQLITE_NOTADB`) ya da bozuk bulduğu (`SQLITE_CORRUPT`, örneğin kesilmiş) dosya ve açılmayan `n.key`.
+- Sıra silmeyle aynıdır: `erasing` işareti yalnızca bu yuvayla yazılır, `n.key`, sonra `n.db*` silinir, yenileri kurulur, işaret kalkar. İşaretten önce duran uygulama eski `damaged` hâline, sonra duran boş günlüğe döner.
+- Öteki günlüğün dosyalarına, kasadaki anahtarlara, hatırlatmaya ve kilit süresine dokunulmaz. Dosyalar ikisi için de kaybolduysa her PIN kendi günlüğünü kurar.
+- Bozuk dosya kenarda saklanmaz, orada sağlık verisi kalırdı.
+- Karşılama açılmaz. İkinci günlükte PIN'den hemen sonra gelen karşılama onu belli ederdi, iki günlük aynı davranmalıdır.
+- **Tanınmayan `erasing`:** karar verilmiş silme tamamlanır. Hangi PIN ile başlanırsa başlansın iki günlük de boşaltılır ve hatırlatma kapanır. İkinci günlükten yalnızca o günlük silinmek istenmişse asıl günlük de gider. İşaretten bunu öğrenmek mümkün değildir. Asıl günlüğün yeni dosyası, anahtarı ikinci günlükte olmadığı için ilk açılışında kurulur, `erasing` o zamana kadar kalır.
+- **Bilinen sınır:** ilk sayfası sağlam, sonraki sayfaları bozuk dosya açılır ve okurken hata verir. Baştan başlama buna dokunmaz, `Tüm verileri sil` çalışır.
+- **Bilinen sınır:** kasa bozuk ya da kayıpsa (`damaged`, `keyMissing`) çıkış yolu yoktur. PIN sınanamaz.
+- `n.key` biçimi değişirse yeni sürüm numarası `damaged` değil `newerVersion` vermelidir. Yoksa eski uygulama sağlam günlüğü silmeyi önerir.
 
 ## Silmede anahtar
 
