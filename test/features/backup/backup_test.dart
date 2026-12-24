@@ -158,8 +158,8 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(fields.first.text, goodPassword);
       app.session.lock();
-      // Nothing is drawn now.
-      await tester.pump(const Duration(seconds: 6));
+      // The listener or the end of the screen clears them, whichever is first.
+      await tester.binding.delayed(const Duration(seconds: 1));
       expect([for (final field in fields) field.text], ['', '']);
       await lifecycle(tester, _toFront);
       await tester.pumpAndSettle();
