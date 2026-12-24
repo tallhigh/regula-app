@@ -42,6 +42,8 @@ enum AppShell {
   /// The first time counts until Dart has asked for it.
   static func enteredBackground() { leftAt = leftAt ?? now() }
 
+  static var isCovered: Bool { cover != nil }
+
   /// A plain window in the background color above everything the app shows,
   /// system alerts and sheets included. The same in every diary, no text.
   static func showCover(in scene: UIScene) {

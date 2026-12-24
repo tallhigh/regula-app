@@ -1,5 +1,6 @@
 package com.softxware.regula
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -27,11 +28,20 @@ class MainActivity : FlutterActivity() {
         KeyVaultStore.register(this, flutterEngine.dartExecutor.binaryMessenger)
         AppShell.register(this, flutterEngine.dartExecutor.binaryMessenger)
         LocalNotifications.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        FileExchange.register(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         LocalNotifications.release()
+        FileExchange.close()
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    @Deprecated("The replacement needs a package that the app does not have.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!FileExchange.onAnswer(this, requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onRequestPermissionsResult(

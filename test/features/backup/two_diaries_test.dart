@@ -1,16 +1,22 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/app.dart';
+import 'package:regula/app/file_upkeep.dart';
 import 'package:regula/app/router.dart';
 import 'package:regula/app/routes.dart';
 import 'package:regula/data/regula_database.dart';
+import 'package:regula/domain/entitlement.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/domain/reminder_schedule.dart';
 import 'package:regula/services/backup/backup_service.dart';
 import 'package:regula/services/file_exchange.dart';
 import 'package:regula/services/notifications/notification_channel.dart';
 import 'package:regula/services/notifications/reminders.dart';
+import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_button.dart';
@@ -18,8 +24,9 @@ import 'package:regula/ui/components/regula_button.dart';
 import '../../services/backup/support.dart';
 import '../../services/key_vault/support.dart' show pin;
 import '../../services/session/support.dart';
-import '../lock/support.dart' show textsOn;
+import '../lock/support.dart' show lifecycle, textsOn;
 import '../onboarding/support.dart' show today, tr;
+import '../patterns/support.dart' show FixedEntitlement;
 import 'support.dart';
 
 /// Rule 7: with the real session, vault and files.
@@ -40,7 +47,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  Future<void> start(WidgetTester tester) async {
+  Future<void> start(WidgetTester tester, {FileExchange? files}) async {
     phone = TestPhone();
     exchange = FakeExchange();
     await tester.runAsync(() async {
@@ -54,14 +61,19 @@ void main() {
       overrides: [
         sessionDeviceProvider.overrideWithValue(phone.device),
         notificationChannelProvider.overrideWithValue(phone.notifications),
+        // The store is asked on every return and would keep a timer.
+        entitlementProvider.overrideWith(
+          () => FixedEntitlement(Entitlement.free),
+        ),
         localNowProvider.overrideWithValue(
           () => LocalMoment(today, const ClockTime(9, 0)),
         ),
-        fileExchangeProvider.overrideWithValue(exchange),
+        fileExchangeProvider.overrideWithValue(files ?? exchange),
         backupLoaderProvider.overrideWithValue(fastService),
       ],
     );
     addTearDown(container.dispose);
+    closeFilesWithDiary(container);
     await tester.runAsync(() async {
       container.read(sessionProvider);
       while (container.read(sessionProvider) is SessionStarting) {
@@ -153,6 +165,91 @@ void main() {
     for (final word in ['sahte', 'ikinci', 'gerçek', 'başka günlük']) {
       expect(words, isNot(contains(word)));
     }
+  });
+
+  group('what is open at a lock never reaches the other diary:', () {
+    late List<(String, Completer<Object?>)> calls;
+
+    /// The real bridge. Its other side answers when the test says so.
+    Future<void> startWithPhone(WidgetTester tester) async {
+      calls = [];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = MethodChannel('regula/files');
+      messenger.setMockMethodCallHandler(channel, (call) {
+        final answer = Completer<Object?>();
+        calls.add((call.method, answer));
+        return answer.future;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await start(tester, files: PlatformFileExchange());
+    }
+
+    /// Locks in the background, where no frame is drawn, and looks at what the
+    /// phone was told before the app comes back.
+    Future<void> lockAway(WidgetTester tester) async {
+      await lifecycle(tester, const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      container.read(lockControlsProvider).lock();
+      await tester.binding.delayed(const Duration(seconds: 1));
+      expect(calls.last.$1, 'close');
+      await lifecycle(tester, const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+    }
+
+    testWidgets('a chosen file', (tester) async {
+      await startWithPhone(tester);
+      final file = await backupOf(tester, [DayLog(day: day, pain: 1)]);
+      Object answer(String name) => {'name': name, 'bytes': file.bytes};
+      await unlock(tester, ownPin);
+      await open(tester, AppRoute.restore);
+      await tapText(tester, tr.restorePick);
+      expect([for (final (method, _) in calls) method], ['pick']);
+      await lockAway(tester);
+
+      await unlock(tester, otherPin);
+      await open(tester, AppRoute.restore);
+      final before = textsOn(tester);
+      calls.first.$2.complete(answer('first.regula'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(textsOn(tester), before);
+
+      // The answer of the first call is not taken for the one of the second.
+      await tapText(tester, tr.restorePick);
+      expect(calls.last.$1, 'pick');
+      expect(textsOn(tester), before);
+      calls.last.$2.complete(answer('second.regula'));
+      await waitFor(tester, passwordFields);
+      expect(textsOn(tester).join(), contains('second.regula'));
+      expect(textsOn(tester).join(), isNot(contains('first.regula')));
+    });
+
+    testWidgets('a file on its way out', (tester) async {
+      await startWithPhone(tester);
+      await unlock(tester, ownPin);
+      await open(tester, AppRoute.csvExport);
+      await tapText(tester, tr.csvCreate);
+      await tapText(tester, tr.csvConfirm);
+      final watch = Stopwatch()..start();
+      while (calls.isEmpty && watch.elapsed.inSeconds < 20) {
+        await io(tester, () async {});
+      }
+      expect(calls.single.$1, 'handOver');
+      await lockAway(tester);
+
+      await unlock(tester, otherPin);
+      await open(tester, AppRoute.csvExport);
+      final before = textsOn(tester);
+      calls.first.$2.complete('done');
+      await tester.pump(const Duration(seconds: 1));
+      expect(textsOn(tester), before);
+      expect(find.text(tr.csvDone), findsNothing);
+    });
   });
 
   testWidgets('a lock in the middle of writing: all of it or nothing', (

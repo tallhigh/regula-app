@@ -1,5 +1,8 @@
-import 'dart:typed_data';
+import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// How a file left the app.
@@ -53,9 +56,14 @@ abstract interface class FileExchange {
 
   /// Lets the user choose one file. Its size is checked before it is read.
   Future<FilePick> pick({required int maxBytes});
+
+  /// The diary was closed: takes an open menu away and drops every copy. The
+  /// open call answers that it was cancelled, and what the phone still sends
+  /// for it reaches nobody.
+  void close();
 }
 
-/// Until the part in Swift and Kotlin is there.
+/// Where there is no part in Swift or Kotlin: tests and computers.
 class NoFileExchange implements FileExchange {
   const NoFileExchange();
 
@@ -68,8 +76,93 @@ class NoFileExchange implements FileExchange {
 
   @override
   Future<FilePick> pick({required int maxBytes}) async => const PickFailed();
+
+  @override
+  void close() {}
 }
 
 final fileExchangeProvider = Provider<FileExchange>(
-  (ref) => const NoFileExchange(),
+  (ref) => Platform.isIOS || Platform.isAndroid
+      ? PlatformFileExchange()
+      : const NoFileExchange(),
 );
+
+/// `ios/Runner/FileExchange.swift` and `FileExchange.kt`.
+///
+/// One call at a time. A new one closes the one before.
+class PlatformFileExchange implements FileExchange {
+  static const _channel = MethodChannel('regula/files');
+
+  /// Answers the open call as cancelled. Null if there is none.
+  void Function()? _cancel;
+
+  @override
+  bool get isAvailable => true;
+
+  // The channel encodes the arguments during the call, before anything waits.
+  // That is the copy of [bytes].
+  @override
+  Future<FileHandover> handOver(String name, Uint8List bytes) => _ask(
+    'handOver',
+    {'name': name, 'bytes': bytes},
+    (answer) => FileHandover.values.byName(answer! as String),
+    cancelled: FileHandover.cancelled,
+    failed: FileHandover.failed,
+  );
+
+  @override
+  Future<FilePick> pick({required int maxBytes}) => _ask(
+    'pick',
+    maxBytes,
+    (answer) => switch (answer) {
+      {'name': final String name, 'bytes': final Uint8List bytes} =>
+        bytes.length > maxBytes
+            ? const PickTooLarge()
+            : PickedFile(name, bytes),
+      'tooLarge' => const PickTooLarge(),
+      'cancelled' => const PickCancelled(),
+      _ => const PickFailed(),
+    },
+    cancelled: const PickCancelled(),
+    failed: const PickFailed(),
+  );
+
+  Future<T> _ask<T>(
+    String method,
+    Object arguments,
+    T Function(Object? answer) read, {
+    required T cancelled,
+    required T failed,
+  }) {
+    close();
+    // Null until the engine has told it. The phone looks for itself too.
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) {
+      return Future.value(failed);
+    }
+    final open = Completer<T>();
+    void answer(T value) {
+      if (open.isCompleted) return;
+      _cancel = null;
+      open.complete(value);
+    }
+
+    _cancel = () => answer(cancelled);
+    unawaited(
+      _channel
+          .invokeMethod<Object?>(method, arguments)
+          .then(read)
+          .then(answer, onError: (Object _) => answer(failed)),
+    );
+    return open.future;
+  }
+
+  @override
+  void close() {
+    final cancel = _cancel;
+    if (cancel == null) return;
+    cancel();
+    // Nobody waits for it, and there is nothing to do if it fails.
+    _channel.invokeMethod<void>('close').ignore();
+  }
+}

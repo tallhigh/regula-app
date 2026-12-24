@@ -47,6 +47,7 @@ class FakeExchange implements FileExchange {
   /// The very lists of the app.
   final given = <Uint8List>[];
   int picks = 0;
+  int closed = 0;
   int? maxBytes;
 
   @override
@@ -62,6 +63,9 @@ class FakeExchange implements FileExchange {
     this.maxBytes = maxBytes;
     return pickAnswer;
   }
+
+  @override
+  void close() => closed++;
 }
 
 /// Fails as told and does nothing else.
