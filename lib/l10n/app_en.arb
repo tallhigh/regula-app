@@ -1862,5 +1862,232 @@
   "patternsMood": "mood",
   "@patternsMood": {
     "description": "In patternsFound."
+  },
+  "logCycleDay": "Cycle day {day}",
+  "@logCycleDay": {
+    "description": "Below the date at the top of the daily record.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "logPreviousDay": "Previous day",
+  "@logPreviousDay": {
+    "description": "Screen reader name of an arrow."
+  },
+  "logNextDay": "Next day",
+  "@logNextDay": {
+    "description": "Screen reader name of an arrow."
+  },
+  "logSymptoms": "Symptoms",
+  "@logSymptoms": {
+    "description": "Card heading in the daily record."
+  },
+  "logSeverityHint": "Each tap makes it stronger: mild, moderate, strong.",
+  "@logSeverityHint": {
+    "description": "Below the symptoms. The words are severityMild, severityModerate and severityStrong."
+  },
+  "logNoSymptoms": "No symptoms",
+  "@logNoSymptoms": {
+    "description": "Switch. The user says that the day had no symptoms."
+  },
+  "logNoSymptomsTitle": "Remove the symptoms?",
+  "@logNoSymptomsTitle": {
+    "description": "Question after logNoSymptoms on a day that has symptoms."
+  },
+  "logNoSymptomsBody": "These symptoms are removed from this day: {labels}.",
+  "@logNoSymptomsBody": {
+    "description": "Below logNoSymptomsTitle.",
+    "placeholders": {
+      "labels": {
+        "type": "String",
+        "example": "Cramps, Fatigue"
+      }
+    }
+  },
+  "logNoSymptomsYes": "Remove symptoms",
+  "@logNoSymptomsYes": {
+    "description": "Answer to logNoSymptomsTitle."
+  },
+  "logSleep": "Sleep",
+  "@logSleep": {
+    "description": "Card heading in the daily record."
+  },
+  "logSleepToday": "How long you slept last night, until this morning.",
+  "@logSleepToday": {
+    "description": "Below the sleep of today."
+  },
+  "logSleepPast": "The night that ended that morning.",
+  "@logSleepPast": {
+    "description": "Below the sleep of an earlier day."
+  },
+  "logSleepClear": "Remove sleep record",
+  "@logSleepClear": {
+    "description": "Makes the sleep not recorded, which differs from zero."
+  },
+  "logMedicationNotYet": "Not taken yet",
+  "@logMedicationNotYet": {
+    "description": "Below a medication without a record today. No reminder to take it."
+  },
+  "logMedicationTaken": "taken",
+  "@logMedicationTaken": {
+    "description": "Screen reader name of the check mark beside a medication."
+  },
+  "logMedicationNoTime": "No time recorded",
+  "@logMedicationNoTime": {
+    "description": "In place of the time a medication was taken."
+  },
+  "logMedicationAdd": "Add medication or supplement",
+  "@logMedicationAdd": {
+    "description": "Button. Opens the fields for a new one."
+  },
+  "logMedicationName": "Name",
+  "@logMedicationName": {
+    "description": "Field for the name of a medication or supplement."
+  },
+  "logMedicationNameMissing": "Write its name first.",
+  "@logMedicationNameMissing": {
+    "description": "Below logMedicationName."
+  },
+  "logMedicationDose": "Dose (optional)",
+  "@logMedicationDose": {
+    "description": "Field for the dose, in the words of the user. Never suggest a dose."
+  },
+  "logMedicationTime": "Time taken",
+  "@logMedicationTime": {
+    "description": "Field that opens a clock."
+  },
+  "logMedicationKind": "Type",
+  "@logMedicationKind": {
+    "description": "Screen reader name of the choice between logMedicationKindMedication and logMedicationKindSupplement."
+  },
+  "logMedicationKindMedication": "Medication",
+  "@logMedicationKindMedication": {
+    "description": "See logMedicationKind."
+  },
+  "logMedicationKindSupplement": "Supplement",
+  "@logMedicationKindSupplement": {
+    "description": "See logMedicationKind."
+  },
+  "logMedicationEarlier": "What you wrote before",
+  "@logMedicationEarlier": {
+    "description": "Heading above earlier medications that fill the fields."
+  },
+  "logMedicationToList": "Add to list",
+  "@logMedicationToList": {
+    "description": "Button below the fields for a medication."
+  },
+  "logMedicationChangeTime": "Change time",
+  "@logMedicationChangeTime": {
+    "description": "Answer after a tap on a recorded medication."
+  },
+  "logMedicationRemove": "Remove this record",
+  "@logMedicationRemove": {
+    "description": "Answer after a tap on a recorded medication."
+  },
+  "logNote": "Note",
+  "@logNote": {
+    "description": "Heading and field in the daily record."
+  },
+  "logNoteHint": "Did anything affect today?",
+  "@logNoteHint": {
+    "description": "In the empty note of today."
+  },
+  "logNoteHintPast": "Did anything affect that day?",
+  "@logNoteHintPast": {
+    "description": "In the empty note of an earlier day."
+  },
+  "logLeaveTitle": "Save the changes?",
+  "@logLeaveTitle": {
+    "description": "Question before the daily record closes."
+  },
+  "logLeaveBody": "If you do not save, your changes to this day are deleted.",
+  "@logLeaveBody": {
+    "description": "Below logLeaveTitle."
+  },
+  "logLeaveDiscard": "Leave without saving",
+  "@logLeaveDiscard": {
+    "description": "Answer to logLeaveTitle."
+  },
+  "logLeaveStay": "Keep editing",
+  "@logLeaveStay": {
+    "description": "Closes logLeaveTitle."
+  },
+  "logDraftBack": "Your unsaved changes are back.",
+  "@logDraftBack": {
+    "description": "After the app was locked or closed during the daily record."
+  },
+  "logDraftDiscard": "Delete changes",
+  "@logDraftDiscard": {
+    "description": "Button beside logDraftBack."
+  },
+  "logDayOverTitle": "A new day has started",
+  "@logDayOverTitle": {
+    "description": "Question when midnight passed before saving."
+  },
+  "logDayOverBody": "This record is for {date}. Save it to that day?",
+  "@logDayOverBody": {
+    "description": "Below logDayOverTitle.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "December 22"
+      }
+    }
+  },
+  "logDayOverYes": "Save to that day",
+  "@logDayOverYes": {
+    "description": "Answer to logDayOverTitle."
+  },
+  "logInBetweenTitle": "Are these days a period?",
+  "@logInBetweenTitle": {
+    "description": "Question after bleeding between periods on several days in a row."
+  },
+  "logInBetweenBody": "Days in a row with bleeding between periods: {dates}. If you save them as a period, their levels stay.",
+  "@logInBetweenBody": {
+    "description": "Below logInBetweenTitle. The other answer is todayNewPeriodNo.",
+    "placeholders": {
+      "dates": {
+        "type": "String",
+        "example": "December 21-22"
+      }
+    }
+  },
+  "logInBetweenYes": "Yes, save as a period",
+  "@logInBetweenYes": {
+    "description": "Answer to logInBetweenTitle."
+  },
+  "logTimeHour": "Hour",
+  "@logTimeHour": {
+    "description": "Beside the buttons that change the hour."
+  },
+  "logTimeMinute": "Minute",
+  "@logTimeMinute": {
+    "description": "Beside the buttons that change the minute."
+  },
+  "logTimeLess": "{unit}: less",
+  "@logTimeLess": {
+    "description": "Screen reader name of a minus button. unit is logTimeHour or logTimeMinute.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "Hour"
+      }
+    }
+  },
+  "logTimeMore": "{unit}: more",
+  "@logTimeMore": {
+    "description": "Screen reader name of a plus button. unit is logTimeHour or logTimeMinute.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "Hour"
+      }
+    }
+  },
+  "logTimeNone": "Leave out the time",
+  "@logTimeNone": {
+    "description": "The time a medication was taken stays not recorded."
   }
 }
