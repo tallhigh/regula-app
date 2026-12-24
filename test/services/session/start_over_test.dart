@@ -21,6 +21,10 @@ void main() {
     'a lost database': (p, s) => p.database(s).deleteSync(),
     'an empty database': (p, s) => p.database(s).writeAsBytesSync([]),
     'a database of one byte': (p, s) => p.database(s).writeAsBytesSync([83]),
+    for (final length in [2, 15, 16, 17])
+      'a database of $length bytes': (p, s) => p
+          .database(s)
+          .writeAsBytesSync(p.database(s).readAsBytesSync().sublist(0, length)),
     'a broken database': (p, s) =>
         p.database(s).writeAsStringSync('not a database ' * 400),
     'a changed database': (p, s) => _flip(p.database(s), 50),
@@ -31,6 +35,7 @@ void main() {
     'a lost key': (p, s) => p.sealedKey(s).deleteSync(),
     'an empty key': (p, s) => p.sealedKey(s).writeAsBytesSync([]),
     'a broken key': (p, s) => _flip(p.sealedKey(s), 40),
+    'a key of version 0': (p, s) => _setVersion(p.sealedKey(s), 0),
     'a lost pair': (p, s) {
       p.database(s).deleteSync();
       p.sealedKey(s).deleteSync();
@@ -280,6 +285,129 @@ void main() {
     });
   });
 
+  test('a key of a newer version is not damaged, its diary stays', () async {
+    final (app, slots) = await filled();
+    for (final MapEntry(key: digits, value: slot) in slots.entries) {
+      final file = phone.sealedKey(slot);
+      final old = file.readAsBytesSync();
+      for (final length in [1, old.length, 120]) {
+        file.writeAsBytesSync(Uint8List(length)..[0] = 2);
+        final before = _files(phone);
+        expect(await _problem(app, digits), SessionProblem.newerVersion);
+        final answer = await app.session.startOver(pin(digits));
+        expect((answer as UnlockFailed).problem, SessionProblem.newerVersion);
+        expect(_files(phone), before);
+      }
+      file.writeAsBytesSync(old);
+    }
+  });
+
+  // A link into a closed folder: it is listed, but `stat` fails, and
+  // `existsSync` answers "no".
+  test('a file whose state cannot be read is not a lost one', () async {
+    final (app, slots) = await filled();
+    final hidden = Directory('${phone.root.path}/hidden')..createSync();
+    void close(String mode) => Process.runSync('chmod', [mode, hidden.path]);
+    addTearDown(() => close('700'));
+    for (final MapEntry(key: digits, value: slot) in slots.entries) {
+      for (final (path, content) in [
+        ('diary/$slot.db', null),
+        ('diary/$slot.key', null),
+        ('diary/erasing', '$slot'),
+        ('settings/diaries_made', ''),
+      ]) {
+        final file = File('${phone.root.path}/$path');
+        final lost = phone.database(slot);
+        final sound = lost.readAsBytesSync();
+        if (content != null) file.writeAsStringSync(content);
+        final target = file.renameSync('${hidden.path}/file').path;
+        Link(file.path).createSync(target);
+        // Only then the mark of the files is asked for.
+        if (path.startsWith('settings')) lost.deleteSync();
+        close('000');
+        expect(file.existsSync(), isFalse);
+        final names = phone.diaryFiles;
+
+        // The name alone is the mark. It is there, so the diary is lost and
+        // not made again in silence.
+        final made = path.startsWith('settings');
+        expect(
+          await _problem(app, digits),
+          made ? SessionProblem.damaged : SessionProblem.storage,
+          reason: path,
+        );
+        if (!made) {
+          final answer = await app.session.startOver(pin(digits));
+          expect(
+            (answer as UnlockFailed).problem,
+            SessionProblem.storage,
+            reason: path,
+          );
+        }
+        expect(phone.diaryFiles, names, reason: path);
+        expect(FileSystemEntity.isLinkSync(file.path), isTrue, reason: path);
+
+        close('700');
+        Link(file.path).deleteSync();
+        File(target).renameSync(file.path);
+        if (path == 'diary/erasing') file.deleteSync();
+        if (!lost.existsSync()) lost.writeAsBytesSync(sound);
+        expect('${await dump(await app.unlock(digits))}', contains('secret'));
+        app.session.lock();
+        await _settled();
+      }
+    }
+  });
+
+  test('the PIN is zeroed however it ends', () async {
+    final (app, slots) = await filled();
+    Future<void> expectZeroed(
+      String digits,
+      TypeMatcher<UnlockAttempt> answer,
+    ) async {
+      final typed = pin(digits);
+      expect(await app.session.startOver(typed), answer);
+      expect(typed, everyElement(0), reason: '$answer');
+    }
+
+    for (final digits in slots.keys) {
+      await app.unlock(digits);
+      await expectZeroed(digits, isA<UnlockInterrupted>());
+      app.session.lock();
+      // Locked again while it still waits for its turn.
+      final typed = pin(digits);
+      final answer = app.session.startOver(typed);
+      app.session.lock();
+      expect(await answer, isA<UnlockInterrupted>());
+      expect(typed, everyElement(0));
+    }
+    phone.store.damagedItem = 'vault';
+    await expectZeroed(ownPin, isA<UnlockFailed>());
+    phone.store.damagedItem = null;
+    for (var i = 0; i < 5; i++) {
+      await expectZeroed('000000', isA<UnlockWrongPin>());
+    }
+    await expectZeroed(ownPin, isA<UnlockMustWait>());
+  });
+
+  test('a failed erasure can be "damaged" while a PIN is set', () async {
+    for (final digits in [ownPin, otherPin]) {
+      phone = TestPhone();
+      final (app, _) = await filled();
+      await app.unlock(digits);
+      phone.whileOpening = () => throw SessionProblem.damaged;
+      expect(await app.session.eraseData(), isFalse);
+      phone.whileOpening = null;
+      expect((app.state as SessionFailed).problem, SessionProblem.damaged);
+      expect(await app.session.startOver(), isA<UnlockInterrupted>());
+      expect(app.state, isA<SessionFailed>());
+      await app.session.retry();
+      expect(app.state, isA<SessionLocked>());
+      final text = '${await dump(await app.unlock(digits))}';
+      expect(text, isNot(contains('secret')));
+    }
+  });
+
   test('a damaged diary stays without the right PIN', () async {
     final (app, slots) = await filled();
     _flip(phone.database(slots[ownPin]!), 50);
@@ -460,14 +588,28 @@ void main() {
         final (app, _) = await filled();
         app.container.dispose();
         File('${phone.root.path}/diary/erasing').writeAsStringSync('?');
+        final old = TestPhone.stopped(phone);
         final states = <TestPhone>[];
         final next = await phone.launch();
         phone
           ..whileOpening = (() => states.add(TestPhone.stopped(phone)))
           ..whenOpened = (_) async => states.add(TestPhone.stopped(phone));
         expect(await next.session.startOver(pin(digits)), isA<UnlockDone>());
-        expect(states, hasLength(digits == ownPin ? 4 : 2));
-        for (final state in states) {
+        // First a look at each diary the PIN can open, then the new files.
+        final undecided = [
+          for (final state in states)
+            if (DiaryFiles(state.root).erasingUnknown) state,
+        ];
+        expect(undecided, hasLength(digits == ownPin ? 4 : 2));
+        expect(states, hasLength(2 * undecided.length));
+        for (final state in undecided) {
+          for (final file in bothDiaries) {
+            expect(state.bytes(file), old.bytes(file), reason: file);
+          }
+          final again = await state.launch();
+          expect(await _problem(again, digits), SessionProblem.damaged);
+        }
+        for (final state in states.skip(undecided.length)) {
           // Decided, and the mark stays until every new file is ready.
           expect(DiaryFiles(state.root).erasing, isNotEmpty);
           final again = await state.launch();
@@ -552,6 +694,129 @@ void main() {
       expect(await next.session.startOver(), isA<UnlockDone>());
       expect('${await dump(next.diary)}', isNot(contains('secret')));
       expect(phone.diaryFiles, bothDiaries);
+    });
+  });
+
+  group('next to a newer version', () {
+    late Map<String, int> slots;
+    late TestPhone sound;
+    setUp(() async {
+      final (app, found) = await filled();
+      slots = found;
+      app.container.dispose();
+      sound = TestPhone.stopped(phone);
+    });
+
+    void mark(String text) =>
+        File('${phone.root.path}/diary/erasing').writeAsStringSync(text);
+
+    Future<void> setUserVersion(String digits) async {
+      final app = await phone.launch();
+      final diary = await app.unlock(digits);
+      await diary.customStatement('PRAGMA user_version = 99');
+      app.session.lock();
+      await _settled();
+      app.container.dispose();
+    }
+
+    Future<void> expectRefused(String digits, String reason) async {
+      final before = _files(phone);
+      final app = await phone.launch();
+      final answer = await app.session.startOver(pin(digits));
+      expect(
+        (answer as UnlockFailed).problem,
+        SessionProblem.newerVersion,
+        reason: reason,
+      );
+      expect(app.state, isA<SessionLocked>());
+      await _settled();
+      expect(_files(phone), before, reason: reason);
+      expect(phone.notifications.clears, 0);
+      app.container.dispose();
+    }
+
+    test('its mark deletes nothing', () async {
+      for (final text in ['v', 'v2 01r', 'v01']) {
+        for (final digits in slots.keys) {
+          phone = TestPhone.stopped(sound);
+          mark(text);
+          final app = await phone.launch();
+          expect(app.state, isA<SessionLocked>());
+          expect(await _problem(app, digits), SessionProblem.newerVersion);
+          app.container.dispose();
+          await expectRefused(digits, text);
+        }
+      }
+    });
+
+    test('its mark without a PIN', () async {
+      phone = TestPhone();
+      (await phone.launch()).container.dispose();
+      await _settled();
+      mark('v2');
+      final before = _files(phone);
+      final app = await phone.launch();
+      expect((app.state as SessionFailed).problem, SessionProblem.newerVersion);
+      expect(await app.session.startOver(), isA<UnlockInterrupted>());
+      expect(_files(phone), before);
+    });
+
+    test('an unknown mark deletes no key of it, from either PIN', () async {
+      for (final digits in slots.keys) {
+        for (final slot in [0, 1]) {
+          phone = TestPhone.stopped(sound);
+          _setVersion(phone.sealedKey(slot), 2);
+          mark('?');
+          await expectRefused(digits, 'slot $slot');
+        }
+      }
+    });
+
+    test('an unknown mark deletes no diary of it that can be read', () async {
+      for (final (newer, digits) in [
+        (ownPin, ownPin),
+        (otherPin, otherPin),
+        // The first diary holds the key of the other one.
+        (otherPin, ownPin),
+      ]) {
+        phone = TestPhone.stopped(sound);
+        await setUserVersion(newer);
+        mark('?');
+        await expectRefused(digits, '$newer, $digits');
+      }
+    });
+
+    // The limit that `docs/session.md` names.
+    test('the other diary cannot read the version of the first', () async {
+      await setUserVersion(ownPin);
+      mark('?');
+      final app = await phone.launch();
+      expect(await app.session.startOver(pin(otherPin)), isA<UnlockDone>());
+      app.session.lock();
+      final own = await dump(await app.unlock(ownPin));
+      expect('$own', isNot(contains('secret')));
+    });
+
+    test('an unknown mark waits for a file that cannot be read now', () async {
+      for (final MapEntry(key: digits, value: slot) in slots.entries) {
+        for (final file in ['$slot.db', '$slot.key', '${1 - slot}.key']) {
+          phone = TestPhone.stopped(sound);
+          mark('?');
+          final before = _files(phone);
+          final app = await phone.launch();
+          final path = '${phone.root.path}/diary/$file';
+          Process.runSync('chmod', ['000', path]);
+          final answer = await app.session.startOver(pin(digits));
+          Process.runSync('chmod', ['600', path]);
+          expect(
+            (answer as UnlockFailed).problem,
+            SessionProblem.storage,
+            reason: file,
+          );
+          expect(_files(phone), before, reason: file);
+          app.container.dispose();
+        }
+      }
     });
   });
 
@@ -647,6 +912,9 @@ void _flip(File file, int at) {
   bytes[at] ^= 1;
   file.writeAsBytesSync(bytes);
 }
+
+void _setVersion(File file, int version) =>
+    file.writeAsBytesSync(file.readAsBytesSync()..[0] = version);
 
 Future<SessionProblem> _problem(RunningApp app, String digits) async =>
     (await app.session.unlockWithPin(pin(digits)) as UnlockFailed).problem;

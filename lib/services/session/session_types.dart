@@ -133,8 +133,9 @@ abstract interface class LockControls {
   /// [SessionProblem.damaged].
   ///
   /// [pin] is the PIN of that diary, zeroed here and counted like any other
-  /// try. Leave it out after [SessionFailed], where no PIN is set. If one is
-  /// set after all, nothing happens.
+  /// try. Leave it out after [SessionFailed]. A PIN can be set there too, if an
+  /// erasure has failed: the answer is then [UnlockInterrupted], nothing
+  /// happens, and [retry] leads to the lock screen.
   ///
   /// The diary is looked at once more. One that opens is not touched and simply
   /// shown: [UnlockDone] with [SessionOpen.afterErasing] false.

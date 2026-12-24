@@ -109,15 +109,15 @@ class SessionController extends Notifier<SessionState>
       final root = await _device.dataDirectory();
       final files = _files = DiaryFiles(root);
       final hasData = files.hasData();
-      // With an unknown mark every diary answers "damaged" once its PIN is
-      // known, see [startOver].
-      final unknown = files.erasingUnknown;
-      if (!unknown) files.erasing.forEach(files.delete);
+      // Otherwise every diary answers with the problem of the mark once its PIN
+      // is known, see [startOver].
+      final readable = files.canReadErasing;
+      if (readable) files.erasing.forEach(files.delete);
       if (!ref.mounted) return;
       ref.read(lockTimeoutProvider.notifier).load(root);
       ref.read(remindersProvider.notifier).load(root);
       ref.read(onboardingProvider.notifier).load(root);
-      if (!unknown && files.erasingReminders) await _clearReminders();
+      if (readable && files.erasingReminders) await _clearReminders();
       if (!ref.mounted) return;
 
       _keys = SealedKeys(await _device.loadCrypto(), files);
@@ -245,7 +245,7 @@ class SessionController extends Notifier<SessionState>
               SessionProblem.of(error) != SessionProblem.damaged) {
             rethrow;
           }
-          await _giveUp(session.diary.slot);
+          await _giveUp(session);
           diary = await _openDiary(session);
           emptied = true;
         }
@@ -268,15 +268,40 @@ class SessionController extends Notifier<SessionState>
   /// it, also if the app stops in between.
   ///
   /// If the mark of an earlier erasure is what cannot be read, that erasure is
-  /// completed, from either diary: both are emptied.
-  Future<void> _giveUp(int slot) async {
+  /// completed, from either diary: both are emptied. But the mark may be one of
+  /// a newer app version, so nothing is erased next to anything else of it.
+  Future<void> _giveUp(VaultSession session) async {
     final files = _files!;
     if (!files.erasingUnknown) {
-      return files.startErasing({slot}, reminders: false);
+      return files.startErasing({session.diary.slot}, reminders: false);
+    }
+    if (_keys!.isNewer(0) || _keys!.isNewer(1)) {
+      throw SessionProblem.newerVersion;
+    }
+    for (final key in [session.diary, ?session.otherDiary]) {
+      await _requireNoneNewer(key);
     }
     files.eraseAllForUnknown();
     await _clearReminders();
     files.erasing.forEach(files.delete);
+  }
+
+  /// Throws if a newer app version wrote the diary of [vaultKey], or if that
+  /// cannot be told now. A lost or damaged diary has nothing to tell.
+  Future<void> _requireNoneNewer(DiaryKey vaultKey) async {
+    final files = _files!;
+    final slot = vaultKey.slot;
+    if (!files.has(slot) || files.isCut(slot)) return;
+    try {
+      final key = _keys!.read(slot, vaultKey.bytes);
+      try {
+        await _close(await _device.openDiary(files.database(slot), key));
+      } finally {
+        key.clear();
+      }
+    } on Object catch (error) {
+      if (SessionProblem.of(error) != SessionProblem.damaged) rethrow;
+    }
   }
 
   Future<RegulaDatabase> _openDiary(VaultSession session) async {
@@ -318,6 +343,7 @@ class SessionController extends Notifier<SessionState>
     final bool erased;
     try {
       erased = files.erasing.contains(slot);
+      if (!erased && files.isCut(slot)) throw SessionProblem.damaged;
       final fresh = erased || !files.has(slot);
       if (!erased && fresh && files.made) throw SessionProblem.damaged;
       if (fresh) files.delete(slot);

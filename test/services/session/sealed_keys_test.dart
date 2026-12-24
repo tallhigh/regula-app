@@ -37,7 +37,14 @@ void main() {
     final record = files.key(0).readAsBytesSync();
     for (final version in [0, 2, 255]) {
       files.key(0).writeAsBytesSync([version, ...record.skip(1)]);
-      expect(() => keys.read(0, vaultKey), damaged, reason: '$version');
+      expect(
+        () => keys.read(0, vaultKey),
+        throwsA(
+          version == 0 ? SessionProblem.damaged : SessionProblem.newerVersion,
+        ),
+        reason: '$version',
+      );
+      expect(keys.isNewer(0), version != 0);
     }
     files.key(0).writeAsBytesSync(record);
     expect(keys.read(0, vaultKey).toSqlLiteral(), made);

@@ -14,6 +14,9 @@ final class DiaryFiles {
   static const _markName = 'erasing';
   static const _reminders = 'r';
 
+  /// Every later format of the mark starts with this. This one never does.
+  static const _laterFormat = 'v';
+
   late final Directory _diaries = Directory('${_root.path}/$_folder');
   late final File _mark = File('${_diaries.path}/$_markName');
 
@@ -32,6 +35,14 @@ final class DiaryFiles {
     final file = database(slot);
     return _isThere(file) && file.lengthSync() > 1;
   }
+
+  /// Whether so little of the file is left that not even the salt of its first
+  /// page is there. SQLite reports a read error for it, as for a sound file
+  /// that cannot be read now.
+  bool isCut(int slot) =>
+      has(slot) && database(slot).lengthSync() < _saltLength;
+
+  static const _saltLength = 16;
 
   bool hasKey(int slot) => _isThere(key(slot));
 
@@ -76,8 +87,12 @@ final class DiaryFiles {
     }, reminders: reminders || erasingReminders);
   }
 
-  /// Whether an erasure was decided but the mark no longer says which.
-  bool get erasingUnknown => _storedMark() == null;
+  /// Whether an erasure was decided but the mark no longer says which. Not so
+  /// for the mark of a newer app version: that one is only unknown here.
+  bool get erasingUnknown => !canReadErasing && !_isLater(_storedMark()!);
+
+  /// Whether [erasing] and [erasingReminders] can be asked.
+  bool get canReadErasing => _isKnown(_storedMark());
 
   /// Turns an unknown mark into the widest erasure there is. Nothing less is
   /// sure to include what the user wanted gone.
@@ -101,17 +116,24 @@ final class DiaryFiles {
 
   /// Empty without a mark. An unknown one is an error: an erasure was decided,
   /// but not which. What the user wanted gone must not be shown.
-  String _readMark() => _storedMark() ?? (throw SessionProblem.damaged);
-
-  /// Null if there is a mark but not one of this app.
-  String? _storedMark() {
-    if (!_isThere(_mark)) return '';
-    // Read as bytes. Damaged text would be an error of the storage, not of the
-    // mark.
-    final mark = String.fromCharCodes(_mark.readAsBytesSync());
-    final known = RegExp('^(?:[01]{1,2}$_reminders?|$_reminders)\$');
-    return known.hasMatch(mark) ? mark : null;
+  String _readMark() {
+    final mark = _storedMark();
+    if (_isKnown(mark)) return mark ?? '';
+    throw _isLater(mark!)
+        ? SessionProblem.newerVersion
+        : SessionProblem.damaged;
   }
+
+  static bool _isLater(String mark) => mark.startsWith(_laterFormat);
+
+  static bool _isKnown(String? mark) =>
+      mark == null ||
+      RegExp('^(?:[01]{1,2}$_reminders?|$_reminders)\$').hasMatch(mark);
+
+  /// Null without a mark. Read as bytes: damaged text would be an error of the storage, not of the
+  /// mark.
+  String? _storedMark() =>
+      _isThere(_mark) ? String.fromCharCodes(_mark.readAsBytesSync()) : null;
 
   /// To be called when the new, empty diary in [slot] is ready for use.
   void finishErasing(int slot) {
