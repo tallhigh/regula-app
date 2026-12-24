@@ -7,18 +7,21 @@ import 'package:regula/ui/components/flow_bar.dart';
 
 /// What the screen reader says about [day]: its date and everything the
 /// drawing shows. [record] is null while the month is being read.
+///
+/// After its last day the [expected] range is no longer spoken of, as on Today.
 String spokenDay(
   AppLocalizations l10n,
   RegionalFormat format,
   Day day,
   CalendarDay? record, {
   required Day today,
-  required bool isExpected,
+  required DayRange? expected,
 }) => [
   format.weekdayDate(day.year, day.month, day.day),
   if (day == today) l10n.calendarDayToday,
   if (record != null) ..._status(l10n, record, isPast: day <= today),
-  if (isExpected) l10n.calendarDayExpected,
+  if (expected != null && expected.contains(day) && today <= expected.end)
+    l10n.calendarDayExpected,
 ].reduce(l10n.calendarDayParts);
 
 List<String> _status(

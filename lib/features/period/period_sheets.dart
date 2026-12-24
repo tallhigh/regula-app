@@ -14,7 +14,7 @@ import 'package:regula/ui/theme/regula_metrics.dart';
 
 /// [savePeriod] with its questions. [others] are the periods apart from the
 /// one that is changed, [range] must not overlap them.
-Future<bool> savePeriodAsking(
+Future<PeriodUndo?> savePeriodAsking(
   BuildContext context,
   RegulaDatabase diary, {
   required RegionalFormat format,
@@ -38,7 +38,7 @@ Future<bool> savePeriodAsking(
       answers: [(l10n.periodMerge, true)],
       cancel: l10n.periodMergeNo,
     );
-    if (join != true) return false;
+    if (join != true) return null;
   }
 
   return savePeriod(

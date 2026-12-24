@@ -1251,7 +1251,7 @@
       }
     }
   },
-  "calendarStartAdded": "Start of a period added: {day}",
+  "calendarStartAdded": "Period added: {day}",
   "@calendarStartAdded": {
     "description": "Shown after a long press on a day.",
     "placeholders": {
@@ -1364,6 +1364,23 @@
         "type": "String"
       }
     }
+  },
+  "calendarStartJoined": "Periods joined: {dates}",
+  "@calendarStartJoined": {
+    "description": "Shown after a long press on a day that joined a period next to it.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarDayEditPeriod": "Edit this period",
+  "@calendarDayEditPeriod": {
+    "description": "Screen reader action on a day of a period."
+  },
+  "periodAllNone": "Every day is set to None. Change at least one day to add a period.",
+  "@periodAllNone": {
+    "description": "Why a new period cannot be saved. None is the bleeding level flowNone."
   },
   "periodNotFound": "This entry was not found.",
   "@periodNotFound": {

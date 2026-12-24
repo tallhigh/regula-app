@@ -61,6 +61,35 @@ Future<void> showDay(WidgetTester tester, Day day) async {
   await tester.pumpAndSettle();
 }
 
+/// Everything that can change, without the row numbers.
+Future<Object> diaryState(RegulaDatabase diary) async {
+  final months = [
+    for (final month in [9, 10, 11, 12]) await diary.readMonth(2026, month),
+    await diary.readMonth(2027, 1),
+  ];
+  return [
+    [
+      for (final p in await diary.readPeriods())
+        '${p.start.iso} ${p.end.iso} ${p.note} ${p.excludedFromPrediction}',
+    ],
+    [
+      for (final month in months)
+        for (final log in month.dayLogs)
+          '${log.day.iso} ${log.bleeding} ${log.notPeriod} ${log.pain} '
+              '${log.mood} ${log.sleepMinutes} ${log.note}',
+    ],
+    [
+      for (final month in months)
+        ...[for (final day in month.markedDays) day.iso]..sort(),
+    ],
+    [
+      for (final MapEntry(key: cycle, value: answer)
+          in (await diary.readLongCycleAnswers()).entries)
+        '${cycle.start.iso} ${cycle.nextStart.iso} $answer',
+    ],
+  ];
+}
+
 /// The days of `Calendar.png`: symptoms with their strength from 1 to 3.
 const _designSymptoms = {
   '2026-11-05': 1,

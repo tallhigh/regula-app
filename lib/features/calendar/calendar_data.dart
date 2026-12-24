@@ -16,6 +16,9 @@ Day firstDayOf(int month) => Day(month ~/ 12, month % 12 + 1, 1);
 
 int daysIn(Day first) => nextMonth(first).difference(first);
 
+DayRange rangeOf(int month) =>
+    DayRange(firstDayOf(month), firstDayOf(month + 1).addDays(-1));
+
 /// What the calendar shows that does not belong to one month.
 ///
 /// Holds health data and has no `toString` on purpose, see `records.dart`.
@@ -25,6 +28,7 @@ class CalendarOverview {
     required this.periods,
     required this.expected,
     required this.triggers,
+    this.lastRecord,
   });
 
   final Day today;
@@ -38,11 +42,41 @@ class CalendarOverview {
   /// Ids of the labels that are no symptoms.
   final Set<int> triggers;
 
-  /// The last month to show, so that the range is never cut off.
+  /// The last day with a record, see [readLastRecord]. Null if it is not known.
+  final Day? lastRecord;
+
+  /// The last month to show, so that neither the range nor a record is cut off.
   int get lastMonth => [
-    monthIndex(today),
-    if (expected case final expected?) monthIndex(expected.end),
-  ].reduce(math.max);
+    today,
+    ?expected?.end,
+    ?periods.lastOrNull?.end,
+    ?lastRecord,
+  ].map(monthIndex).reduce(math.max);
+
+  CalendarOverview withLastRecord(Day? day) => CalendarOverview(
+    today: today,
+    periods: periods,
+    expected: expected,
+    triggers: triggers,
+    lastRecord: day,
+  );
+}
+
+/// The last day with a record. It is after today only if the clock of the phone
+/// was set back.
+///
+/// Reads all days, so it is not for every visit.
+Future<Day?> readLastRecord(RegulaDatabase diary) async {
+  final records = await diary.readPatternRecords();
+  Day? last;
+  for (final day in [
+    for (final log in records.dayLogs) log.day,
+    for (final label in records.dayLabels) label.day,
+    for (final log in records.medicationLogs) log.day,
+  ]) {
+    if (last == null || day > last) last = day;
+  }
+  return last;
 }
 
 Future<CalendarOverview> readOverview(RegulaDatabase diary, Day today) async {

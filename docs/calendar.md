@@ -24,20 +24,33 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 
 - Ara kanama, Bugün ekranının cetvelindeki gibi kanama olarak çizilir.
 - Kişinin eklediği etiketler belirti sayılır. Tetikleyici, ağrı, duygu ve not çubuk olmaz, ekran okuyucu o gün için `kayıt var` der.
-- Tahminler kapalıyken aralık da açıklaması da yoktur. Aralık içindeki tek bir gün öne çıkarılmaz.
-- Bugünden sonraki günler açılmaz.
+- Beklenen aralıktaki kanama, üstü ve altı çizgili dolu kutudur. Böylece aralık hep bütün görünür, tek bir gün öne çıkmaz.
+- Aralığın son günü geçince çizgili alan kalır, ekran okuyucu artık `beklenen aralıkta` demez.
+- Tahminler kapalıyken aralık da açıklaması da yoktur.
+- Bugünden sonraki günler açılmaz. Telefonun saati geri alınmışsa oradaki kayıtlar yine çizilir: liste, kaydı olan en son aya kadar iner. Son kayıt, ekran açılınca bir kez aranır.
 - Haftanın ilk günü telefonun bölgesinden gelir (`RegionalFormat.firstDayOfWeek`). Bunun için bir ayar henüz yoktur.
 
 ## Regl yazma kuralları
 
-- Uzun basınca o gün başlayan regl hemen yazılır ve `Düzenle` düğmeli bir satır çıkar. Gün bir reglin içindeyse o regl açılır. Ekran okuyucuda aynı iş günün eylemler listesindedir.
+- Uzun basınca o gün başlayan regl hemen yazılır ve `Düzenle` ile `Geri al` düğmeli bir satır çıkar. Yandaki regle katıldıysa satır birleşen reglin tarihlerini söyler. Gün bir reglin içindeyse o regl açılır. Ekran okuyucuda aynı iş günün eylemler listesindedir: regl gününde `Regli düzenle`, öteki günlerde `Regl başlangıcı ekle`.
 - Başka bir reglle çakışan tarih kaydedilmez. Bugünden sonrası seçilemez, kaydederken yeniden denetlenir.
 - İki regl arasında en çok bir gün varsa veri katmanı onları tek regl yapar (`periodReach`). Ekran bunu önce sorar. Yanıt hayırsa hiçbir şey yazılmaz.
 - Tarih kısalınca düzeyi silinecek günler önce adıyla sorulur.
 - Bir kaydetme tek işlemdir. Hata olursa günlük eski halinde kalır.
 - Bir günün düzeyi değişince o günün öteki alanları korunur.
-- Silme soru sormaz, 5 saniye `Geri al` çıkar. Ekran okuyucu açıkken satır kendiliğinden kapanmaz. Uygulama kilitlenince satır gider.
-- Geri alma tarihleri, düzeyleri, notu, `Tahmine katma` seçimini ve uzun döngü yanıtlarını geri getirir. Reglin satır numarası yenidir.
+- Döngünün iki tarihi de aynı kalıyorsa uzun döngü yanıtı korunur. Tarihi değişen döngünün yanıtı düşer.
+- Yeni reglde bütün günler `Yok` ise kaydedilecek regl yoktur, düğme kapalıdır ve nedeni yazar.
+
+## Geri alma
+
+- Silme soru sormaz. Silmeden ve uzun basarak eklemeden sonra 5 saniye `Geri al` çıkar.
+- Süre başka bir ekrana bakarken de işler. Dönünce dolmadıysa satır yerindedir.
+- Aynı anda tek geri alma vardır. İkinci bir silme ya da ekleme ilkinin yerini alır.
+- Ekran okuyucu açıkken satır kendiliğinden kapanmaz, `Kapat` düğmesi vardır. Uygulama kilitlenince satır gider.
+- Satır görünürken listenin altına onun yüksekliği kadar boşluk eklenir.
+- Geri alma tarihleri, düzeyleri, ara kanamayı, notu, `Tahmine katma` seçimini ve uzun döngü yanıtlarını geri getirir. Birleşen regller ayrılır.
+- Silmeden sonra yazılmış bir kanama düzeyi korunur. Eklenen regl sonradan değiştirildiyse o eklemenin geri alması kalkar.
+- Reglin satır numarası yenidir. `Yok` ya da ara kanama altında gizli kalmış elle işaretler geri gelmez.
 
 ## Yenilenme
 

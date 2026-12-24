@@ -22,7 +22,7 @@ import 'package:regula/services/session/session.dart';
 /// `design/png/Period-Edit.png`. What it does is described in
 /// `docs/calendar.md`.
 ///
-/// Leaves with a [DeletedPeriod] if the period was deleted. The screen below
+/// Leaves with a [PeriodUndo] if the period was deleted. The screen below
 /// offers to undo it.
 class PeriodEditScreen extends ConsumerStatefulWidget {
   const PeriodEditScreen({required this.period, super.key});
@@ -207,6 +207,11 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
       return null;
     }
     if (range.end > _today) return l10n.periodInFuture;
+    if (stored == null &&
+        range.days.every((day) => _levelOf(day) == Bleeding.none) &&
+        _levels.isNotEmpty) {
+      return l10n.periodAllNone;
+    }
     final hit = periodsIn(_others, range);
     return hit.isEmpty
         ? null
@@ -313,10 +318,10 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
             ? null
             : _excluded,
       );
-      if (saved && mounted && range.contains(_today)) {
+      if (saved != null && mounted && range.contains(_today)) {
         unawaited(ref.read(remindersProvider.notifier).noteLoggedToday());
       }
-      return saved && mounted;
+      return saved != null && mounted;
     } on Exception {
       if (mounted) setState(() => _saveFailed = true);
       return false;
@@ -340,6 +345,11 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
     });
     await _read();
     if (!mounted || _phase != PeriodEditPhase.ready) return;
+    // The dates that are stored now. Days with "none" can have made it shorter,
+    // and a neighbour longer.
+    setState(() {
+      _added = periodsIn(_others, range!).firstOrNull?.range;
+    });
     // Older periods are entered from the newest to the oldest.
     await _pickStart(month: Day(range!.start.year, range.start.month, 1));
   }
@@ -347,14 +357,14 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
   Future<void> _delete() async {
     setState(() => _saveFailed = false);
     try {
-      final deleted = await DeletedPeriod.delete(_diary, _stored!.id);
+      final deleted = await PeriodUndo.delete(_diary, _stored!.id);
       if (mounted) _leave(deleted);
     } on Exception {
       if (mounted) setState(() => _saveFailed = true);
     }
   }
 
-  void _leave([DeletedPeriod? deleted]) {
+  void _leave([PeriodUndo? deleted]) {
     if (ModalRoute.of(context)?.isCurrent ?? false) {
       Navigator.of(context).pop(deleted);
     }

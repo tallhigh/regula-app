@@ -254,7 +254,7 @@
   "calendarDayRecorded": "kayıt var",
   "calendarDayNotRecorded": "kayıt yok",
   "calendarDayParts": "{first}, {second}",
-  "calendarStartAdded": "Regl başlangıcı eklendi: {day}",
+  "calendarStartAdded": "Regl eklendi: {day}",
   "periodDeleted": "Regl silindi",
   "periodStart": "Başlangıç",
   "periodEnd": "Bitiş",
@@ -275,5 +275,8 @@
   "periodMergeNo": "Tarihleri değiştir",
   "periodLevelsCleared": "Şu günlerin kanama kaydı kaldırılır: {dates}.",
   "periodDaysUnflagged": "Ara kanama yazdığın şu günler regl günü olur: {dates}. Düzeyleri kalır.",
+  "calendarStartJoined": "Regl birleştirildi: {dates}",
+  "calendarDayEditPeriod": "Regli düzenle",
+  "periodAllNone": "Bütün günler Yok. Regl eklemek için en az bir günü değiştir.",
   "periodNotFound": "Bu kayıt bulunamadı."
 }

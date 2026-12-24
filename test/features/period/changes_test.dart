@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/period_rules.dart';
@@ -7,35 +6,7 @@ import 'package:regula/domain/prediction.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/period/period_changes.dart';
 
-import '../today/support.dart';
-
-/// Everything that can change, without the row numbers.
-Future<Object> _all(RegulaDatabase diary) async {
-  final months = [
-    for (final month in [9, 10, 11, 12]) await diary.readMonth(2026, month),
-  ];
-  return [
-    [
-      for (final p in await diary.readPeriods())
-        '${p.start.iso} ${p.end.iso} ${p.note} ${p.excludedFromPrediction}',
-    ],
-    [
-      for (final month in months)
-        for (final log in month.dayLogs)
-          '${log.day.iso} ${log.bleeding} ${log.notPeriod} ${log.pain} '
-              '${log.mood} ${log.sleepMinutes} ${log.note}',
-    ],
-    [
-      for (final month in months)
-        ...[for (final day in month.markedDays) day.iso]..sort(),
-    ],
-    [
-      for (final MapEntry(key: cycle, value: answer)
-          in (await diary.readLongCycleAnswers()).entries)
-        '${cycle.start.iso} ${cycle.nextStart.iso} $answer',
-    ],
-  ];
-}
+import '../calendar/support.dart';
 
 Future<bool> _never(ConfirmationNeeded needed) async =>
     fail('no question expected');
@@ -104,19 +75,19 @@ void main() {
         );
         final cycle = completedCycles(await diary.readPeriods()).single;
         await diary.saveLongCycleAnswer(cycle, LongCycleAnswer.include);
-        final before = await _all(diary);
+        final before = await diaryState(diary);
 
-        final deleted = await DeletedPeriod.delete(diary, (await last()).id);
+        final deleted = await PeriodUndo.delete(diary, (await last()).id);
         expect(await diary.readPeriods(), hasLength(1));
         expect(await diary.readLongCycleAnswers(), isEmpty);
         await deleted.restore(diary);
-        expect(await _all(diary), before);
+        expect(await diaryState(diary), before);
       });
     }
 
     test('nothing that was recorded since then is lost', () async {
       await addPeriodOn(diary, start);
-      final deleted = await DeletedPeriod.delete(diary, (await last()).id);
+      final deleted = await PeriodUndo.delete(diary, (await last()).id);
       await diary.saveDayLog(
         DayLog(day: start, bleeding: Bleeding.heavy, pain: 3),
       );
@@ -193,9 +164,83 @@ void main() {
       expect(period.excludedFromPrediction, isTrue);
     });
 
+    for (final (name, level) in [
+      ('spotting', Bleeding.spotting),
+      ('no level', null),
+    ]) {
+      test('$name on the first day keeps the long cycle answers', () async {
+        await addPeriodOn(diary, Day(2026, 1, 1), designLevels.sublist(0, 4));
+        await addPeriodOn(diary, Day(2026, 6, 1));
+        await addPeriodOn(diary, Day(2026, 10, 1), designLevels.sublist(0, 3));
+        for (final cycle in completedCycles(await diary.readPeriods())) {
+          await diary.saveLongCycleAnswer(cycle, LongCycleAnswer.include);
+        }
+        final before = await diary.readLongCycleAnswers();
+        expect(before, hasLength(2));
+        final june = (await diary.readPeriods())[1];
+        await savePeriod(
+          diary,
+          id: june.id,
+          range: june.range,
+          levels: {june.start: level},
+          excluded: null,
+          agree: _never,
+        );
+        expect(await diary.readLongCycleAnswers(), before);
+      });
+    }
+
+    test('an answer goes with a date that really changes', () async {
+      for (final day in [Day(2026, 1, 1), Day(2026, 6, 1), Day(2026, 10, 1)]) {
+        await addPeriodOn(diary, day);
+      }
+      final cycles = completedCycles(await diary.readPeriods());
+      for (final cycle in cycles) {
+        await diary.saveLongCycleAnswer(cycle, LongCycleAnswer.include);
+      }
+      final october = (await diary.readPeriods()).last;
+      await savePeriod(
+        diary,
+        id: october.id,
+        range: DayRange(october.start.addDays(-1), october.end),
+        levels: {october.start.addDays(-1): Bleeding.spotting},
+        excluded: null,
+        agree: _never,
+      );
+      expect((await diary.readLongCycleAnswers()).keys, [cycles.first]);
+    });
+
+    test('no level leaves the other values of the day', () async {
+      await addPeriodOn(diary, start);
+      for (final day in [start, start.addDays(2)]) {
+        await diary.saveDayLog(
+          (await logOf(day))!.copyWith(
+            pain: () => 3,
+            mood: () => 2,
+            sleepMinutes: () => 400,
+            note: () => 'note',
+          ),
+        );
+        await savePeriod(
+          diary,
+          id: (await last()).id,
+          range: range,
+          levels: {day: null},
+          excluded: null,
+          agree: _never,
+        );
+        final log = (await logOf(day))!;
+        expect(log.bleeding, isNull);
+        expect(
+          (log.pain, log.mood, log.sleepMinutes, log.note),
+          (3, 2, 400, 'note'),
+        );
+      }
+    });
+
     test('nothing at all is written without agreement', () async {
       await addPeriodOn(diary, start);
-      final before = await _all(diary);
+      final before = await diaryState(diary);
       var asked = 0;
       final saved = await savePeriod(
         diary,
@@ -209,13 +254,13 @@ void main() {
           return false;
         },
       );
-      expect((saved, asked), (false, 1));
-      expect(await _all(diary), before);
+      expect((saved, asked), (null, 1));
+      expect(await diaryState(diary), before);
     });
 
     test('a failure in the middle leaves the diary as it was', () async {
       await addPeriodOn(diary, start);
-      final before = await _all(diary);
+      final before = await diaryState(diary);
       final id = (await last()).id;
       diary.writeBroken = true;
       await expectLater(
@@ -229,7 +274,7 @@ void main() {
         ),
         throwsA(failure),
       );
-      expect(await _all(diary), before);
+      expect(await diaryState(diary), before);
     });
   });
 

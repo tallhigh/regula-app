@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/components/regula_button.dart';
+import 'package:regula/ui/components/regula_icon.dart';
+import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
@@ -11,14 +14,16 @@ import 'package:regula/ui/theme/regula_text.dart';
 class RegulaMessageBar extends StatelessWidget {
   const RegulaMessageBar({
     required this.message,
-    required this.actionLabel,
-    required this.onAction,
+    required this.actions,
+    this.onClose,
     super.key,
   });
 
   final String message;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final List<(String, VoidCallback)> actions;
+
+  /// Null where the bar goes away by itself.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +52,20 @@ class RegulaMessageBar extends StatelessWidget {
                 style: RegulaText.bodySmall.copyWith(color: colors.ink),
               ),
             ),
-            RegulaButton.link(label: actionLabel, onPressed: onAction),
+            Wrap(
+              spacing: RegulaSpace.x16,
+              children: [
+                for (final (label, onPressed) in actions)
+                  RegulaButton.link(label: label, onPressed: onPressed),
+                if (onClose != null)
+                  RegulaIconButton(
+                    glyph: RegulaGlyph.close,
+                    semanticLabel: AppLocalizations.of(context).close,
+                    onCard: true,
+                    onPressed: onClose,
+                  ),
+              ],
+            ),
           ],
         ),
       ),

@@ -53,8 +53,9 @@ class _NotAgreed implements Exception {
 /// day stays a day of the period. [excluded] is null if it was not touched.
 ///
 /// Everything is written together or not at all. [agree] is asked before
-/// something the user recorded is lost. False if the user did not agree.
-Future<bool> savePeriod(
+/// something the user recorded is lost. Null if the user did not agree,
+/// otherwise the way back.
+Future<PeriodUndo?> savePeriod(
   RegulaDatabase diary, {
   required int? id,
   required DayRange range,
@@ -65,7 +66,10 @@ Future<bool> savePeriod(
   for (var agreed = 0; ; agreed++) {
     ConfirmationNeeded? needed;
     try {
-      await diary.transaction(() async {
+      return await diary.transaction(() async {
+        final touched = await _touched(diary, id, range);
+        final before = await _Stretch.read(diary, touched);
+        final answers = await diary.readLongCycleAnswers();
         var asked = 0;
         await _write(diary, id, range, levels, excluded, (change) async {
           final result = await change(confirmed: false);
@@ -76,10 +80,42 @@ Future<bool> savePeriod(
           }
           await change(confirmed: true);
         });
+        await _keepAnswers(diary, answers);
+        return PeriodUndo._(
+          touched,
+          before,
+          answers,
+          after: await _Stretch.read(diary, touched),
+        );
       });
-      return true;
     } on _NotAgreed {
-      if (!await agree(needed!)) return false;
+      if (!await agree(needed!)) return null;
+    }
+  }
+}
+
+/// [range] with the periods that a change of it can reach.
+Future<DayRange> _touched(RegulaDatabase diary, int? id, DayRange range) async {
+  final periods = await diary.readPeriods();
+  return [
+    ...periodsIn(periods, range),
+    ...periodsNear(periods, range),
+    ...periods.where((period) => period.id == id),
+  ].fold<DayRange>(range, (all, period) => all.span(period.range));
+}
+
+/// Writes the [answers] again whose cycle still has both its dates. The diary
+/// drops an answer as soon as one of them is gone, also for a moment in the
+/// middle of a change.
+Future<void> _keepAnswers(
+  RegulaDatabase diary,
+  Map<Cycle, LongCycleAnswer> answers,
+) async {
+  final cycles = completedCycles(await diary.readPeriods());
+  final kept = await diary.readLongCycleAnswers();
+  for (final MapEntry(key: cycle, value: answer) in answers.entries) {
+    if (cycles.contains(cycle) && !kept.containsKey(cycle)) {
+      await diary.saveLongCycleAnswer(cycle, answer);
     }
   }
 }
@@ -169,99 +205,143 @@ Future<void> _write(
   }
 }
 
-/// A period that was deleted, with all that went with it. Kept in memory only,
+/// What decides the periods in some days, at one moment.
+class _Stretch {
+  const _Stretch(this.periods, this.logs, this.marks);
+
+  static Future<_Stretch> read(RegulaDatabase diary, DayRange range) async {
+    final months = await readMonthsOf(diary, range);
+    return _Stretch(
+      periodsIn(await diary.readPeriods(), range),
+      {
+        for (final month in months)
+          for (final log in month.dayLogs)
+            if (range.contains(log.day)) log.day: log,
+      },
+      {for (final month in months) ...month.markedDays.where(range.contains)},
+    );
+  }
+
+  final List<Period> periods;
+  final Map<Day, DayLog> logs;
+
+  /// Days entered by hand.
+  final Set<Day> marks;
+
+  bool hasSameLevel(_Stretch other, Day day) {
+    final (a, b) = (logs[day], other.logs[day]);
+    return a?.bleeding == b?.bleeding &&
+        (a?.notPeriod ?? false) == (b?.notPeriod ?? false);
+  }
+
+  bool isSameAs(_Stretch other) {
+    Set<Object?> rows(_Stretch stretch) => {
+      for (final p in stretch.periods)
+        (p.id, p.start, p.end, p.note, p.excludedFromPrediction),
+    };
+    bool equal(Set<Object?> a, Set<Object?> b) =>
+        a.length == b.length && a.containsAll(b);
+    return equal(rows(this), rows(other)) &&
+        equal(marks, other.marks) &&
+        {
+          ...logs.keys,
+          ...other.logs.keys,
+        }.every((day) => hasSameLevel(other, day));
+  }
+}
+
+/// The way back from a period that was deleted or saved. Kept in memory only,
 /// until the user can no longer undo it.
 ///
 /// Holds health data and has no `toString` on purpose, see `records.dart`.
-class DeletedPeriod {
-  const DeletedPeriod._(this._period, this._logs, this._marked, this._answers);
+class PeriodUndo {
+  const PeriodUndo._(this._range, this._before, this._answers, {this._after});
 
-  final Period _period;
-
-  /// The records of its days with a bleeding level that was deleted.
-  final List<DayLog> _logs;
-
-  /// Its days entered by hand, whose mark was deleted.
-  final Set<Day> _marked;
-
+  final DayRange _range;
+  final _Stretch _before;
   final Map<Cycle, LongCycleAnswer> _answers;
 
+  /// What a saved period left behind. Null after a deletion.
+  final _Stretch? _after;
+
   /// Deletes the period with the row number [id].
-  static Future<DeletedPeriod> delete(RegulaDatabase diary, int id) =>
+  static Future<PeriodUndo> delete(RegulaDatabase diary, int id) =>
       diary.transaction(() async {
         final period = (await diary.readPeriods()).singleWhere(
           (period) => period.id == id,
         );
-        final months = await readMonthsOf(diary, period.range);
-        final deleted = DeletedPeriod._(
-          period,
-          [
-            for (final month in months)
-              for (final log in month.dayLogs)
-                if (period.range.contains(log.day) &&
-                    log.periodLevel != null &&
-                    log.periodLevel != Bleeding.none)
-                  log,
-          ],
-          {
-            for (final month in months)
-              ...month.markedDays.where(period.range.contains),
-          },
-          await diary.readLongCycleAnswers(),
-        );
+        final before = await _Stretch.read(diary, period.range);
+        final answers = await diary.readLongCycleAnswers();
         await diary.deletePeriod(id, confirmed: true);
-        return deleted;
+        final after = await _Stretch.read(diary, period.range);
+        return PeriodUndo._(
+          period.range,
+          // A level that was not deleted is none of its business.
+          _Stretch(before.periods, {
+            for (final MapEntry(key: day, value: log) in before.logs.entries)
+              if (!before.hasSameLevel(after, day)) day: log,
+          }, before.marks),
+          answers,
+        );
       });
 
-  /// Puts everything back. A bleeding level recorded since then stays.
+  /// Whether a saved period was changed since then. There is no way back then
+  /// that keeps the newer change.
+  Future<bool> isOutdated(RegulaDatabase diary) async {
+    final after = _after;
+    return after != null && !after.isSameAs(await _Stretch.read(diary, _range));
+  }
+
+  /// Puts everything back. After a deletion, a bleeding level recorded since
+  /// then stays. Does nothing if this [isOutdated].
   Future<void> restore(RegulaDatabase diary) => diary.transaction(() async {
-    final now = {
-      for (final month in await readMonthsOf(diary, _period.range))
-        for (final log in month.dayLogs) log.day: log,
-    };
+    if (await isOutdated(diary)) return;
+    final answers = {..._answers, ...await diary.readLongCycleAnswers()};
+    if (_after case final after?) {
+      for (final period in after.periods) {
+        await diary.deletePeriod(period.id, confirmed: true);
+      }
+    }
+    final now = (await _Stretch.read(diary, _range)).logs;
     bool isFree(Day day) => now[day]?.bleeding == null;
+    // A "none" hides the mark below it, and entering that day would remove the
+    // "none".
+    bool isMarked(Day day) =>
+        _before.marks.contains(day) &&
+        _before.logs[day]?.periodLevel != Bleeding.none &&
+        isFree(day);
 
     // The marks come before the levels, or a day would keep only its level.
     Day? start;
-    for (final day in _period.range.days) {
-      if (!_marked.contains(day) || !isFree(day)) continue;
+    for (final day in _range.days) {
+      if (!isMarked(day)) continue;
       start ??= day;
-      final next = day.addDays(1);
-      if (_marked.contains(next) &&
-          _period.range.contains(next) &&
-          isFree(next)) {
-        continue;
-      }
+      if (isMarked(day.addDays(1))) continue;
       await diary.addPeriod(start, day, confirmed: true);
       start = null;
     }
-    for (final log in _logs) {
-      if (!isFree(log.day)) continue;
+    for (final MapEntry(key: day, value: log) in _before.logs.entries) {
+      if (log.bleeding == null || !isFree(day)) continue;
       await diary.saveDayLog(
-        (now[log.day] ?? DayLog(day: log.day)).copyWith(
+        (now[day] ?? DayLog(day: day)).copyWith(
           bleeding: () => log.bleeding,
+          notPeriod: log.notPeriod,
         ),
         confirmed: true,
       );
     }
 
     final periods = await diary.readPeriods();
-    if (_period.hasDetails) {
-      for (final period in periodsIn(periods, _period.range).take(1)) {
+    for (final old in _before.periods.where((period) => period.hasDetails)) {
+      for (final period in periodsIn(periods, old.range).take(1)) {
         await diary.savePeriodDetails(
           period.id,
-          note: period.note ?? _period.note,
+          note: period.note ?? old.note,
           excludedFromPrediction:
-              period.excludedFromPrediction || _period.excludedFromPrediction,
+              period.excludedFromPrediction || old.excludedFromPrediction,
         );
       }
     }
-    final cycles = completedCycles(periods);
-    final answered = await diary.readLongCycleAnswers();
-    for (final MapEntry(key: cycle, value: answer) in _answers.entries) {
-      if (cycles.contains(cycle) && !answered.containsKey(cycle)) {
-        await diary.saveLongCycleAnswer(cycle, answer);
-      }
-    }
+    await _keepAnswers(diary, answers);
   });
 }

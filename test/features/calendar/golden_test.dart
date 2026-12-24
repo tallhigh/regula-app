@@ -27,6 +27,18 @@ final _states = <String, (Day, Prepare)>{
       await diary.writeShowPredictions(false);
     },
   ),
+  // Bleeding in between on two days of the range, one of them today.
+  'range_with_bleeding': (
+    Day(2026, 12, 31),
+    (diary) async {
+      await addCalendarDesign(diary);
+      for (final day in [Day(2026, 12, 29), Day(2026, 12, 31)]) {
+        await diary.saveDayLog(
+          DayLog(day: day, bleeding: Bleeding.light, notPeriod: true),
+        );
+      }
+    },
+  ),
   // Bleeding, a symptom and today on one day, a symptom in the range.
   'all_marks': (
     Day(2027, 1, 1),
@@ -44,6 +56,12 @@ final _states = <String, (Day, Prepare)>{
     },
   ),
 };
+
+void useSmallPhone(WidgetTester tester, {double scale = 2}) {
+  useGoldenDevice(tester, locale: const Locale('tr', 'TR'));
+  tester.view.physicalSize = const Size(320, 568) * goldenPixelRatio;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -97,6 +115,23 @@ void main() {
       await tester.longPress(dayCell(Day(2026, 12, 10)));
       await tester.pumpAndSettle();
       await expectGolden(tester, 'message_$variant');
+    }, variant: ios);
+  }
+
+  for (final hasReader in [false, true]) {
+    final name = hasReader ? 'message_small_reader' : 'message_small';
+    testWidgets('$name golden: text 200', (tester) async {
+      useSmallPhone(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(accessibleNavigation: hasReader);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpCalendar(tester, prepare: addCalendarDesign);
+      await showDay(tester, Day(2026, 12, 10));
+      await tester.longPress(dayCell(Day(2026, 12, 10)));
+      await tester.pumpAndSettle();
+      await expectGolden(tester, '${name}_text_200');
     }, variant: ios);
   }
 

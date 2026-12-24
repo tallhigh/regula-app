@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/core/regional_format.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/records.dart';
 import 'package:regula/features/calendar/calendar_data.dart';
 import 'package:regula/features/calendar/calendar_texts.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
@@ -55,6 +56,7 @@ class CalendarMonth extends StatelessWidget {
     required this.days,
     required this.today,
     required this.expected,
+    required this.periods,
     required this.format,
     required this.onDay,
     required this.onLongPress,
@@ -67,6 +69,10 @@ class CalendarMonth extends StatelessWidget {
   final ValueListenable<List<CalendarDay>?> days;
   final Day today;
   final DayRange? expected;
+
+  /// The periods with a day in this month.
+  final List<Period> periods;
+
   final RegionalFormat format;
   final ValueChanged<Day> onDay;
   final ValueChanged<Day> onLongPress;
@@ -151,13 +157,19 @@ class CalendarMonth extends StatelessWidget {
         day,
         record,
         today: today,
-        isExpected: isExpected,
+        expected: expected,
       ),
       onTap: open ? press : null,
       // A long press is hard to do with a screen reader, so it has a name in
       // the list of actions.
       customSemanticsActions: open
-          ? {CustomSemanticsAction(label: l10n.todayAddPeriod): longPress}
+          ? {
+              CustomSemanticsAction(
+                label: periods.any((period) => period.range.contains(day))
+                    ? l10n.calendarDayEditPeriod
+                    : l10n.todayAddPeriod,
+              ): longPress,
+            }
           : null,
       child: InkWell(
         onTap: open ? press : null,
@@ -175,7 +187,9 @@ class CalendarMonth extends StatelessWidget {
 }
 
 /// A filled block is bleeding, hatching the expected range, a bar a symptom
-/// and an outline today. So each has a shape of its own.
+/// and an outline today. So each has a shape of its own. Bleeding in the range
+/// is a block with hatching above and below, so that no single day of the range stands
+/// out.
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.text,
@@ -193,9 +207,8 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isBleeding = record.isBleeding;
-    final isHatched = isExpected && !isBleeding;
     // Keeps the text readable on the hatching.
-    final patch = isHatched
+    final patch = isExpected && !isBleeding
         ? BoxDecoration(
             color: colors.bloodSoft,
             borderRadius: BorderRadius.circular(4),
@@ -204,14 +217,15 @@ class _DayCell extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: CustomPaint(
-        painter: isBleeding || isHatched || isToday
+        painter: isBleeding || isExpected || isToday
             ? DayMarkPainter(
-                fill: isBleeding
-                    ? colors.blood
-                    : isHatched
+                fill: isExpected
                     ? colors.bloodSoft
+                    : isBleeding
+                    ? colors.blood
                     : null,
-                stripe: isHatched ? colors.blood : null,
+                stripe: isExpected ? colors.blood : null,
+                core: isExpected && isBleeding ? colors.blood : null,
                 outline: isToday ? colors.ink : null,
               )
             : null,
@@ -277,6 +291,7 @@ class DayMarkPainter extends CustomPainter {
   const DayMarkPainter({
     this.fill,
     this.stripe,
+    this.core,
     this.outline,
     this.radius = RegulaRadius.cell,
     this.stripeStep = 7,
@@ -284,6 +299,10 @@ class DayMarkPainter extends CustomPainter {
 
   final Color? fill;
   final Color? stripe;
+
+  /// A block on the stripes that leaves them above and below it. It has the
+  /// full width, so that large digits stay on it.
+  final Color? core;
   final Color? outline;
   final double radius;
 
@@ -292,6 +311,9 @@ class DayMarkPainter extends CustomPainter {
 
   static const double _stripeWidth = 1.5;
   static const double _outlineWidth = 2.5;
+
+  /// Less inside the outline, where the symptom bar needs the room.
+  double get _coreInset => outline == null ? 6 : 2.5;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -318,6 +340,17 @@ class DayMarkPainter extends CustomPainter {
         ) {
           canvas.drawLine(Offset(sum + 2, -2), Offset(-2, sum + 2), paint);
         }
+        if (core case final core?) {
+          canvas.drawRect(
+            Rect.fromLTRB(
+              area.left,
+              area.top + _coreInset,
+              area.right,
+              area.bottom - _coreInset,
+            ),
+            Paint()..color = core,
+          );
+        }
         canvas.restore();
       }
     }
@@ -339,6 +372,7 @@ class DayMarkPainter extends CustomPainter {
   bool shouldRepaint(DayMarkPainter old) =>
       old.fill != fill ||
       old.stripe != stripe ||
+      old.core != core ||
       old.outline != outline ||
       old.radius != radius ||
       old.stripeStep != stripeStep;

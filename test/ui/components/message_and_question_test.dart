@@ -17,8 +17,7 @@ void main() {
       tester,
       RegulaMessageBar(
         message: 'Silindi',
-        actionLabel: 'Geri al',
-        onAction: () => pressed++,
+        actions: [('Geri al', () => pressed++)],
       ),
     );
     final data = tester

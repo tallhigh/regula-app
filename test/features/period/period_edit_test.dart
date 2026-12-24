@@ -106,6 +106,28 @@ void main() {
     });
   });
 
+  testWidgets('a new period with "none" on every day is not one', (
+    tester,
+  ) async {
+    final app = await openNew(tester);
+    await pickDays(tester, Day(2026, 12, 7), Day(2026, 12, 8));
+    for (final i in [0, 1]) {
+      await tapRow(tester, i);
+      await tapLevel(tester, tr.flowNone);
+    }
+    expect(canPress(tester, tr.save), isFalse);
+    expect(find.text(tr.periodSaveAndNext), findsNothing);
+    expect(
+      find.text('Bütün günler Yok. Regl eklemek için en az bir günü değiştir.'),
+      findsOneWidget,
+    );
+    await tapRow(tester, 1);
+    await tapLevel(tester, tr.flowLight);
+    await app.press(tr.periodSaveAndNext);
+    // What is stored, not what was chosen: the first day has no bleeding.
+    expect(find.text(tr.periodAdded('8 Aralık')), findsOneWidget);
+  });
+
   group('dates', () {
     testWidgets('that overlap another period cannot be saved', (tester) async {
       final app = await openNew(tester, prepare: addExample);

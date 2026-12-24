@@ -27,7 +27,12 @@ class CalendarScreen extends ConsumerStatefulWidget {
   ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
 }
 
-typedef _Message = ({String text, String action, VoidCallback onAction});
+/// [undo] is what one of the actions would undo.
+typedef _Message = ({
+  String text,
+  List<(String, VoidCallback)> actions,
+  PeriodUndo? undo,
+});
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   /// As on Today: how often the day is compared with the clock, and when a
@@ -51,6 +56,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   bool _readFailed = false;
   bool _isSlow = false;
   _Message? _message;
+
+  /// The last day with a record, and the day on which it was looked for.
+  Day? _lastRecord;
+  Day? _lookedOn;
 
   /// Only the newest read counts.
   int _reads = 0;
@@ -125,9 +134,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       _slowTimer?.cancel();
       _slowTimer = Timer(_slow, () => setState(() => _isSlow = true));
     }
+    final today = _today;
+    final undo = _message?.undo;
+    var isOutdated = false;
     CalendarOverview? next;
     try {
-      next = await readOverview(_diary, _today);
+      isOutdated = undo != null && await undo.isOutdated(_diary);
+      next = await readOverview(_diary, today);
     } on Exception {
       // The user is told below.
     }
@@ -135,10 +148,32 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     _slowTimer?.cancel();
     if (next != null) _months.refresh(next.triggers);
     setState(() {
-      _overview = next;
+      _overview = next?.withLastRecord(_lastRecord);
       _readFailed = next == null;
       _isSlow = false;
     });
+    if (isOutdated && _message?.undo == undo) _hideMessage();
+    if (next != null) unawaited(_findLastRecord(today));
+  }
+
+  /// Nobody can record a day after today. Such days are there only if the clock
+  /// was set back, so once is enough while it goes forward.
+  Future<void> _findLastRecord(Day today) async {
+    final lookedOn = _lookedOn;
+    if (lookedOn != null && today >= lookedOn) return;
+    _lookedOn = today;
+    // The months on the screen are read first.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    try {
+      _lastRecord = await readLastRecord(_diary);
+    } on Exception {
+      // The calendar works without it. The next visit tries again.
+      _lookedOn = lookedOn;
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _overview = _overview?.withLastRecord(_lastRecord));
   }
 
   void _readAgain() {
@@ -149,10 +184,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     unawaited(_read());
   }
 
+  /// The time goes on behind other screens. A new message takes the place of the
+  /// old one, so only the last change can be undone.
+  ///
   /// With a screen reader the bar stays, five seconds are too short to find it.
-  void _show(String text, String action, VoidCallback onAction) {
+  void _show(
+    String text,
+    List<(String, VoidCallback)> actions, {
+    PeriodUndo? undo,
+  }) {
     _messageTimer?.cancel();
-    setState(() => _message = (text: text, action: action, onAction: onAction));
+    setState(() => _message = (text: text, actions: actions, undo: undo));
     if (MediaQuery.accessibleNavigationOf(context)) return;
     _messageTimer = Timer(_messageTime, _hideMessage);
   }
@@ -184,31 +226,40 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   Future<void> _openDay(Day day) async {
     if (day > _today) return;
-    _hideMessage();
-    await context.push<void>(AppRoute.logOf(day));
+    await _open<void>(AppRoute.logOf(day));
   }
 
-  Future<void> _openPeriod(String path) async {
-    _hideMessage();
-    final deleted = await context.push<DeletedPeriod>(path);
-    if (deleted != null && mounted) _offerUndo(deleted);
-  }
+  Future<void> _openPeriod(String path) => _open<PeriodUndo>(
+    path,
+    onResult: (deleted) =>
+        _offerUndo(AppLocalizations.of(context).periodDeleted, deleted),
+  );
 
-  void _offerUndo(DeletedPeriod deleted, {bool failed = false}) {
-    final l10n = AppLocalizations.of(context);
-    _show(
-      failed ? l10n.saveFailed : l10n.periodDeleted,
-      l10n.undo,
-      () => _alone(() => _undo(deleted)),
+  /// Ends when the screen is there and takes the taps, not when it is left: a
+  /// screen that `go` removes never gives a result.
+  Future<void> _open<T>(String path, {ValueChanged<T>? onResult}) async {
+    unawaited(
+      context.push<T>(path).then((result) {
+        if (result != null && mounted) onResult?.call(result);
+      }),
     );
+    await WidgetsBinding.instance.endOfFrame;
   }
 
-  Future<void> _undo(DeletedPeriod deleted) async {
+  void _offerUndo(String text, PeriodUndo undo, {Day? editAt}) {
+    final l10n = AppLocalizations.of(context);
+    _show(text, [
+      if (editAt != null) (l10n.edit, () => _alone(() => _editAt(editAt))),
+      (l10n.undo, () => _alone(() => _undo(undo))),
+    ], undo: undo);
+  }
+
+  Future<void> _undo(PeriodUndo undo) async {
     _hideMessage();
     try {
-      await deleted.restore(_diary);
+      await undo.restore(_diary);
     } on Exception {
-      if (mounted) _offerUndo(deleted, failed: true);
+      if (mounted) _offerUndo(AppLocalizations.of(context).saveFailed, undo);
       return;
     }
     if (mounted) await _read();
@@ -218,7 +269,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Future<void> _addStart(Day day) async {
     final today = _today;
     if (day > today) return;
-    _hideMessage();
     final l10n = AppLocalizations.of(context);
     final format = ref.read(regionalFormatProvider);
     try {
@@ -228,7 +278,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       if (periodsIn(periods, range).firstOrNull case final period?) {
         return await _openPeriod(AppRoute.periodOf(period.id));
       }
-      final saved = await savePeriodAsking(
+      final undo = await savePeriodAsking(
         context,
         _diary,
         format: format,
@@ -237,28 +287,33 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         others: periods,
         range: range,
       );
-      if (!saved || !mounted) return;
+      if (undo == null || !mounted) return;
       if (day == today) {
         unawaited(ref.read(remindersProvider.notifier).noteLoggedToday());
       }
       await _read();
       if (!mounted) return;
-      _show(
-        l10n.calendarStartAdded(dateText(format, day, today)),
-        l10n.edit,
-        () => _alone(() => _editAt(day)),
+      final saved = _periodAt(day)?.range ?? range;
+      _offerUndo(
+        saved.start == saved.end
+            ? l10n.calendarStartAdded(dateText(format, day, today))
+            : l10n.calendarStartJoined(datesText(l10n, format, saved, today)),
+        undo,
+        editAt: day,
       );
     } on Exception {
       if (!mounted) return;
-      _show(l10n.saveFailed, l10n.tryAgain, () => _alone(() => _addStart(day)));
+      _show(l10n.saveFailed, [
+        (l10n.tryAgain, () => _alone(() => _addStart(day))),
+      ]);
     }
   }
 
+  Period? _periodAt(Day day) =>
+      periodsIn(_overview?.periods ?? const [], DayRange(day, day)).firstOrNull;
+
   Future<void> _editAt(Day day) async {
-    final Period? period = periodsIn(
-      _overview?.periods ?? const [],
-      DayRange(day, day),
-    ).firstOrNull;
+    final period = _periodAt(day);
     if (period != null) await _openPeriod(AppRoute.periodOf(period.id));
   }
 
@@ -270,10 +325,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     readFailed: _readFailed,
     isSlow: _isSlow,
     bar: switch (_message) {
-      (:final text, :final action, :final onAction) => RegulaMessageBar(
+      (:final text, :final actions, undo: _) => RegulaMessageBar(
         message: text,
-        actionLabel: action,
-        onAction: onAction,
+        actions: actions,
+        onClose: MediaQuery.accessibleNavigationOf(context)
+            ? _hideMessage
+            : null,
       ),
       null => null,
     },

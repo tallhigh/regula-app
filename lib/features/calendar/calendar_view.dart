@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/core/regional_format.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/features/calendar/calendar_data.dart';
 import 'package:regula/features/calendar/calendar_month.dart';
+import 'package:regula/features/period/period_changes.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/components/month_picker.dart';
 import 'package:regula/ui/components/regula_button.dart';
@@ -54,103 +56,169 @@ class CalendarView extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    RegulaSpace.screen,
-                    RegulaSpace.x4,
-                    RegulaSpace.screen,
-                    RegulaSpace.x8,
-                  ),
-                  child: Row(
-                    spacing: RegulaSpace.x8,
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            l10n.tabCalendar,
-                            style: Theme.of(context).textTheme.displaySmall,
-                          ),
+        child: _WithBar(
+          bar: bar,
+          builder: (context, room) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  RegulaSpace.screen,
+                  RegulaSpace.x4,
+                  RegulaSpace.screen,
+                  RegulaSpace.x8,
+                ),
+                child: Row(
+                  spacing: RegulaSpace.x8,
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.tabCalendar,
+                          style: Theme.of(context).textTheme.displaySmall,
                         ),
                       ),
-                      RegulaIconButton(
-                        glyph: RegulaGlyph.edit,
-                        semanticLabel: l10n.calendarMenu,
-                        onPressed: overview == null ? null : onMenu,
-                      ),
-                    ],
+                    ),
+                    RegulaIconButton(
+                      glyph: RegulaGlyph.edit,
+                      semanticLabel: l10n.calendarMenu,
+                      onPressed: overview == null ? null : onMenu,
+                    ),
+                  ],
+                ),
+              ),
+              if (readFailed)
+                Expanded(child: _Failed(onReadAgain: onReadAgain))
+              else if (overview == null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: RegulaSpace.screen,
+                  ),
+                  child: isSlow
+                      ? Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            l10n.todayLoading,
+                            style: RegulaText.bodyLarge.copyWith(
+                              color: colors.sub,
+                            ),
+                          ),
+                        )
+                      : null,
+                )
+              else ...[
+                _Weekdays(format),
+                const SizedBox(height: RegulaSpace.x8),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final legend = _Legend(
+                        hasRange: overview.expected != null,
+                      );
+                      // Otherwise large text would leave no room for days.
+                      final fixed =
+                          constraints.maxHeight >=
+                          MonthMetrics(context).cell * 8;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _MonthList(
+                              overview: overview,
+                              months: months,
+                              format: format,
+                              onDay: onDay,
+                              onLongPress: onLongPress,
+                              end: fixed ? null : legend,
+                              room: room,
+                            ),
+                          ),
+                          if (fixed) legend,
+                        ],
+                      );
+                    },
                   ),
                 ),
-                if (readFailed)
-                  Expanded(child: _Failed(onReadAgain: onReadAgain))
-                else if (overview == null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: RegulaSpace.screen,
-                    ),
-                    child: isSlow
-                        ? Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              l10n.todayLoading,
-                              style: RegulaText.bodyLarge.copyWith(
-                                color: colors.sub,
-                              ),
-                            ),
-                          )
-                        : null,
-                  )
-                else ...[
-                  _Weekdays(format),
-                  const SizedBox(height: RegulaSpace.x8),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final legend = _Legend(
-                          hasRange: overview.expected != null,
-                        );
-                        // Otherwise large text would leave no room for days.
-                        final fixed =
-                            constraints.maxHeight >=
-                            MonthMetrics(context).cell * 8;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _MonthList(
-                                overview: overview,
-                                months: months,
-                                format: format,
-                                onDay: onDay,
-                                onLongPress: onLongPress,
-                                end: fixed ? null : legend,
-                              ),
-                            ),
-                            if (fixed) legend,
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
               ],
-            ),
-            if (bar case final bar?)
-              PositionedDirectional(
-                start: RegulaSpace.screen,
-                end: RegulaSpace.screen,
-                bottom: RegulaSpace.x12,
-                child: bar,
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+}
+
+/// Lays [bar] over the bottom. [builder] gets the height it covers, so that the
+/// last week can be scrolled above it.
+class _WithBar extends StatefulWidget {
+  const _WithBar({required this.bar, required this.builder});
+
+  static const double _below = RegulaSpace.x12;
+
+  final Widget? bar;
+  final Widget Function(BuildContext context, double room) builder;
+
+  @override
+  State<_WithBar> createState() => _WithBarState();
+}
+
+class _WithBarState extends State<_WithBar> {
+  double _height = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = widget.bar;
+    return Stack(
+      children: [
+        widget.builder(context, bar == null ? 0 : _height + _WithBar._below),
+        if (bar != null)
+          PositionedDirectional(
+            start: RegulaSpace.screen,
+            end: RegulaSpace.screen,
+            bottom: _WithBar._below,
+            child: _HeightReporter(
+              onChanged: (height) => setState(() => _height = height),
+              child: bar,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Tells the height of [child] after the frame in which it changed.
+class _HeightReporter extends SingleChildRenderObjectWidget {
+  const _HeightReporter({required this.onChanged, required super.child});
+
+  final ValueChanged<double> onChanged;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHeightReporter(onChanged);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderHeightReporter renderObject,
+  ) => renderObject.onChanged = onChanged;
+}
+
+class _RenderHeightReporter extends RenderProxyBox {
+  _RenderHeightReporter(this.onChanged);
+
+  ValueChanged<double> onChanged;
+  double? _told;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height == _told) return;
+    _told = height;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached) onChanged(height);
+    });
   }
 }
 
@@ -227,6 +295,7 @@ class _MonthList extends StatefulWidget {
     required this.onDay,
     required this.onLongPress,
     required this.end,
+    required this.room,
   });
 
   final CalendarOverview overview;
@@ -237,6 +306,9 @@ class _MonthList extends StatefulWidget {
 
   /// Below the last month.
   final Widget? end;
+
+  /// Empty height below everything.
+  final double room;
 
   @override
   State<_MonthList> createState() => _MonthListState();
@@ -283,6 +355,7 @@ class _MonthListState extends State<_MonthList> {
       days: widget.months.watch(month),
       today: widget.overview.today,
       expected: widget.overview.expected,
+      periods: periodsIn(widget.overview.periods, rangeOf(month)),
       format: widget.format,
       onDay: widget.onDay,
       onLongPress: widget.onLongPress,
@@ -310,6 +383,7 @@ class _MonthListState extends State<_MonthList> {
             itemBuilder: (context, i) => _month(center + i),
           ),
           if (widget.end case final end?) SliverToBoxAdapter(child: end),
+          SliverToBoxAdapter(child: SizedBox(height: widget.room)),
         ],
       );
     },
