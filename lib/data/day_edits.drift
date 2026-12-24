@@ -1,0 +1,111 @@
+import 'tables.dart';
+
+-- When a day was last changed, in seconds since 1970 (UTC). A backup needs it
+-- to decide which of two records of the same day is newer.
+--
+-- The triggers keep it, so no method can forget it. A day without any record
+-- has no row: nothing here tells that something was deleted.
+CREATE TABLE day_edits (
+  "day" TEXT NOT NULL PRIMARY KEY CHECK ("day" IS date("day")),
+  edited_at INTEGER NOT NULL CHECK (edited_at BETWEEN 0 AND 253402300799)
+) STRICT;
+
+CREATE TRIGGER day_logs_insert_edits AFTER INSERT ON day_logs BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+END;
+
+CREATE TRIGGER day_logs_update_edits AFTER UPDATE ON day_logs BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER day_logs_delete_edits AFTER DELETE ON day_logs BEGIN
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER day_labels_insert_edits AFTER INSERT ON day_labels BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+END;
+
+CREATE TRIGGER day_labels_update_edits AFTER UPDATE ON day_labels BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER day_labels_delete_edits AFTER DELETE ON day_labels BEGIN
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER medication_logs_insert_edits AFTER INSERT ON medication_logs BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+END;
+
+CREATE TRIGGER medication_logs_update_edits AFTER UPDATE ON medication_logs BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER medication_logs_delete_edits AFTER DELETE ON medication_logs BEGIN
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER period_days_insert_edits AFTER INSERT ON period_days BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+END;
+
+CREATE TRIGGER period_days_update_edits AFTER UPDATE ON period_days BEGIN
+  INSERT INTO day_edits ("day", edited_at) VALUES (NEW."day", unixepoch())
+    ON CONFLICT ("day") DO UPDATE SET edited_at = excluded.edited_at;
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;
+
+CREATE TRIGGER period_days_delete_edits AFTER DELETE ON period_days BEGIN
+  UPDATE day_edits SET edited_at = unixepoch() WHERE "day" = OLD."day";
+  DELETE FROM day_edits WHERE "day" = OLD."day"
+    AND NOT EXISTS (SELECT 1 FROM day_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM day_labels WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE "day" = OLD."day")
+    AND NOT EXISTS (SELECT 1 FROM period_days WHERE "day" = OLD."day");
+END;

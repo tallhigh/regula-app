@@ -4,181 +4,34 @@
 //
 import 'package:drift/drift.dart';
 
-class Periods extends Table with TableInfo {
+class DayEdits extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  Periods(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
-  );
-  late final GeneratedColumn<String> start = GeneratedColumn<String>(
-    'start',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> end = GeneratedColumn<String>(
-    'end',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> excludedFromPrediction = GeneratedColumn<int>(
-    'excluded_from_prediction',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints:
-        'NOT NULL DEFAULT 0 CHECK (excluded_from_prediction IN (0, 1))',
-    defaultValue: const CustomExpression('0'),
-  );
-  late final GeneratedColumn<String> note = GeneratedColumn<String>(
-    'note',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    start,
-    end,
-    excludedFromPrediction,
-    note,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'periods';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
-  }
-
-  @override
-  Periods createAlias(String alias) {
-    return Periods(attachedDatabase, alias);
-  }
-
-  @override
-  bool get isStrict => true;
-  @override
-  List<String> get customConstraints => const [
-    'CHECK (start IS date(start))',
-    'CHECK ("end" IS date("end"))',
-    'CHECK ("end" >= start)',
-  ];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class PeriodEntries extends Table with TableInfo {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  PeriodEntries(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
-  );
-  late final GeneratedColumn<String> start = GeneratedColumn<String>(
-    'start',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> end = GeneratedColumn<String>(
-    'end',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  @override
-  List<GeneratedColumn> get $columns => [id, start, end];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'period_entries';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
-  }
-
-  @override
-  PeriodEntries createAlias(String alias) {
-    return PeriodEntries(attachedDatabase, alias);
-  }
-
-  @override
-  bool get isStrict => true;
-  @override
-  List<String> get customConstraints => const [
-    'CHECK (start IS date(start))',
-    'CHECK ("end" IS date("end"))',
-    'CHECK ("end" >= start)',
-  ];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class PeriodDays extends Table with TableInfo {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  PeriodDays(this.attachedDatabase, [this._alias]);
+  DayEdits(this.attachedDatabase, [this._alias]);
   late final GeneratedColumn<String> day = GeneratedColumn<String>(
     'day',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (day IS date(day))',
   );
-  late final GeneratedColumn<int> entry = GeneratedColumn<int>(
-    'entry',
+  late final GeneratedColumn<int> editedAt = GeneratedColumn<int>(
+    'edited_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
-    $customConstraints:
-        'NOT NULL REFERENCES period_entries(id) ON DELETE CASCADE',
+    $customConstraints: 'NOT NULL CHECK (edited_at BETWEEN 0 AND 253402300799)',
   );
   @override
-  List<GeneratedColumn> get $columns => [day, entry];
+  List<GeneratedColumn> get $columns => [day, editedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'period_days';
+  static const String $name = 'day_edits';
   @override
   Set<GeneratedColumn> get $primaryKey => {day};
   @override
@@ -187,79 +40,12 @@ class PeriodDays extends Table with TableInfo {
   }
 
   @override
-  PeriodDays createAlias(String alias) {
-    return PeriodDays(attachedDatabase, alias);
+  DayEdits createAlias(String alias) {
+    return DayEdits(attachedDatabase, alias);
   }
 
   @override
   bool get isStrict => true;
-  @override
-  List<String> get customConstraints => const [
-    'PRIMARY KEY (day)',
-    'CHECK (day IS date(day))',
-  ];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class LongCycleAnswers extends Table with TableInfo {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  LongCycleAnswers(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<String> start = GeneratedColumn<String>(
-    'start',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> nextStart = GeneratedColumn<String>(
-    'next_start',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> answer = GeneratedColumn<String>(
-    'answer',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  @override
-  List<GeneratedColumn> get $columns => [start, nextStart, answer];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'long_cycle_answers';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {start};
-  @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
-  }
-
-  @override
-  LongCycleAnswers createAlias(String alias) {
-    return LongCycleAnswers(attachedDatabase, alias);
-  }
-
-  @override
-  bool get isStrict => true;
-  @override
-  List<String> get customConstraints => const [
-    'PRIMARY KEY (start)',
-    'CHECK (start IS date(start))',
-    'CHECK (next_start IS date(next_start))',
-    'CHECK (next_start > start)',
-    'CHECK (answer IN (\'include\', \'exclude\'))',
-  ];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -698,6 +484,266 @@ class MedicationLogs extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class PeriodEntries extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PeriodEntries(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<String> start = GeneratedColumn<String>(
+    'start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> end = GeneratedColumn<String>(
+    'end',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, start, end];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'period_entries';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  PeriodEntries createAlias(String alias) {
+    return PeriodEntries(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'CHECK (start IS date(start))',
+    'CHECK ("end" IS date("end"))',
+    'CHECK ("end" >= start)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PeriodDays extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PeriodDays(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> entry = GeneratedColumn<int>(
+    'entry',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES period_entries(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, entry];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'period_days';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  PeriodDays createAlias(String alias) {
+    return PeriodDays(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (day)',
+    'CHECK (day IS date(day))',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Periods extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Periods(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<String> start = GeneratedColumn<String>(
+    'start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> end = GeneratedColumn<String>(
+    'end',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> excludedFromPrediction = GeneratedColumn<int>(
+    'excluded_from_prediction',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NOT NULL DEFAULT 0 CHECK (excluded_from_prediction IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    start,
+    end,
+    excludedFromPrediction,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'periods';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  Periods createAlias(String alias) {
+    return Periods(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'CHECK (start IS date(start))',
+    'CHECK ("end" IS date("end"))',
+    'CHECK ("end" >= start)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LongCycleAnswers extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LongCycleAnswers(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> start = GeneratedColumn<String>(
+    'start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> nextStart = GeneratedColumn<String>(
+    'next_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> answer = GeneratedColumn<String>(
+    'answer',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [start, nextStart, answer];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'long_cycle_answers';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {start};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  LongCycleAnswers createAlias(String alias) {
+    return LongCycleAnswers(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (start)',
+    'CHECK (start IS date(start))',
+    'CHECK (next_start IS date(next_start))',
+    'CHECK (next_start > start)',
+    'CHECK (answer IN (\'include\', \'exclude\'))',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class Settings extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -748,15 +794,64 @@ class Settings extends Table with TableInfo {
 
 class DatabaseAtV1 extends GeneratedDatabase {
   DatabaseAtV1(QueryExecutor e) : super(e);
-  late final Periods periods = Periods(this);
-  late final PeriodEntries periodEntries = PeriodEntries(this);
-  late final PeriodDays periodDays = PeriodDays(this);
-  late final LongCycleAnswers longCycleAnswers = LongCycleAnswers(this);
+  late final DayEdits dayEdits = DayEdits(this);
   late final DayLogs dayLogs = DayLogs(this);
+  late final Trigger dayLogsInsertEdits = Trigger(
+    'CREATE TRIGGER day_logs_insert_edits AFTER INSERT ON day_logs BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; END',
+    'day_logs_insert_edits',
+  );
   late final Labels labels = Labels(this);
   late final DayLabels dayLabels = DayLabels(this);
   late final Medications medications = Medications(this);
   late final MedicationLogs medicationLogs = MedicationLogs(this);
+  late final PeriodEntries periodEntries = PeriodEntries(this);
+  late final PeriodDays periodDays = PeriodDays(this);
+  late final Trigger dayLogsUpdateEdits = Trigger(
+    'CREATE TRIGGER day_logs_update_edits AFTER UPDATE ON day_logs BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'day_logs_update_edits',
+  );
+  late final Trigger dayLogsDeleteEdits = Trigger(
+    'CREATE TRIGGER day_logs_delete_edits AFTER DELETE ON day_logs BEGIN UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'day_logs_delete_edits',
+  );
+  late final Trigger dayLabelsInsertEdits = Trigger(
+    'CREATE TRIGGER day_labels_insert_edits AFTER INSERT ON day_labels BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; END',
+    'day_labels_insert_edits',
+  );
+  late final Trigger dayLabelsUpdateEdits = Trigger(
+    'CREATE TRIGGER day_labels_update_edits AFTER UPDATE ON day_labels BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'day_labels_update_edits',
+  );
+  late final Trigger dayLabelsDeleteEdits = Trigger(
+    'CREATE TRIGGER day_labels_delete_edits AFTER DELETE ON day_labels BEGIN UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'day_labels_delete_edits',
+  );
+  late final Trigger medicationLogsInsertEdits = Trigger(
+    'CREATE TRIGGER medication_logs_insert_edits AFTER INSERT ON medication_logs BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; END',
+    'medication_logs_insert_edits',
+  );
+  late final Trigger medicationLogsUpdateEdits = Trigger(
+    'CREATE TRIGGER medication_logs_update_edits AFTER UPDATE ON medication_logs BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'medication_logs_update_edits',
+  );
+  late final Trigger medicationLogsDeleteEdits = Trigger(
+    'CREATE TRIGGER medication_logs_delete_edits AFTER DELETE ON medication_logs BEGIN UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'medication_logs_delete_edits',
+  );
+  late final Trigger periodDaysInsertEdits = Trigger(
+    'CREATE TRIGGER period_days_insert_edits AFTER INSERT ON period_days BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; END',
+    'period_days_insert_edits',
+  );
+  late final Trigger periodDaysUpdateEdits = Trigger(
+    'CREATE TRIGGER period_days_update_edits AFTER UPDATE ON period_days BEGIN INSERT INTO day_edits (day, edited_at) VALUES (NEW.day, unixepoch()) ON CONFLICT (day) DO UPDATE SET edited_at = excluded.edited_at; UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'period_days_update_edits',
+  );
+  late final Trigger periodDaysDeleteEdits = Trigger(
+    'CREATE TRIGGER period_days_delete_edits AFTER DELETE ON period_days BEGIN UPDATE day_edits SET edited_at = unixepoch() WHERE day = OLD.day; DELETE FROM day_edits WHERE day = OLD.day AND NOT EXISTS (SELECT 1 FROM day_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM day_labels WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM medication_logs WHERE day = OLD.day) AND NOT EXISTS (SELECT 1 FROM period_days WHERE day = OLD.day); END',
+    'period_days_delete_edits',
+  );
+  late final Periods periods = Periods(this);
+  late final LongCycleAnswers longCycleAnswers = LongCycleAnswers(this);
   late final Settings settings = Settings(this);
   late final Index periodsStart = Index(
     'periods_start',
@@ -771,15 +866,28 @@ class DatabaseAtV1 extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
-    periods,
-    periodEntries,
-    periodDays,
-    longCycleAnswers,
+    dayEdits,
     dayLogs,
+    dayLogsInsertEdits,
     labels,
     dayLabels,
     medications,
     medicationLogs,
+    periodEntries,
+    periodDays,
+    dayLogsUpdateEdits,
+    dayLogsDeleteEdits,
+    dayLabelsInsertEdits,
+    dayLabelsUpdateEdits,
+    dayLabelsDeleteEdits,
+    medicationLogsInsertEdits,
+    medicationLogsUpdateEdits,
+    medicationLogsDeleteEdits,
+    periodDaysInsertEdits,
+    periodDaysUpdateEdits,
+    periodDaysDeleteEdits,
+    periods,
+    longCycleAnswers,
     settings,
     periodsStart,
     medicationLogsDay,
@@ -788,10 +896,122 @@ class DatabaseAtV1 extends GeneratedDatabase {
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'day_logs',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [TableUpdate('day_edits', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'period_entries',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('period_days', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'day_logs',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.insert),
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'day_logs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'day_labels',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [TableUpdate('day_edits', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'day_labels',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.insert),
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'day_labels',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'medication_logs',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [TableUpdate('day_edits', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'medication_logs',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.insert),
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'medication_logs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'period_days',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [TableUpdate('day_edits', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'period_days',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.insert),
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'period_days',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('day_edits', kind: UpdateKind.update),
+        TableUpdate('day_edits', kind: UpdateKind.delete),
+      ],
     ),
   ]);
   @override

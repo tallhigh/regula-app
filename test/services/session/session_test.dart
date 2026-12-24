@@ -27,7 +27,7 @@ void main() {
 
       await writeEverything(await app.unlock(ownPin), 'first');
       final first = await dump(app.diary);
-      expect(first, hasLength(10));
+      expect(first, hasLength(11));
       expect(first.values, everyElement(isNotEmpty));
       expect('$first', contains('note first'));
       app.session.lock();
@@ -60,7 +60,7 @@ void main() {
           if (value.isNotEmpty) key,
       };
       expect(filled, {'labels', 'settings'});
-      expect(rows, hasLength(10));
+      expect(rows, hasLength(11));
       final otherLabels = [for (final l in await other.readLabels()) l.key];
       app.session.lock();
       final own = await app.unlock(ownPin);

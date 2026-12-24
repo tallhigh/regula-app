@@ -12,6 +12,7 @@ import 'package:regula/data/tables.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/diary_content.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/patterns.dart';
 import 'package:regula/domain/period_entries.dart';
@@ -70,6 +71,7 @@ class MonthRecords {
     MedicationLogs,
     Settings,
   ],
+  include: {'day_edits.drift'},
 )
 class RegulaDatabase extends _$RegulaDatabase {
   @visibleForTesting
@@ -905,7 +907,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     if (await readTrackingTopics() != null) await _syncCatalog(const {});
   });
 
-  static const _topicsKey = 'tracking_topics';
+  static const _topicsKey = DiarySettings.trackingTopics;
 
   /// Null before [setUpLabels]. Empty if the user chose no topic.
   Future<Set<TrackingTopic>?> readTrackingTopics() async {
@@ -954,7 +956,7 @@ class RegulaDatabase extends _$RegulaDatabase {
   }
 
   /// Built-in keys in the order the user gave them, only of arranged groups.
-  static const _orderKey = 'label_order';
+  static const _orderKey = DiarySettings.labelOrder;
 
   /// The place of each built-in label. The user can change it inside its group.
   /// A label that is new in this app version comes last in an arranged group.
@@ -1200,7 +1202,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     );
   });
 
-  static const _predictionsKey = 'show_predictions';
+  static const _predictionsKey = DiarySettings.showPredictions;
 
   /// Whether the user wants to see predictions, the `enabled` of
   /// `predictIfEnabled`. True until it is switched off.
@@ -1242,7 +1244,231 @@ class RegulaDatabase extends _$RegulaDatabase {
     }
   });
 
-  /// Waits until a running [readPatternRecords] has stopped, at most one query.
+  /// Everything the user recorded, from one moment. For the backup and the CSV
+  /// file.
+  ///
+  /// [close] ends the reading with a [DatabaseFailure].
+  Future<DiaryContent> readContent() => _beforeClose(_run(_readContent));
+
+  /// Replaces everything the user recorded by what [change] makes of it. All of
+  /// it is written or nothing.
+  ///
+  /// [change] must return content that keeps the rules of this class, see
+  /// `mergeDiaries`. The ids in it only tie its lists together. The rows get
+  /// new ids, so every screen has to read again.
+  ///
+  /// The diary does not belong to the welcome screens afterwards. Other
+  /// settings that are not in [DiarySettings.all] stay, or go too with
+  /// [dropOtherSettings].
+  ///
+  /// [close] waits for the end. It stops the change if nothing is written yet.
+  Future<void> changeContent(
+    Future<DiaryContent> Function(DiaryContent stored) change, {
+    required bool dropOtherSettings,
+  }) => _beforeClose(
+    _run(() async {
+      final content = await change(await _readContent());
+      _stopIfClosing();
+      await _writeContent(content, dropOtherSettings: dropOtherSettings);
+    }),
+  );
+
+  void _stopIfClosing() {
+    if (_closing) throw const DatabaseFailure(DatabaseFailureKind.operation);
+  }
+
+  /// Makes [close] wait for [work].
+  Future<T> _beforeClose<T>(Future<T> work) {
+    final ended = work.then<void>((_) {}, onError: (Object _) {});
+    _patternReads.add(ended);
+    unawaited(ended.whenComplete(() => _patternReads.remove(ended)));
+    return work;
+  }
+
+  Future<DiaryContent> _readContent() async {
+    Future<List<D>> all<T extends Table, D>(
+      TableInfo<T, D> table,
+      List<Expression<Object>> order,
+    ) {
+      _stopIfClosing();
+      return (select(table)..orderBy([
+            for (final column in order) (_) => OrderingTerm(expression: column),
+          ]))
+          .get();
+    }
+
+    return DiaryContent(
+      labels: await all(labels, [labels.id]),
+      medications: await all(medications, [medications.id]),
+      dayLogs: await all(dayLogs, [dayLogs.day]),
+      dayLabels: await all(dayLabels, [dayLabels.day, dayLabels.labelId]),
+      medicationLogs: await all(medicationLogs, [
+        medicationLogs.day,
+        medicationLogs.id,
+      ]),
+      periodEntries: await all(periodEntries, [periodEntries.start]),
+      periodDays: await all(periodDays, [periodDays.day]),
+      periods: await all(periods, [periods.start]),
+      longCycleAnswers: await readLongCycleAnswers(),
+      settings: {
+        for (final setting in await all(settings, [settings.key]))
+          if (DiarySettings.all.contains(setting.key))
+            setting.key: setting.value,
+      },
+      editedAt: {
+        for (final edit in await all(dayEdits, [dayEdits.day]))
+          Day.parse(edit.day): edit.editedAt,
+      },
+    );
+  }
+
+  Future<void> _writeContent(
+    DiaryContent content, {
+    required bool dropOtherSettings,
+  }) async {
+    // A row must not get an id that an open screen still holds.
+    final used = {
+      for (final row in await customSelect(
+        'SELECT name, seq FROM sqlite_sequence',
+      ).get())
+        row.read<String>('name'): row.read<int>('seq'),
+    };
+    int Function(int) newId(TableInfo<Table, Object?> table) {
+      final base = used[table.actualTableName] ?? 0;
+      return (id) => base + id;
+    }
+
+    final labelId = newId(labels);
+    final medicationId = newId(medications);
+    final entryId = newId(periodEntries);
+
+    for (final table in <TableInfo<Table, Object?>>[
+      periodDays,
+      periodEntries,
+      periods,
+      longCycleAnswers,
+      dayLogs,
+      dayLabels,
+      labels,
+      medicationLogs,
+      medications,
+    ]) {
+      await delete(table).go();
+    }
+    await (delete(settings)..where(
+          (t) => dropOtherSettings
+              ? const Constant(true)
+              : t.key.isIn({...DiarySettings.all, _welcomeKey}),
+        ))
+        .go();
+
+    await batch((batch) {
+      batch
+        ..insertAll(labels, [
+          for (final label in content.labels)
+            LabelsCompanion.insert(
+              id: Value(labelId(label.id)),
+              key: Value(label.key),
+              customName: Value(label.customName),
+              group: label.group,
+              kind: label.kind,
+              enabled: Value(label.enabled),
+              position: label.position,
+            ),
+        ])
+        ..insertAll(medications, [
+          for (final medication in content.medications)
+            MedicationsCompanion.insert(
+              id: Value(medicationId(medication.id)),
+              name: medication.name,
+              dose: Value(medication.dose),
+              kind: medication.kind,
+              enabled: Value(medication.enabled),
+            ),
+        ])
+        ..insertAll(dayLogs, [
+          for (final log in content.dayLogs)
+            DayLogsCompanion.insert(
+              day: log.day,
+              bleeding: Value(log.bleeding),
+              notPeriod: Value(log.notPeriod),
+              pain: Value(log.pain),
+              mood: Value(log.mood),
+              sleepMinutes: Value(log.sleepMinutes),
+              noSymptoms: Value(log.noSymptoms),
+              note: Value(log.note),
+            ),
+        ])
+        ..insertAll(dayLabels, [
+          for (final record in content.dayLabels)
+            DayLabelsCompanion.insert(
+              day: record.day,
+              labelId: labelId(record.labelId),
+              severity: Value(record.severity),
+              durationMinutes: Value(record.durationMinutes),
+            ),
+        ])
+        ..insertAll(medicationLogs, [
+          for (final log in content.medicationLogs)
+            MedicationLogsCompanion.insert(
+              day: log.day,
+              medicationId: medicationId(log.medicationId),
+              minuteOfDay: Value(log.minuteOfDay),
+            ),
+        ])
+        ..insertAll(periodEntries, [
+          for (final entry in content.periodEntries)
+            PeriodEntriesCompanion.insert(
+              id: Value(entryId(entry.id)),
+              start: entry.start,
+              end: entry.end,
+            ),
+        ])
+        ..insertAll(periodDays, [
+          for (final mark in content.periodDays)
+            PeriodDaysCompanion.insert(
+              day: mark.day,
+              entry: entryId(mark.entry),
+            ),
+        ])
+        ..insertAll(periods, [
+          for (final period in content.periods)
+            PeriodsCompanion.insert(
+              start: period.start,
+              end: period.end,
+              excludedFromPrediction: Value(period.excludedFromPrediction),
+              note: Value(period.note),
+            ),
+        ])
+        ..insertAll(longCycleAnswers, [
+          for (final MapEntry(key: cycle, value: answer)
+              in content.longCycleAnswers.entries)
+            LongCycleAnswersCompanion.insert(
+              start: cycle.start,
+              nextStart: cycle.nextStart,
+              answer: answer,
+            ),
+        ])
+        ..insertAll(settings, [
+          for (final MapEntry(:key, :value) in content.settings.entries)
+            SettingsCompanion.insert(key: key, value: value),
+        ]);
+    });
+    // The backup can come from an app version with other built-in labels.
+    await updateLabelCatalog();
+
+    // The triggers wrote the time of this change.
+    await delete(dayEdits).go();
+    await batch(
+      (batch) => batch.insertAll(dayEdits, [
+        for (final MapEntry(key: day, value: time) in content.editedAt.entries)
+          DayEditsCompanion.insert(day: day.iso, editedAt: time),
+      ]),
+    );
+  }
+
+  /// Waits until a running [readPatternRecords] has stopped, at most one query,
+  /// and for [readContent] and [changeContent].
   /// Closing in the middle of its transaction would raise an error in the
   /// isolate of the database, where nobody can catch it.
   @override

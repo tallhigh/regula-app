@@ -1,0 +1,434 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/domain/custom_labels.dart';
+import 'package:regula/domain/cycle.dart';
+import 'package:regula/domain/day.dart';
+import 'package:regula/domain/diary_content.dart';
+import 'package:regula/domain/diary_merge.dart';
+import 'package:regula/domain/label_catalog.dart';
+import 'package:regula/domain/period_rules.dart';
+import 'package:regula/domain/prediction.dart';
+import 'package:regula/domain/records.dart';
+
+final _day = Day(2026, 3, 1);
+
+Label _label(
+  int id,
+  String name, {
+  LabelKind kind = LabelKind.presence,
+  bool enabled = true,
+  int position = 0,
+}) => Label(
+  id: id,
+  key: null,
+  customName: name,
+  group: LabelGroup.custom.name,
+  kind: kind,
+  enabled: enabled,
+  position: position,
+);
+
+Label _builtIn(int id, BuiltInLabel label, {String? group}) => Label(
+  id: id,
+  key: label.name,
+  customName: null,
+  group: group ?? label.group.name,
+  kind: label.kind,
+  enabled: true,
+  position: label.index,
+);
+
+/// A diary that keeps the rules of the database.
+///
+/// [levels] and [byHand] count days from [_day]. Every day was changed at
+/// [time], unless [times] says something else.
+DiaryContent _diary({
+  Map<int, Bleeding> levels = const {},
+  List<(int, int)> byHand = const [],
+  Map<int, String> notes = const {},
+  Set<int> excluded = const {},
+  int time = 100,
+  Map<int, int> times = const {},
+}) {
+  Day at(int offset) => _day.addDays(offset);
+  final entries = [
+    for (final (i, (start, end)) in byHand.indexed)
+      PeriodEntry(id: i + 1, start: at(start), end: at(end)),
+  ];
+  final bleeding = {
+    for (final MapEntry(:key, :value) in levels.entries) at(key): value,
+  };
+  final marks = [
+    for (final entry in entries)
+      for (final day in entry.range.days)
+        if (bleeding[day] == null) PeriodDay(day: day, entry: entry.id),
+  ];
+  final ranges = periodRanges(
+    bleeding: bleeding,
+    marked: {for (final mark in marks) mark.day},
+  );
+  return DiaryContent(
+    dayLogs: [
+      for (final MapEntry(:key, :value) in bleeding.entries)
+        DayLog(day: key, bleeding: value),
+    ],
+    periodEntries: entries,
+    periodDays: marks,
+    periods: [
+      for (final (i, range) in ranges.indexed)
+        Period(
+          id: i + 1,
+          start: range.start,
+          end: range.end,
+          excludedFromPrediction: excluded.contains(i),
+          note: notes[i],
+        ),
+    ],
+    editedAt: {
+      for (final day in {...bleeding.keys, for (final m in marks) m.day})
+        day: times[day.difference(_day)] ?? time,
+    },
+  );
+}
+
+/// Everything that a merge must give in both directions.
+List<Object?> _shape(DiaryContent diary) => [
+  for (final log in diary.dayLogs) (log.day, log.bleeding, log.note),
+  for (final p in diary.periods)
+    (p.start, p.end, p.excludedFromPrediction, p.note),
+  for (final e in diary.periodEntries) (e.start, e.end),
+  ({for (final m in diary.periodDays) m.day}.toList()..sort()).join(','),
+  for (final MapEntry(:key, :value) in diary.editedAt.entries) (key, value),
+];
+
+DiaryContent _merge(DiaryContent phone, DiaryContent file) =>
+    mergeDiaries(phone: phone, file: file);
+
+void main() {
+  const heavy = Bleeding.heavy;
+  const none = Bleeding.none;
+
+  group('days', () {
+    DiaryContent day(int pain, int time) => DiaryContent(
+      dayLogs: [DayLog(day: _day, pain: pain)],
+      editedAt: {_day: time},
+    );
+
+    test('the record that was changed last stays', () {
+      for (final (phone, file, pain) in [
+        (day(1, 10), day(2, 20), 2),
+        (day(1, 20), day(2, 10), 1),
+      ]) {
+        expect(_merge(phone, file).dayLogs.single.pain, pain);
+        expect(_merge(phone, file).editedAt, {_day: 20});
+      }
+    });
+
+    test('at the same time both directions give the same', () {
+      expect(
+        _shape(_merge(day(1, 5), day(2, 5))),
+        _shape(_merge(day(2, 5), day(1, 5))),
+      );
+    });
+
+    test('a day is taken as a whole', () {
+      final phone = DiaryContent(
+        labels: [_label(1, 'a')],
+        medications: const [
+          Medication(
+            id: 1,
+            name: 'm',
+            dose: null,
+            kind: MedicationKind.medication,
+            enabled: true,
+          ),
+        ],
+        dayLogs: [DayLog(day: _day, pain: 1, note: 'eski')],
+        dayLabels: [DayLabel(day: _day, labelId: 1)],
+        medicationLogs: [
+          MedicationLog(id: 1, day: _day, medicationId: 1, minuteOfDay: 0),
+        ],
+        editedAt: {_day: 1},
+      );
+      final merged = _merge(phone, day(0, 2));
+      expect(merged.dayLogs.single.pain, 0);
+      expect(merged.dayLogs.single.note, isNull);
+      expect(merged.dayLabels, isEmpty);
+      expect(merged.medicationLogs, isEmpty);
+      expect(merged.labels, hasLength(1));
+      expect(merged.medications, hasLength(1));
+    });
+
+    test('a trigger that is a symptom now takes "no symptoms" away', () {
+      final file = DiaryContent(
+        labels: [
+          _builtIn(1, BuiltInLabel.cramps, group: LabelGroup.trigger.name),
+        ],
+        dayLogs: [DayLog(day: _day, noSymptoms: true)],
+        dayLabels: [DayLabel(day: _day, labelId: 1, severity: 1)],
+        editedAt: {_day: 1},
+      );
+      final phone = DiaryContent(labels: [_builtIn(7, BuiltInLabel.cramps)]);
+      expect(_merge(const DiaryContent(), file).dayLogs, hasLength(1));
+      final merged = _merge(phone, file);
+      expect(merged.dayLogs, isEmpty);
+      expect(merged.dayLabels.single.labelId, merged.labels.single.id);
+      expect(merged.editedAt.keys, [_day]);
+    });
+  });
+
+  group('periods', () {
+    test('overlapping periods become one and keep both notes', () {
+      final phone = _diary(byHand: [(0, 4)], notes: {0: 'b'});
+      final file = _diary(byHand: [(3, 7)], notes: {0: 'a'}, excluded: {0});
+      for (final merged in [_merge(phone, file), _merge(file, phone)]) {
+        final period = merged.periods.single;
+        expect((period.start, period.end), (_day, _day.addDays(7)));
+        // The earlier period first, not the alphabet.
+        expect(period.note, 'b\na');
+        expect(period.excludedFromPrediction, isTrue);
+        expect(merged.periodEntries.single.range.days, hasLength(8));
+        expect(merged.periodDays, hasLength(8));
+      }
+    });
+
+    test('a period of the file can join two on the phone', () {
+      final phone = _diary(byHand: [(0, 2), (8, 10)], notes: {0: 'x', 1: 'y'});
+      final file = _diary(levels: {4: heavy, 6: heavy});
+      final merged = _merge(phone, file);
+      expect(merged.periods.single.range.days, hasLength(11));
+      expect(merged.periods.single.note, 'x\ny');
+      // Entries that do not overlap stay two.
+      expect(merged.periodEntries, hasLength(2));
+    });
+
+    test('a newer "none" splits a period', () {
+      final phone = _diary(byHand: [(0, 6)], notes: {0: 'n'}, excluded: {0});
+      final file = _diary(levels: {3: none, 4: none}, time: 200);
+      final merged = _merge(phone, file);
+      expect([for (final p in merged.periods) p.note], ['n', null]);
+      expect(merged.periods.every((p) => p.excludedFromPrediction), isTrue);
+      expect(merged.periodEntries, hasLength(1));
+      expect(merged.periodDays, hasLength(5));
+      // An older one does not.
+      expect(
+        _merge(phone, _diary(levels: {3: none, 4: none}, time: 50)).periods,
+        hasLength(1),
+      );
+    });
+
+    test('an entry without a mark and a period goes away', () {
+      final phone = _diary(byHand: [(0, 1)], notes: {0: 'n'});
+      final file = _diary(levels: {0: none, 1: none}, time: 200);
+      final merged = _merge(phone, file);
+      expect(merged.periods, isEmpty);
+      expect(merged.periodEntries, isEmpty);
+      expect(merged.periodDays, isEmpty);
+    });
+
+    test('an answer stays only while its cycle does', () {
+      final diary = _diary(byHand: [(0, 2), (120, 122)]);
+      final cycle = completedCycles(diary.periods).single;
+      DiaryContent answered(LongCycleAnswer answer) => DiaryContent(
+        periodEntries: diary.periodEntries,
+        periodDays: diary.periodDays,
+        periods: diary.periods,
+        editedAt: diary.editedAt,
+        longCycleAnswers: {cycle: answer},
+      );
+      final phone = answered(LongCycleAnswer.include);
+      final file = answered(LongCycleAnswer.exclude);
+      expect(_merge(diary, file).longCycleAnswers.values, [
+        LongCycleAnswer.exclude,
+      ]);
+      expect(_merge(phone, file).longCycleAnswers.values, [
+        LongCycleAnswer.include,
+      ]);
+      expect(
+        _merge(phone, _diary(byHand: [(60, 62)])).longCycleAnswers,
+        isEmpty,
+      );
+    });
+
+    test('random diaries: order, repetition and the rules', () {
+      final random = Random(27);
+      DiaryContent make() {
+        final levels = {
+          for (var i = 0; i < 40; i++)
+            if (random.nextInt(3) == 0) i: Bleeding.values[random.nextInt(5)],
+        };
+        final byHand = <(int, int)>[];
+        for (var at = random.nextInt(8); at < 38;) {
+          final end = at + random.nextInt(4);
+          byHand.add((at, end));
+          at = end + 1 + random.nextInt(12);
+        }
+        return _diary(
+          levels: levels,
+          byHand: byHand,
+          notes: {
+            for (var i = 0; i < 12; i++)
+              if (random.nextInt(3) == 0) i: 'n${random.nextInt(6)}',
+          },
+          excluded: {
+            for (var i = 0; i < 12; i++)
+              if (random.nextInt(6) == 0) i,
+          },
+          times: {for (var i = 0; i < 45; i++) i: random.nextInt(4)},
+        );
+      }
+
+      for (var i = 0; i < 1000; i++) {
+        final (a, b) = (make(), make());
+        final once = _merge(a, b);
+        expect(_shape(_merge(b, a)), _shape(once));
+        expect(_shape(_merge(once, b)), _shape(once));
+        expect(_shape(_merge(once, a)), _shape(once));
+        expect(_shape(_merge(once, once)), _shape(once));
+
+        final ranges = periodRanges(
+          bleeding: {for (final log in once.dayLogs) log.day: ?log.periodLevel},
+          marked: {for (final mark in once.periodDays) mark.day},
+        );
+        expect(
+          [for (final p in once.periods) (p.start, p.end)],
+          [for (final range in ranges) (range.start, range.end)],
+        );
+        final entries = {for (final e in once.periodEntries) e.id: e.range};
+        for (final mark in once.periodDays) {
+          expect(entries[mark.entry]!.contains(mark.day), isTrue);
+        }
+        expect(
+          once.editedAt.length,
+          {
+            for (final log in once.dayLogs) log.day,
+            for (final mark in once.periodDays) mark.day,
+          }.length,
+        );
+      }
+    });
+  });
+
+  group('labels', () {
+    List<(String?, LabelKind, bool, int)> custom(DiaryContent diary) => [
+      for (final l in diary.labels)
+        (l.customName, l.kind, l.enabled, l.position),
+    ];
+
+    test('the same name is one label, the phone decides how it looks', () {
+      final phone = DiaryContent(
+        labels: [_label(4, 'IŞIK', enabled: false, position: 3)],
+      );
+      final file = DiaryContent(
+        labels: [_label(1, 'ışık', position: 9)],
+        dayLabels: [DayLabel(day: _day, labelId: 1)],
+        editedAt: {_day: 1},
+      );
+      final merged = _merge(phone, file);
+      expect(custom(merged), [('IŞIK', LabelKind.presence, false, 3)]);
+      expect(merged.dayLabels.single.labelId, merged.labels.single.id);
+    });
+
+    test('new labels go to the end, however many there are', () {
+      final phone = DiaryContent(labels: [_label(1, 'a', position: 5)]);
+      final file = DiaryContent(
+        labels: [
+          for (final (i, name) in ['b', 'c', 'd', 'e'].indexed)
+            _label(i + 1, name, position: 10 - i),
+        ],
+      );
+      final merged = _merge(phone, file);
+      expect(
+        {for (final l in merged.labels) l.customName: l.position},
+        {'a': 5, 'e': 6, 'd': 7, 'c': 8, 'b': 9},
+      );
+    });
+
+    test('a name of another kind gets a number, once', () {
+      final long = 'x' * maxLabelNameLength;
+      for (final name in ['a', long]) {
+        final phone = DiaryContent(labels: [_label(1, name)]);
+        final file = DiaryContent(
+          labels: [_label(1, name, kind: LabelKind.severity)],
+          dayLabels: [DayLabel(day: _day, labelId: 1, severity: 2)],
+          editedAt: {_day: 1},
+        );
+        final once = _merge(phone, file);
+        final added = once.labels.last;
+        expect(added.customName, endsWith(' 2'));
+        expect(labelNameProblem(added.customName!), isNull);
+        expect(once.dayLabels.single.labelId, added.id);
+        expect(custom(_merge(once, file)), custom(once));
+      }
+    });
+
+    test('names that the letter I makes alike never share a label', () {
+      // `I` is the same as `ı` and as `i`, but these two differ.
+      final phone = DiaryContent(labels: [_label(1, 'I')]);
+      final file = DiaryContent(labels: [_label(1, 'ı'), _label(2, 'i')]);
+      final merged = _merge(phone, file);
+      expect(merged.labels, hasLength(2));
+      expect(custom(_merge(merged, file)), custom(merged));
+    });
+
+    test('a built-in label is found by its key, an unknown one stays', () {
+      const unknown = Label(
+        id: 1,
+        key: 'fromLater',
+        customName: null,
+        group: 'later',
+        kind: LabelKind.presence,
+        enabled: true,
+        position: 99,
+      );
+      final phone = DiaryContent(labels: [_builtIn(8, BuiltInLabel.aura)]);
+      final file = DiaryContent(
+        labels: [unknown, _builtIn(2, BuiltInLabel.aura)],
+      );
+      expect(
+        [for (final l in _merge(phone, file).labels) l.key],
+        ['aura', 'fromLater'],
+      );
+    });
+  });
+
+  test('a medication is the same with the same name, dose and kind', () {
+    Medication medication(int id, String? dose, {bool enabled = true}) =>
+        Medication(
+          id: id,
+          name: 'm',
+          dose: dose,
+          kind: MedicationKind.medication,
+          enabled: enabled,
+        );
+    final phone = DiaryContent(
+      medications: [medication(5, '1', enabled: false)],
+    );
+    final file = DiaryContent(
+      medications: [medication(1, null), medication(2, '1')],
+      medicationLogs: [
+        MedicationLog(id: 1, day: _day, medicationId: 2, minuteOfDay: 9),
+      ],
+      editedAt: {_day: 1},
+    );
+    final merged = _merge(phone, file);
+    expect(
+      [for (final m in merged.medications) (m.dose, m.enabled)],
+      [('1', false), (null, true)],
+    );
+    expect(merged.medicationLogs.single.medicationId, 1);
+  });
+
+  test('settings come from the file only before the diary is set up', () {
+    const file = DiaryContent(
+      settings: {
+        DiarySettings.trackingTopics: 'pcos',
+        DiarySettings.showPredictions: 'off',
+      },
+    );
+    const phone = DiaryContent(settings: {DiarySettings.trackingTopics: ''});
+    expect(_merge(phone, file).settings, phone.settings);
+    expect(_merge(const DiaryContent(), file).settings, file.settings);
+  });
+}
