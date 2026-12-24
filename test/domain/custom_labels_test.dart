@@ -79,6 +79,27 @@ void main() {
     expect(isSameLabelName('Ofis', 'Ofis günü'), isFalse);
   });
 
+  test('a search knows both kinds of I', () {
+    bool finds(String name, String query, {bool turkishOnly = true}) =>
+        labelNameContains(name, query, turkishOnly: turkishOnly);
+    for (final only in [true, false]) {
+      for (final (name, query) in [
+        ('Işığa duyarlılık', 'IŞIĞA'),
+        ('IŞIK', 'ışı'),
+        ('İshal', 'ishal'),
+        ('ishal', 'İSHAL'),
+        ('Baş ağrısı', ' AĞRISI '),
+        ('Baş ağrısı', ''),
+      ]) {
+        expect(finds(name, query, turkishOnly: only), isTrue, reason: query);
+      }
+      expect(finds('ılık', 'ilik', turkishOnly: only), isFalse);
+    }
+    expect(finds('ilik', 'ILIK'), isFalse);
+    expect(finds('ılık', 'İLİK'), isFalse);
+    expect(finds('Migraine', 'MIGRAINE', turkishOnly: false), isTrue);
+  });
+
   test('no result shows the name as text', () {
     const label = Label(
       id: 1,

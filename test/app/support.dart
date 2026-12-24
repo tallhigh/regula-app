@@ -10,6 +10,8 @@ import 'package:regula/app/router.dart';
 import 'package:regula/app/routes.dart';
 import 'package:regula/app/system_navigation.dart';
 import 'package:regula/data/regula_database.dart';
+import 'package:regula/domain/entitlement.dart';
+import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_tab_bar.dart';
@@ -117,6 +119,12 @@ class TestApp {
       tester.widget<RegulaTabBar>(find.byType(RegulaTabBar)).selected;
 }
 
+/// Never asks a store, whose answer would be waited for after the test.
+class _NoStore extends EntitlementNotifier {
+  @override
+  Entitlement build() => Entitlement.free;
+}
+
 /// Starts locked.
 Future<TestApp> pumpNavigation(
   WidgetTester tester, {
@@ -128,6 +136,7 @@ Future<TestApp> pumpNavigation(
   final container = ProviderContainer(
     overrides: [
       sessionControllerProvider.overrideWith(FakeSession.new),
+      entitlementProvider.overrideWith(_NoStore.new),
       if (onboardingDone != null)
         onboardingDoneProvider.overrideWith((ref) => onboardingDone()),
       if (diaryRoutes != null)

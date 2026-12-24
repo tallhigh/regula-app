@@ -202,6 +202,82 @@ void main() {
     });
   });
 
+  group('managing labels', () {
+    /// Whether a day has the choice and a symptom at once.
+    Future<bool> contradicts() async =>
+        (await database
+                .customSelect(
+                  'SELECT 1 FROM day_logs d JOIN day_labels r ON r.day = d.day '
+                  'JOIN labels l ON l.id = r.label_id '
+                  "WHERE d.no_symptoms = 1 AND l.\"group\" <> 'trigger'",
+                )
+                .get())
+            .isNotEmpty;
+
+    Future<Label> custom(String name) async =>
+        (await database.insertCustomLabel(
+          name,
+          LabelKind.presence,
+          maxCustom: null,
+          reservedNames: const [],
+        ) as CustomLabelSaved).label;
+
+    test('neither brings the choice back nor contradicts it', () async {
+      final label = await custom('a');
+      final other = await custom('b');
+      final next = day.addDays(1);
+      // Chosen, then replaced by a symptom.
+      await database.saveDayLog(DayLog(day: day, mood: 3, noSymptoms: true));
+      await database.saveDayLabel(DayLabel(day: day, labelId: label.id));
+      // Chosen, with nothing against it.
+      await database.saveDayLog(DayLog(day: next, noSymptoms: true));
+      expect(await stored(), [null, 1]);
+
+      for (final step in <Future<Object?> Function()>[
+        () => database.updateCustomLabelName(
+          label.id,
+          'c',
+          reservedNames: const [],
+        ),
+        () => database.setLabelEnabled(label.id, enabled: false),
+        () => database.setLabelEnabled(label.id, enabled: true),
+        () => database.arrangeLabels([other.id, label.id]),
+        () => database.arrangeLabels([stress.labelId]),
+        () => database.arrangeLabels([cramps.labelId]),
+        () => database.deleteCustomLabel(label.id),
+        () => database.deleteCustomLabel(label.id, recordedDays: 1),
+      ]) {
+        await step();
+        expect(await stored(), [null, 1]);
+        expect(await contradicts(), isFalse);
+      }
+      expect(await database.readDayLabels(day), isEmpty);
+      expect((await read(day))!.mood, 3);
+    });
+
+    test('a trigger that becomes a symptom in an arranged group', () async {
+      final ids = [
+        for (final label in await database.readLabels())
+          if (label.group == LabelGroup.pain.name) label.id,
+      ];
+      await database.arrangeLabels([...ids.reversed]);
+      final order = [for (final l in await database.readLabels()) l.id];
+      // As if an older version had it among the triggers.
+      await database.customStatement(
+        "UPDATE labels SET \"group\" = 'trigger' WHERE id = ?",
+        [cramps.labelId],
+      );
+      await database.saveDayLog(DayLog(day: day, mood: 3, noSymptoms: true));
+      await database.saveDayLabel(cramps);
+      expect(await stored(), [1]);
+
+      await database.updateLabelCatalog();
+      expect(await stored(), [null]);
+      expect(await contradicts(), isFalse);
+      expect([for (final l in await database.readLabels()) l.id], order);
+    });
+  });
+
   test('the table refuses "false"', () async {
     await expectLater(
       database.customStatement(

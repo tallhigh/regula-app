@@ -9,16 +9,27 @@ import 'package:regula/ui/theme/regula_text.dart';
 
 /// Rows on one card, with an optional heading above it.
 class RegulaListGroup extends StatelessWidget {
-  const RegulaListGroup({required this.children, this.title, super.key})
-    : _inCard = false;
+  const RegulaListGroup({
+    required this.children,
+    this.title,
+    this.action,
+    super.key,
+  }) : _inCard = false,
+       assert(title != null || action == null);
 
   /// Rows in a `RegulaSectionCard`, which brings the color, the heading and
   /// the room at the sides.
   const RegulaListGroup.inCard({required this.children, super.key})
     : title = null,
+      action = null,
       _inCard = true;
 
   final String? title;
+
+  /// Usually a `RegulaButton.link` beside the [title]. Moves below it when both
+  /// do not fit.
+  final Widget? action;
+
   final List<Widget> children;
   final bool _inCard;
 
@@ -51,18 +62,27 @@ class RegulaListGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      spacing: RegulaSpace.x8,
+      // The action is higher than the title and brings room of its own.
+      spacing: action == null ? RegulaSpace.x8 : 0,
       children: [
         if (title case final title?)
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: RegulaText.note.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colors.sub,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: RegulaSpace.x12,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: RegulaText.note.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.sub,
+                  ),
+                ),
               ),
-            ),
+              ?action,
+            ],
           ),
         Material(
           color: colors.card,
@@ -180,26 +200,10 @@ class RegulaListRow extends StatelessWidget {
                       spacing: 14,
                       runSpacing: 2,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              title,
-                              style: RegulaText.body.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: color,
-                              ),
-                            ),
-                            if (subtitle case final subtitle?)
-                              Text(
-                                subtitle,
-                                style: RegulaText.note.copyWith(
-                                  color: colors.sub,
-                                ),
-                              ),
-                          ],
+                        _RowText(
+                          title: title,
+                          subtitle: subtitle,
+                          color: color,
                         ),
                         if (value case final value?)
                           Text(
@@ -249,6 +253,87 @@ class _FlowValue extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A row with buttons of its own, which the screen reader reads one by one. The
+/// [actions] move below the text when both do not fit.
+class RegulaActionRow extends StatelessWidget {
+  const RegulaActionRow({
+    required this.title,
+    required this.actions,
+    this.subtitle,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+
+  /// `RegulaIconButton`s that name the row they belong to.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: _RowInset.of(context),
+        vertical: RegulaSpace.x8,
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 14,
+        runSpacing: RegulaSpace.x8,
+        children: [
+          MergeSemantics(
+            child: _RowText(
+              title: title,
+              subtitle: subtitle,
+              color: context.colors.ink,
+            ),
+          ),
+          Wrap(
+            spacing: RegulaSpace.x8,
+            runSpacing: RegulaSpace.x8,
+            children: actions,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _RowText extends StatelessWidget {
+  const _RowText({
+    required this.title,
+    required this.subtitle,
+    required this.color,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    spacing: 2,
+    children: [
+      Text(
+        title,
+        style: RegulaText.body.copyWith(
+          fontWeight: FontWeight.w500,
+          color: color,
+        ),
+      ),
+      if (subtitle case final subtitle?)
+        Text(
+          subtitle,
+          style: RegulaText.note.copyWith(color: context.colors.sub),
+        ),
+    ],
+  );
 }
 
 /// One setting with a switch on a card of its own, as in `Onboarding-3`. The
