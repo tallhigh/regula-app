@@ -108,18 +108,23 @@ class SessionController extends Notifier<SessionState>
     try {
       final root = await _device.dataDirectory();
       final files = _files = DiaryFiles(root);
-      final appDataExists = files.hasData();
-      files.erasing.forEach(files.delete);
+      final hasData = files.hasData();
+      // Otherwise every diary answers with the problem of the mark once its PIN
+      // is known, see [startOver].
+      final readable = files.canReadErasing;
+      if (readable) files.erasing.forEach(files.delete);
       if (!ref.mounted) return;
       ref.read(lockTimeoutProvider.notifier).load(root);
       ref.read(remindersProvider.notifier).load(root);
       ref.read(onboardingProvider.notifier).load(root);
-      if (files.erasingReminders) await _clearReminders();
+      if (readable && files.erasingReminders) await _clearReminders();
       if (!ref.mounted) return;
 
       _keys = SealedKeys(await _device.loadCrypto(), files);
       final vault = _vault = await _device.openVault();
-      final prepared = await vault.prepare(appDataExists: appDataExists);
+      final prepared = await vault.prepare(
+        appDataExists: hasData || files.made && await _isThere(vault),
+      );
       _pinSet = prepared.pinRequired;
       // A mark next to a new vault is a leftover, from a phone backup maybe.
       if (prepared.created) files.forgetMade();
@@ -136,16 +141,45 @@ class SessionController extends Notifier<SessionState>
     }
   }
 
+  /// The mark that both diaries were made goes away with the app. So next to a
+  /// vault it means that the diaries are lost, not that the app is new. Without
+  /// a vault it means nothing, it may come from a phone backup.
+  static Future<bool> _isThere(KeyVault vault) async {
+    try {
+      await vault.remainingWait();
+      return true;
+    } on VaultFailure catch (failure) {
+      // `prepare` runs into any other failure too and reports it.
+      return failure != VaultFailure.missing;
+    }
+  }
+
   // Lock screen.
 
   @override
-  Future<UnlockAttempt> unlockWithPin(Uint8List pin) => _unlock((vault) async {
-    return switch (await vault.unlockWithPin(pin)) {
-      Unlocked(:final session) => (session, const UnlockDone()),
-      WrongPin(:final wait) => (null, UnlockWrongPin(wait)),
-      MustWait(:final remaining) => (null, UnlockMustWait(remaining)),
-    };
-  }).whenComplete(() => pin.fillRange(0, pin.length, 0));
+  Future<UnlockAttempt> unlockWithPin(Uint8List pin) =>
+      _unlock((vault) => _askPin(vault, pin)).whenComplete(() => _zero(pin));
+
+  static Future<(VaultSession?, UnlockAttempt)> _askPin(
+    KeyVault vault,
+    Uint8List pin,
+  ) async => switch (await vault.unlockWithPin(pin)) {
+    Unlocked(:final session) => (session, const UnlockDone()),
+    WrongPin(:final wait) => (null, UnlockWrongPin(wait)),
+    MustWait(:final remaining) => (null, UnlockMustWait(remaining)),
+  };
+
+  static void _zero(Uint8List pin) => pin.fillRange(0, pin.length, 0);
+
+  @override
+  Future<UnlockAttempt> startOver([Uint8List? pin]) =>
+      _unlock(startOver: true, (vault) async {
+        if (pin != null) return _askPin(vault, pin);
+        // Null if a PIN is set, so this is no way around it.
+        return (await vault.openWithoutPin(), const UnlockInterrupted());
+      }).whenComplete(() {
+        if (pin != null) _zero(pin);
+      });
 
   @override
   Future<UnlockAttempt> unlockWithBiometrics(BiometricPromptText text) =>
@@ -155,21 +189,33 @@ class SessionController extends Notifier<SessionState>
       });
 
   Future<UnlockAttempt> _unlock(
-    Future<(VaultSession?, UnlockAttempt)> Function(KeyVault vault) ask,
-  ) {
+    Future<(VaultSession?, UnlockAttempt)> Function(KeyVault vault) ask, {
+    bool startOver = false,
+  }) {
     final locks = _locks;
     return _inOrder(() async {
-      if (!ref.mounted || state is! SessionLocked || locks != _locks) {
-        return const UnlockInterrupted();
-      }
+      if (!ref.mounted || locks != _locks) return const UnlockInterrupted();
+      final waiting = switch (state) {
+        SessionLocked() => true,
+        SessionFailed(problem: SessionProblem.damaged) => startOver,
+        _ => false,
+      };
+      if (!waiting) return const UnlockInterrupted();
       try {
         final (session, answer) = await ask(_vault!);
         if (session == null) return answer;
-        return await _show(session, locks)
+        return await _show(session, locks, startOver: startOver)
             ? const UnlockDone()
             : const UnlockInterrupted();
       } on Object catch (error) {
-        return UnlockFailed(SessionProblem.of(error));
+        final problem = SessionProblem.of(error);
+        if (ref.mounted) {
+          if (state case SessionFailed(problem: final old)
+              when old != problem) {
+            state = SessionFailed(problem);
+          }
+        }
+        return UnlockFailed(problem);
       }
     });
   }
@@ -179,10 +225,31 @@ class SessionController extends Notifier<SessionState>
       await _vault?.remainingWait() ?? Duration.zero;
 
   /// Opens the diary of [session]. False if the app was locked meanwhile.
-  Future<bool> _show(VaultSession session, int locks) async {
+  ///
+  /// With [startOver] a damaged one is replaced. Nothing but the failure of
+  /// this very opening leads there, so a sound diary cannot be erased.
+  Future<bool> _show(
+    VaultSession session,
+    int locks, {
+    bool startOver = false,
+  }) async {
     RegulaDatabase? diary;
+    var emptied = false;
     try {
-      if (locks == _locks) diary = await _openDiary(session);
+      if (locks == _locks) {
+        try {
+          diary = await _openDiary(session);
+        } on Object catch (error) {
+          if (!startOver ||
+              locks != _locks ||
+              SessionProblem.of(error) != SessionProblem.damaged) {
+            rethrow;
+          }
+          await _giveUp(session);
+          diary = await _openDiary(session);
+          emptied = true;
+        }
+      }
     } on Object {
       session.close();
       rethrow;
@@ -193,8 +260,48 @@ class SessionController extends Notifier<SessionState>
       return false;
     }
     _session = session;
-    state = SessionOpen(diary);
+    state = SessionOpen(diary, afterErasing: emptied);
     return true;
+  }
+
+  /// Marks the damaged diary in [slot] for erasure. The next opening replaces
+  /// it, also if the app stops in between.
+  ///
+  /// If the mark of an earlier erasure is what cannot be read, that erasure is
+  /// completed, from either diary: both are emptied. But the mark may be one of
+  /// a newer app version, so nothing is erased next to anything else of it.
+  Future<void> _giveUp(VaultSession session) async {
+    final files = _files!;
+    if (!files.erasingUnknown) {
+      return files.startErasing({session.diary.slot}, reminders: false);
+    }
+    if (_keys!.isNewer(0) || _keys!.isNewer(1)) {
+      throw SessionProblem.newerVersion;
+    }
+    for (final key in [session.diary, ?session.otherDiary]) {
+      await _requireNoneNewer(key);
+    }
+    files.eraseAllForUnknown();
+    await _clearReminders();
+    files.erasing.forEach(files.delete);
+  }
+
+  /// Throws if a newer app version wrote the diary of [vaultKey], or if that
+  /// cannot be told now. A lost or damaged diary has nothing to tell.
+  Future<void> _requireNoneNewer(DiaryKey vaultKey) async {
+    final files = _files!;
+    final slot = vaultKey.slot;
+    if (!files.has(slot) || files.isCut(slot)) return;
+    try {
+      final key = _keys!.read(slot, vaultKey.bytes);
+      try {
+        await _close(await _device.openDiary(files.database(slot), key));
+      } finally {
+        key.clear();
+      }
+    } on Object catch (error) {
+      if (SessionProblem.of(error) != SessionProblem.damaged) rethrow;
+    }
   }
 
   Future<RegulaDatabase> _openDiary(VaultSession session) async {
@@ -236,6 +343,7 @@ class SessionController extends Notifier<SessionState>
     final bool erased;
     try {
       erased = files.erasing.contains(slot);
+      if (!erased && files.isCut(slot)) throw SessionProblem.damaged;
       final fresh = erased || !files.has(slot);
       if (!erased && fresh && files.made) throw SessionProblem.damaged;
       if (fresh) files.delete(slot);

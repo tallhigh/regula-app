@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/services/session/diary_files.dart';
 import 'package:regula/services/session/lock_timeout.dart';
@@ -24,6 +26,17 @@ void main() {
     files.finishErasingReminders();
     expect(files.erasingReminders, isFalse);
     expect(files.hasData(), isFalse);
+  });
+
+  test('the key goes first, whatever happens to the database', () {
+    for (final slot in [0, 1]) {
+      final files = DiaryFiles(TestPhone().root);
+      // A folder with content cannot be deleted like a file.
+      File('${files.database(slot).path}/x').createSync(recursive: true);
+      files.key(slot).createSync();
+      expect(() => files.delete(slot), throwsA(isA<FileSystemException>()));
+      expect(files.key(slot).existsSync(), isFalse);
+    }
   });
 
   test('a missing root folder is an error, not a "no"', () {
