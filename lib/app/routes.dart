@@ -54,6 +54,7 @@ enum AppRoute {
   weekStart('/settings/week-start', RoutePlace.covering),
   sources('/settings/sources', RoutePlace.covering),
   privacyPolicy('/settings/privacy-policy', RoutePlace.covering),
+  terms('/settings/terms', RoutePlace.covering),
   reportProblem('/settings/report-problem', RoutePlace.covering),
   privacy('/settings/privacy', RoutePlace.covering),
   appLock('/settings/privacy/app-lock', RoutePlace.covering),

@@ -16,6 +16,8 @@ const _mayImport = <String>[
   'lib/features/patterns/found_pattern_card.dart',
   // Only the card with the plan. Every other row of the settings is free.
   'lib/features/settings/plan_section.dart',
+  // The screen that sells the plans. Nothing else may lie in this folder.
+  'lib/features/paywall/',
   // Only starts the service, so that a waiting payment is confirmed.
   'lib/app/start.dart',
   'lib/services/purchases/',
