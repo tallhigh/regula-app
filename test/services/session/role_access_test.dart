@@ -167,9 +167,8 @@ const _deviceSurface = <String, Map<String, Set<String>>>{
     'phoneInfoProvider': {},
   },
   _errorTrace: {
-    'ErrorTrace': {'lines', 'note'},
+    'ErrorTrace': {'lines', 'note', 'clear'},
     'errorTraceProvider': {},
-    'keepErrorTrace': {},
   },
 };
 const _outsideMembers = {
@@ -296,7 +295,7 @@ Iterable<String> _wrongSurface(Map<String, String> lib) sync* {
   for (final MapEntry(key: file, value: types) in _deviceSurface.entries) {
     yield* _difference(file, _topLevel(source(file)!), types.keys.toSet());
     for (final MapEntry(key: name, value: members) in types.entries) {
-      if (name.endsWith('Provider') || name == 'keepErrorTrace') continue;
+      if (name.endsWith('Provider')) continue;
       yield* _difference(name, _membersOf(source(file)!, name), members);
       yield* _strangeSupertypes(source(file)!, name);
     }
@@ -599,9 +598,7 @@ void main() {
           for (final type in types.keys) (type, path),
       ]) {
         // The vault has its own review, but what it exports is watched too.
-        if (type.endsWith('Provider') ||
-            type == 'keepErrorTrace' ||
-            type == 'BiometricPromptText') {
+        if (type.endsWith('Provider') || type == 'BiometricPromptText') {
           continue;
         }
         finds('in $type: ${line.split('\n').last.trim()}', path, (source) {

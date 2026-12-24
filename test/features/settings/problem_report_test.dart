@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/app/error_upkeep.dart';
 import 'package:regula/app/routes.dart';
 import 'package:regula/domain/entitlement.dart';
 import 'package:regula/features/settings/app_version.dart';
@@ -66,12 +68,26 @@ void main() {
     }
   });
 
-  testWidgets('the same words in both diaries', (tester) async {
+  testWidgets('the same words in both diaries, also after an error', (
+    tester,
+  ) async {
     final app = await startWithTwoPins(tester);
+    final flutter = FlutterError.onError;
+    final other = PlatformDispatcher.instance.onError;
+    keepErrorTrace(app.container);
+    FlutterError.onError = flutter;
+    PlatformDispatcher.instance.onError = other;
+
     final seen = <List<String>>[];
-    for (final (pin, word) in [(ownPin, _word), (otherPin, 'Other')]) {
+    for (final (pin, word) in [
+      (ownPin, _word),
+      (otherPin, 'Other'),
+      (ownPin, _word),
+    ]) {
       await app.unlock(pin);
-      await app.io(() => session.writeEverything(app.diary, word));
+      if (seen.length < 2) {
+        await app.io(() => session.writeEverything(app.diary, word));
+      }
       await app.openSettings();
       await app.press(tr.screenReportProblem);
       await app.until(
@@ -80,16 +96,12 @@ void main() {
       );
       seen.add(lock.textsOn(tester));
       failWith(app.container.read(errorTraceProvider), word);
+      expect(app.container.read(errorTraceProvider).lines, isNotEmpty);
       await app.lockNow();
     }
-    // The error between the two visits does not say in which diary it was.
-    expect(seen.first.join(), contains(tr.reportTraceNone));
-    await app.unlock(ownPin);
-    await app.openSettings();
-    await app.press(tr.screenReportProblem);
-    await app.settle();
-    expect(lock.textsOn(tester), seen.last);
-    expect(seen.join(), isNot(contains(_word)));
+    expect(seen[0].join(), contains(tr.reportTraceNone));
+    expect(seen[1], seen[0]);
+    expect(seen[2], seen[0]);
   });
 
   testWidgets('without a mail app the button is off and says why', (

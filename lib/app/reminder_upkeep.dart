@@ -6,7 +6,7 @@ import 'package:regula/services/notifications/notification_channel.dart';
 import 'package:regula/services/notifications/reminders.dart';
 
 /// Keeps the planned reminders up to date: at the start, in the language of the
-/// app and whenever it comes to the front. Called once, in `main.dart`.
+/// app and whenever it comes to the front. Called once, in `start.dart`.
 ///
 /// Works while the app is locked too, no reminder depends on a diary.
 AppLifecycleListener keepReminders(ProviderContainer container) {

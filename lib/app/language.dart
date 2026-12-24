@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:regula/app/language_names.dart';
 import 'package:regula/app/week_start.dart';
 import 'package:regula/core/app_locales.dart';
 import 'package:regula/core/regional_format.dart';
@@ -41,10 +42,13 @@ class LanguageNotifier extends Notifier<Locale?> {
   @override
   Locale? build() {
     final tag = ref.watch(languageStoreProvider).read();
-    return tag == null ? null : AppLocales.fromTag(tag);
+    // A language that is not offered cannot stay chosen.
+    return tag != null && translatedLanguages.contains(tag)
+        ? AppLocales.fromTag(tag)
+        : null;
   }
 
-  /// [language] is one of [AppLocales.supported], or null for the system. False
+  /// [language] is one of [translatedLanguages], or null for the system. False
   /// if the choice could not be stored. The old one then stays.
   Future<bool> select(Locale? language) async {
     try {

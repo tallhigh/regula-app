@@ -12,6 +12,8 @@ import 'package:regula/features/lock/lock_screen.dart';
 import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
+import 'package:regula/ui/components/list_group.dart';
+import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/components/regula_tab_bar.dart';
 
 import '../../services/session/support.dart';
@@ -195,8 +197,9 @@ Future<void> lifecycle(
   }
 }
 
-/// [textsOn] without how many labels are open and which topics are chosen in
-/// this very diary. Everything else in the settings is the same in both.
+/// [textsOn], and what can be done with each row, without what belongs to this
+/// very diary: how many labels are open, which topics are chosen and whether
+/// predictions are shown. Everything else in the settings is the same in both.
 List<String> settingsTexts(WidgetTester tester) {
   final texts = textsOn(tester);
   return [
@@ -206,5 +209,14 @@ List<String> settingsTexts(WidgetTester tester) {
           // The value is not there until the diary has been read.
           {tr.screenTrackedTopics, tr.settingsData}.contains(text))
         text,
+    for (final row in tester.widgetList<RegulaListRow>(
+      find.byType(RegulaListRow),
+    ))
+      if (row.title != tr.showPredictions)
+        '${row.title}: ${row.onTap == null ? 'off' : 'on'}, '
+            '${switch (row.trailing) {
+              final RegulaSwitch control => control.value,
+              _ => row.trailing.runtimeType,
+            }}',
   ];
 }

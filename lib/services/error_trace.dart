@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Where in the code the last errors happened, for a report the user sends by
@@ -25,6 +24,8 @@ class ErrorTrace {
   /// The newest error last.
   List<String> get lines => List.unmodifiable(_errors);
 
+  void clear() => _errors.clear();
+
   void note(Object error, StackTrace? stack) {
     final places = [
       for (final match in _place.allMatches('$stack'))
@@ -47,19 +48,3 @@ class ErrorTrace {
 }
 
 final errorTraceProvider = Provider<ErrorTrace>((ref) => ErrorTrace());
-
-/// Called once, in `main.dart`. Errors are handled as before.
-void keepErrorTrace(ProviderContainer container) {
-  final trace = container.read(errorTraceProvider);
-  final onFlutterError = FlutterError.onError;
-  FlutterError.onError = (details) {
-    trace.note(details.exception, details.stack);
-    onFlutterError?.call(details);
-  };
-  final dispatcher = PlatformDispatcher.instance;
-  final onError = dispatcher.onError;
-  dispatcher.onError = (error, stack) {
-    trace.note(error, stack);
-    return onError?.call(error, stack) ?? false;
-  };
-}

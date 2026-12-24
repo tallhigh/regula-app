@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/services/error_trace.dart';
 
@@ -40,29 +38,5 @@ void main() {
       ..note(StateError(''), null)
       ..note(StateError(''), StackTrace.fromString('#0 f (dart:core:1:2)'));
     expect(trace.lines, isEmpty);
-  });
-
-  test('errors are still handled as before', () {
-    final flutter = FlutterError.onError;
-    final other = PlatformDispatcher.instance.onError;
-    addTearDown(() {
-      FlutterError.onError = flutter;
-      PlatformDispatcher.instance.onError = other;
-    });
-    final passed = <Object>[];
-    FlutterError.onError = (details) => passed.add(details.exception);
-    PlatformDispatcher.instance.onError = (error, _) {
-      passed.add(error);
-      return true;
-    };
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    keepErrorTrace(container);
-    FlutterError.onError!(
-      FlutterErrorDetails(exception: 'a', stack: _at('a.dart')),
-    );
-    expect(PlatformDispatcher.instance.onError!('b', _at('b.dart')), isTrue);
-    expect(passed, ['a', 'b']);
-    expect(container.read(errorTraceProvider).lines, hasLength(2));
   });
 }

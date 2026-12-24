@@ -1,3 +1,8 @@
+/// The languages with texts in their ARB file. Only these can be chosen, the
+/// others would show English. A new translation adds its tag here, a test
+/// compares this with the files.
+const translatedLanguages = {'en', 'tr'};
+
 /// Every language in its own words, by the tag of `AppLocales`. In the order of
 /// the list: Latin letters first, then the other scripts.
 ///

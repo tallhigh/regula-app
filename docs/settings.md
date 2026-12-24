@@ -25,7 +25,7 @@ Tek kaynak `RegulaDatabase.readShowPredictions`. Bugün ve Takvim görünür olu
 
 `problemReport` saf bir işlevdir. Yalnızca sürüm, derleme, platform, cihaz modeli ve hata izi alır. Günlüğe, kilide ve plana giden yolu yoktur, eklenmez.
 
-`ErrorTrace` hatanın iletisine bakmaz, çünkü iletide not, etiket adı veya SQL olabilir. Yalnızca hata türünün adını ve kendi kodumuzdaki dosya ve satırı tutar, en çok 3 hata, yalnızca bellekte. Oturum, kasa, satın alma, kilit, gizlilik ve plan kodundan geçen hata hiç tutulmaz. Zaman ve sayı da yoktur.
+`ErrorTrace` hatanın iletisine bakmaz, çünkü iletide not, etiket adı veya SQL olabilir. Yalnızca hata türünün adını ve kendi kodumuzdaki dosya ve satırı tutar, en çok 3 hata, yalnızca bellekte. İz, günlük kilitlenince ve yenisi açılınca boşalır (`lib/app/error_upkeep.dart`), yani bir günlüğün hatası ötekinin raporunda görünmez. `hemen` seçiliyken uygulamadan çıkınca da boşalır. Oturum, kasa, satın alma, kilit, gizlilik ve plan kodundan geçen hata hiç tutulmaz. Zaman ve sayı da yoktur.
 
 Yayın derlemesi `--split-debug-info` veya `--obfuscate` ile yapılırsa iz okunamaz, dosya adları bulunmaz ve rapor `Hata izi: yok` der.
 
@@ -45,11 +45,12 @@ Yayın derlemesi `--split-debug-info` veya `--obfuscate` ile yapılırsa iz okun
 
 - Satırlar iki günlükte aynıdır. Yalnızca etiket sayısı ve konular açık günlükten gelir.
 - `Sahte PIN` satırı açık ya da kapalı yazmaz. Yanıt iki günlükte farklı olurdu.
+- Karşılaştırma ekran okuyucu ağacını da kapsar: satırın hali ve dokunulabilirliği.
 - `test/features/settings/two_diaries_test.dart` ve `problem_report_test.dart` bunu denetler.
 
 ## Taslak metinler
 
-Hekim veya hukuk onayı bekleyen yerler `DraftText` ile gösterilir. Yayın derlemesinde taslak yerine `textNotReady` çıkar. Onaylı metin gelince `DraftText` kaldırılır.
+Hekim veya hukuk onayı bekleyen yerler `DraftText` ile gösterilir. Yayın derlemesinde taslak yerine `textNotReady` çıkar. Derleme kipi yalnızca `isReleaseProvider` ile okunur. Onaylı metin gelince `DraftText` kaldırılır.
 
 ## Sürüm
 

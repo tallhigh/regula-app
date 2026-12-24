@@ -6,7 +6,7 @@ import 'package:regula/core/app_locales.dart';
 import 'package:regula/features/settings/choice_page.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 
-/// "Device language" and every language of the app in its own words.
+/// "Device language" and every translated language in its own words.
 class LanguageScreen extends ConsumerWidget {
   const LanguageScreen({super.key});
 
@@ -18,7 +18,7 @@ class LanguageScreen extends ConsumerWidget {
       choices: [
         (null, deviceLanguageText(l10n, ref.watch(deviceLocalesProvider))),
         for (final MapEntry(key: tag, value: name) in languageNames.entries)
-          (tag, name),
+          if (translatedLanguages.contains(tag)) (tag, name),
       ],
       value: ref.watch(languageProvider)?.toLanguageTag(),
       onSelect: (tag) => ref
@@ -28,8 +28,13 @@ class LanguageScreen extends ConsumerWidget {
   }
 }
 
-/// Names the language the app has when it follows the device.
-String deviceLanguageText(AppLocalizations l10n, List<Locale> device) =>
-    l10n.settingsDeviceLanguage(
-      languageNames[AppLocales.resolve(device).toLanguageTag()]!,
-    );
+/// Names the language of the texts when the app follows the device. Without a
+/// translation that is English, although dates are written as on the device.
+String deviceLanguageText(AppLocalizations l10n, List<Locale> device) {
+  final tag = AppLocales.resolve(device).toLanguageTag();
+  return l10n.settingsDeviceLanguage(
+    languageNames[translatedLanguages.contains(tag)
+        ? tag
+        : AppLocales.fallback.toLanguageTag()]!,
+  );
+}

@@ -207,7 +207,7 @@ Future<SettingsApp> pumpSettings(
   OutsideApps? outside,
   String? model,
   ErrorTrace? trace,
-  bool? showDrafts,
+  bool isRelease = false,
 }) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   if (tester.platformDispatcher.locale.languageCode == 'en') {
@@ -233,7 +233,7 @@ Future<SettingsApp> pumpSettings(
       if (outside != null) outsideAppsProvider.overrideWithValue(outside),
       phoneInfoProvider.overrideWithValue(FakePhone(model)),
       if (trace != null) errorTraceProvider.overrideWithValue(trace),
-      if (showDrafts != null) showDraftsProvider.overrideWithValue(showDrafts),
+      isReleaseProvider.overrideWithValue(isRelease),
     ],
   );
   addTearDown(container.dispose);

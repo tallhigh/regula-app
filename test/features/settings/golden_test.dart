@@ -65,7 +65,7 @@ final _states = <String, _State>{
 };
 
 /// Long enough to scroll on a phone.
-const _long = {'main', 'plus', 'pro', 'language', 'topics'};
+const _long = {'main', 'plus', 'pro', 'topics'};
 
 void main() {
   setUpAll(loadAppFonts);

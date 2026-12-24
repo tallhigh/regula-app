@@ -17,7 +17,7 @@ const _mayImport = <String>[
   // Only the card with the plan. Every other row of the settings is free.
   'lib/features/settings/plan_section.dart',
   // Only starts the service, so that a waiting payment is confirmed.
-  'lib/main.dart',
+  'lib/app/start.dart',
   'lib/services/purchases/',
 ];
 

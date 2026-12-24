@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -57,7 +58,11 @@ void main() {
       expect(find.text(tr.screenLanguage), findsOneWidget);
       expect(app.container.read(regionalFormatProvider).number(1.5), '1,5');
 
-      await app.press('العربية');
+      // Not in the list before it is translated. The choice itself works.
+      await app.container
+          .read(languageProvider.notifier)
+          .select(const Locale('ar'));
+      await tester.pumpAndSettle();
       expect(
         Directionality.of(tester.element(find.byType(ChoicePage<String?>))),
         TextDirection.rtl,
@@ -78,24 +83,85 @@ void main() {
       );
     });
 
-    testWidgets('every language in its own words, and the device', (
+    List<String> listed(WidgetTester tester) => [
+      for (final (_, text)
+          in tester
+              .widget<RegulaChoiceList<String?>>(
+                find.byType(RegulaChoiceList<String?>),
+              )
+              .choices)
+        text,
+    ];
+
+    testWidgets('only translated ones, in their own words, and the device', (
       tester,
     ) async {
       final app = await pumpSettings(
         tester,
-        device: MemoryDeviceSettings({DeviceSetting.language: 'de'}),
+        device: MemoryDeviceSettings({DeviceSetting.language: 'en'}),
       );
-      final de = lookupAppLocalizations(const Locale('de'));
-      expect(find.text('Deutsch'), findsOneWidget);
-      await app.press(de.screenLanguage);
-      final list = tester.widget<RegulaChoiceList<String?>>(
-        find.byType(RegulaChoiceList<String?>),
-      );
-      expect(list.value, 'de');
-      expect(list.choices, hasLength(AppLocales.supported.length + 1));
-      await app.press(de.settingsDeviceLanguage('Türkçe'));
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(find.text('English'), findsOneWidget);
+      await app.press(en.screenLanguage);
+      expect(listed(tester), [
+        en.settingsDeviceLanguage('Türkçe'),
+        'English',
+        'Türkçe',
+      ]);
+      await app.press(en.settingsDeviceLanguage('Türkçe'));
       expect(find.text(tr.screenLanguage), findsOneWidget);
       expect(app.device.values, isEmpty);
+    });
+
+    testWidgets('a device language without texts: English, and it says so', (
+      tester,
+    ) async {
+      tester.platformDispatcher
+        ..localeTestValue = const Locale('de', 'DE')
+        ..localesTestValue = const [Locale('de', 'DE')];
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final app = await pumpSettings(tester);
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(en.settingsDeviceLanguage('English')), findsOneWidget);
+      expect(find.textContaining('Deutsch'), findsNothing);
+      // Dates and numbers are those of the device all the same.
+      expect(app.container.read(regionalFormatProvider).number(1.5), '1,5');
+      await app.press(en.screenLanguage);
+      expect(listed(tester), hasLength(3));
+    });
+
+    testWidgets('a stored one that is not offered: the device', (tester) async {
+      final app = await pumpSettings(
+        tester,
+        device: MemoryDeviceSettings({DeviceSetting.language: 'de'}),
+      );
+      expect(app.container.read(languageProvider), isNull);
+      await app.press(tr.screenLanguage);
+      expect(
+        tester
+            .widget<RegulaChoiceList<String?>>(
+              find.byType(RegulaChoiceList<String?>),
+            )
+            .value,
+        isNull,
+      );
+      await app.press('Türkçe');
+      expect(app.device.values[DeviceSetting.language], 'tr');
+    });
+
+    test('a language is offered as soon as its file has texts', () {
+      final withTexts = {
+        for (final file in Directory('lib/l10n').listSync().whereType<File>())
+          if (file.path.endsWith('.arb'))
+            if ((jsonDecode(file.readAsStringSync()) as Map<String, Object?>)
+                .keys
+                .any((key) => !key.startsWith('@')))
+              file.uri.pathSegments.last
+                  .replaceFirst('app_', '')
+                  .replaceFirst('.arb', '')
+                  .replaceFirst('_', '-'),
+      };
+      expect(translatedLanguages, withTexts);
     });
 
     test('there is a name for each language and no other', () {
@@ -339,7 +405,7 @@ void main() {
     testWidgets('unapproved texts are not in a release', (tester) async {
       for (final drafts in [true, false]) {
         await tester.pumpWidget(const SizedBox());
-        await pumpSettings(tester, showDrafts: drafts);
+        await pumpSettings(tester, isRelease: !drafts);
         for (final (route, texts) in [
           (AppRoute.sources, [tr.sourcesDraft, tr.disclaimerDraft]),
           (AppRoute.privacyPolicy, [tr.privacyPolicyDraft]),
@@ -355,6 +421,20 @@ void main() {
           await goBack(tester);
         }
       }
+    });
+
+    test('only one place asks whether this is a release, and it does', () {
+      final asking = [
+        for (final file in Directory(
+          'lib',
+        ).listSync(recursive: true).whereType<File>())
+          if (file.path.endsWith('.dart'))
+            for (final line in file.readAsLinesSync())
+              if (line.contains('kReleaseMode')) line,
+      ];
+      expect(asking, [
+        'final isReleaseProvider = Provider<bool>((ref) => kReleaseMode);',
+      ]);
     });
 
     testWidgets('the licenses open', (tester) async {
