@@ -24,6 +24,7 @@ void main() {
     required Day month,
     Day? selected,
     Day? today,
+    Day? firstDay,
     ValueChanged<Day>? onMonth,
     ValueChanged<Day>? onDay,
     String? region,
@@ -33,6 +34,7 @@ void main() {
     month: month,
     selected: selected,
     lastDay: today ?? Day(2026, 12, 22),
+    firstDay: firstDay,
     format: RegionalFormat(language: language, region: region),
     onMonthChanged: onMonth ?? (_) {},
     onSelected: onDay ?? (_) {},
@@ -55,6 +57,28 @@ void main() {
     final tomorrow = data(tester, '23 Ara 2026');
     expect(tomorrow.hasAction(SemanticsAction.tap), isFalse);
     expect(tomorrow.flagsCollection.isEnabled.name, 'isFalse');
+  });
+
+  testWidgets('days and months before the first day cannot be chosen', (
+    tester,
+  ) async {
+    final chosen = <Day>[];
+    final months = <Day>[];
+    await pumpComponent(
+      tester,
+      picker(
+        month: Day(2026, 11, 1),
+        firstDay: Day(2026, 11, 24),
+        onDay: chosen.add,
+        onMonth: months.add,
+      ),
+    );
+    await tester.tap(find.text('23'));
+    await tester.tap(find.byType(RegulaIconButton).first);
+    await tester.tap(find.text('24'));
+    await tester.tap(find.byType(RegulaIconButton).last);
+    expect(chosen, [Day(2026, 11, 24)]);
+    expect(months, [Day(2026, 12, 1)]);
   });
 
   testWidgets('the months go over the year, not past this one', (tester) async {

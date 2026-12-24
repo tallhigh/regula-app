@@ -22,6 +22,7 @@ enum RegulaGlyph {
   import,
   document,
   trash,
+  edit,
   today,
   patterns,
   guides,
@@ -184,6 +185,8 @@ class _GlyphPainter extends CustomPainter {
         line([(5, 7), (19, 7)]);
         line([(10, 7), (10, 4), (14, 4), (14, 7)]);
         line([(7, 7), (8, 20), (16, 20), (17, 7)]);
+      case RegulaGlyph.edit:
+        line([(5, 19), (6, 15), (16, 5), (19, 8), (9, 18)], close: true);
       case RegulaGlyph.today:
         line([(4, 20), (4, 11)]);
         line([(9, 20), (9, 5)]);

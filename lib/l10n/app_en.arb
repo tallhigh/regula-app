@@ -1160,5 +1160,213 @@
   "todayLoading": "Opening your diary",
   "@todayLoading": {
     "description": "Shown on Today only if reading the diary takes a while."
+  },
+  "undo": "Undo",
+  "@undo": {
+    "description": "Button that brings back what was just deleted."
+  },
+  "edit": "Edit",
+  "@edit": {
+    "description": "Button that opens what was just added."
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button that stores the changes of a screen."
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Button that leaves a screen when nothing is left to save."
+  },
+  "calendarMenu": "Add or edit a period",
+  "@calendarMenu": {
+    "description": "Screen reader name of the pencil button on Calendar, and the heading of its menu."
+  },
+  "calendarMenuPeriods": "Recorded periods",
+  "@calendarMenuPeriods": {
+    "description": "Heading above the periods in the menu of Calendar. Each one can be opened."
+  },
+  "calendarExpectedRange": "Expected range",
+  "@calendarExpectedRange": {
+    "description": "Legend of the hatched days on Calendar."
+  },
+  "calendarSymptom": "Symptom",
+  "@calendarSymptom": {
+    "description": "Legend of the small bar on Calendar."
+  },
+  "calendarDayToday": "today",
+  "@calendarDayToday": {
+    "description": "Screen reader, part of what is said about a day."
+  },
+  "calendarDayBleeding": "bleeding: {level}",
+  "@calendarDayBleeding": {
+    "description": "Screen reader, part of what is said about a day.",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarDayBleedingNoLevel": "bleeding, no level recorded",
+  "@calendarDayBleedingNoLevel": {
+    "description": "Screen reader, part of what is said about a day."
+  },
+  "calendarDayNoBleeding": "no bleeding",
+  "@calendarDayNoBleeding": {
+    "description": "Screen reader. The user recorded that there was none."
+  },
+  "calendarDaySymptom": "symptom: {level}",
+  "@calendarDaySymptom": {
+    "description": "Screen reader. The strongest symptom of a day.",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarDaySymptomNoLevel": "symptom recorded",
+  "@calendarDaySymptomNoLevel": {
+    "description": "Screen reader. A symptom that has no level."
+  },
+  "calendarDayExpected": "in the expected range",
+  "@calendarDayExpected": {
+    "description": "Screen reader. The next period may start on any day of the range."
+  },
+  "calendarDayRecorded": "something recorded",
+  "@calendarDayRecorded": {
+    "description": "Screen reader. Neither bleeding nor a symptom, for example a note."
+  },
+  "calendarDayNotRecorded": "nothing recorded",
+  "@calendarDayNotRecorded": {
+    "description": "Screen reader, part of what is said about a day."
+  },
+  "calendarDayParts": "{first}, {second}",
+  "@calendarDayParts": {
+    "description": "Joins the parts of what is said about a day, and dates in a list.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarStartAdded": "Start of a period added: {day}",
+  "@calendarStartAdded": {
+    "description": "Shown after a long press on a day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "periodDeleted": "Period deleted",
+  "@periodDeleted": {
+    "description": "Shown for a few seconds together with undo."
+  },
+  "periodStart": "Start",
+  "@periodStart": {
+    "description": "Name of the field with the first day of a period."
+  },
+  "periodEnd": "End",
+  "@periodEnd": {
+    "description": "Name of the field with the last day of a period."
+  },
+  "periodPickDay": "Choose a day",
+  "@periodPickDay": {
+    "description": "In a date field without a date."
+  },
+  "periodFirstDay": "First day of the period",
+  "@periodFirstDay": {
+    "description": "Heading of the calendar that picks the day."
+  },
+  "periodLastDay": "Last day of the period",
+  "@periodLastDay": {
+    "description": "Heading of the calendar that picks the day."
+  },
+  "periodDailyFlow": "Bleeding by day",
+  "@periodDailyFlow": {
+    "description": "Heading above the days of a period."
+  },
+  "periodExclude": "Leave out of predictions",
+  "@periodExclude": {
+    "description": "Switch on the screen of a period."
+  },
+  "periodExcludeDetail": "Turn on for an unusual cycle, for example after an illness, a medication or a birth.",
+  "@periodExcludeDetail": {
+    "description": "Below periodExclude."
+  },
+  "periodSaveAndNext": "Save and add another period",
+  "@periodSaveAndNext": {
+    "description": "Button for entering several past periods in a row."
+  },
+  "periodAdded": "Added: {dates}",
+  "@periodAdded": {
+    "description": "Shown above the empty fields after periodSaveAndNext.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodDelete": "Delete this period",
+  "@periodDelete": {
+    "description": "Button at the end of the screen of a period."
+  },
+  "periodOverlap": "These dates overlap another period: {dates}. Choose another day.",
+  "@periodOverlap": {
+    "description": "Error below the date fields.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodInFuture": "A day after today cannot be chosen.",
+  "@periodInFuture": {
+    "description": "Error below the date fields."
+  },
+  "periodMergeTitle": "Join them into one period?",
+  "@periodMergeTitle": {
+    "description": "Asked when a period would lie next to another one."
+  },
+  "periodMergeBody": "There is at most one day between the chosen dates and this period: {dates}. Joined they are one period, and your notes stay.",
+  "@periodMergeBody": {
+    "description": "Below periodMergeTitle.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodMerge": "Join",
+  "@periodMerge": {
+    "description": "Answer to periodMergeTitle."
+  },
+  "periodMergeNo": "Change the dates",
+  "@periodMergeNo": {
+    "description": "Answer to periodMergeTitle. Nothing is saved."
+  },
+  "periodLevelsCleared": "The bleeding recorded on these days is removed: {dates}.",
+  "@periodLevelsCleared": {
+    "description": "Below todayPeriodChangeTitle.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodDaysUnflagged": "These days with bleeding in between become days of the period: {dates}. Their level stays.",
+  "@periodDaysUnflagged": {
+    "description": "Below todayPeriodChangeTitle.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodNotFound": "This entry was not found.",
+  "@periodNotFound": {
+    "description": "A period that is not in the diary."
   }
 }

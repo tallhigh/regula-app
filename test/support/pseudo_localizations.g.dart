@@ -739,4 +739,133 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get todayLoading => pseudo(super.todayLoading);
+
+  @override
+  String get undo => pseudo(super.undo);
+
+  @override
+  String get edit => pseudo(super.edit);
+
+  @override
+  String get save => pseudo(super.save);
+
+  @override
+  String get done => pseudo(super.done);
+
+  @override
+  String get calendarMenu => pseudo(super.calendarMenu);
+
+  @override
+  String get calendarMenuPeriods => pseudo(super.calendarMenuPeriods);
+
+  @override
+  String get calendarExpectedRange => pseudo(super.calendarExpectedRange);
+
+  @override
+  String get calendarSymptom => pseudo(super.calendarSymptom);
+
+  @override
+  String get calendarDayToday => pseudo(super.calendarDayToday);
+
+  @override
+  String calendarDayBleeding(String level) =>
+      pseudo(super.calendarDayBleeding(level));
+
+  @override
+  String get calendarDayBleedingNoLevel => pseudo(super.calendarDayBleedingNoLevel);
+
+  @override
+  String get calendarDayNoBleeding => pseudo(super.calendarDayNoBleeding);
+
+  @override
+  String calendarDaySymptom(String level) =>
+      pseudo(super.calendarDaySymptom(level));
+
+  @override
+  String get calendarDaySymptomNoLevel => pseudo(super.calendarDaySymptomNoLevel);
+
+  @override
+  String get calendarDayExpected => pseudo(super.calendarDayExpected);
+
+  @override
+  String get calendarDayRecorded => pseudo(super.calendarDayRecorded);
+
+  @override
+  String get calendarDayNotRecorded => pseudo(super.calendarDayNotRecorded);
+
+  @override
+  String calendarDayParts(String first, String second) =>
+      pseudo(super.calendarDayParts(first, second));
+
+  @override
+  String calendarStartAdded(String day) =>
+      pseudo(super.calendarStartAdded(day));
+
+  @override
+  String get periodDeleted => pseudo(super.periodDeleted);
+
+  @override
+  String get periodStart => pseudo(super.periodStart);
+
+  @override
+  String get periodEnd => pseudo(super.periodEnd);
+
+  @override
+  String get periodPickDay => pseudo(super.periodPickDay);
+
+  @override
+  String get periodFirstDay => pseudo(super.periodFirstDay);
+
+  @override
+  String get periodLastDay => pseudo(super.periodLastDay);
+
+  @override
+  String get periodDailyFlow => pseudo(super.periodDailyFlow);
+
+  @override
+  String get periodExclude => pseudo(super.periodExclude);
+
+  @override
+  String get periodExcludeDetail => pseudo(super.periodExcludeDetail);
+
+  @override
+  String get periodSaveAndNext => pseudo(super.periodSaveAndNext);
+
+  @override
+  String periodAdded(String dates) =>
+      pseudo(super.periodAdded(dates));
+
+  @override
+  String get periodDelete => pseudo(super.periodDelete);
+
+  @override
+  String periodOverlap(String dates) =>
+      pseudo(super.periodOverlap(dates));
+
+  @override
+  String get periodInFuture => pseudo(super.periodInFuture);
+
+  @override
+  String get periodMergeTitle => pseudo(super.periodMergeTitle);
+
+  @override
+  String periodMergeBody(String dates) =>
+      pseudo(super.periodMergeBody(dates));
+
+  @override
+  String get periodMerge => pseudo(super.periodMerge);
+
+  @override
+  String get periodMergeNo => pseudo(super.periodMergeNo);
+
+  @override
+  String periodLevelsCleared(String dates) =>
+      pseudo(super.periodLevelsCleared(dates));
+
+  @override
+  String periodDaysUnflagged(String dates) =>
+      pseudo(super.periodDaysUnflagged(dates));
+
+  @override
+  String get periodNotFound => pseudo(super.periodNotFound);
 }
