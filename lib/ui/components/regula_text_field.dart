@@ -14,11 +14,13 @@ class RegulaTextField extends StatelessWidget {
     this.errorText,
     this.obscureText = false,
     this.multiline = false,
+    this.codeWord = false,
     this.onSubmitted,
     this.roomBelow = 0,
     super.key,
   }) : _search = false,
-       assert(!(obscureText && multiline));
+       assert(!(obscureText && multiline)),
+       assert(!(codeWord && multiline));
 
   /// A search field. [label] shows inside while the field is empty and stays
   /// its screen reader name.
@@ -31,6 +33,7 @@ class RegulaTextField extends StatelessWidget {
        errorText = null,
        obscureText = false,
        multiline = false,
+       codeWord = false,
        onSubmitted = null,
        roomBelow = 0;
 
@@ -46,6 +49,10 @@ class RegulaTextField extends StatelessWidget {
 
   /// Starts with two lines and grows with the text.
   final bool multiline;
+
+  /// The text has to match a given word. The keyboard starts with capitals and
+  /// neither corrects nor suggests anything.
+  final bool codeWord;
 
   /// The done key of the keyboard. Without it the key goes to the next field or
   /// closes the keyboard.
@@ -114,8 +121,11 @@ class RegulaTextField extends StatelessWidget {
               obscureText: obscureText,
               // No password manager is offered a password.
               autofillHints: obscureText ? null : const [],
-              autocorrect: !obscureText,
-              enableSuggestions: !obscureText,
+              autocorrect: !obscureText && !codeWord,
+              enableSuggestions: !obscureText && !codeWord,
+              textCapitalization: codeWord
+                  ? TextCapitalization.characters
+                  : TextCapitalization.none,
               // Keeps notes about health out of the keyboard's dictionary.
               // Android only, iOS has no such setting.
               enableIMEPersonalizedLearning: false,

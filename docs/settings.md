@@ -44,7 +44,7 @@ Yayın derlemesi `--split-debug-info` veya `--obfuscate` ile yapılırsa iz okun
 ## İkinci günlük
 
 - Satırlar iki günlükte aynıdır. Yalnızca etiket sayısı ve konular açık günlükten gelir.
-- `Sahte PIN` satırı açık ya da kapalı yazmaz. Yanıt iki günlükte farklı olurdu.
+- PIN satırları `Gizlilik ve veriler` ekranındadır (`docs/privacy-screen.md`).
 - Karşılaştırma ekran okuyucu ağacını da kapsar: satırın hali ve dokunulabilirliği.
 - `test/features/settings/two_diaries_test.dart` ve `problem_report_test.dart` bunu denetler.
 

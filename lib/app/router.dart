@@ -30,6 +30,7 @@ import 'package:regula/features/paywall/paywall_screen.dart';
 import 'package:regula/features/period/period_edit_screen.dart';
 import 'package:regula/features/privacy/auto_delete_screen.dart';
 import 'package:regula/features/privacy/delete_all_screen.dart';
+import 'package:regula/features/privacy/diary_now_empty.dart';
 import 'package:regula/features/privacy/lock_timeout_screen.dart';
 import 'package:regula/features/privacy/privacy_screen.dart';
 import 'package:regula/features/report/report_preview_screen.dart';
@@ -74,7 +75,8 @@ final diaryRoutesProvider = Provider<List<RouteBase>>((ref) {
   final root = ref.watch(_rootKeyProvider);
   return [
     StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => MainShell(shell: shell),
+      builder: (context, state, shell) =>
+          DiaryNowEmpty(child: MainShell(shell: shell)),
       branches: [
         for (final tab in AppRoute.values)
           if (tab.place == RoutePlace.tab)

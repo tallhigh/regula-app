@@ -52,9 +52,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _readFailed = false;
   bool _saveFailed = false;
 
-  /// Null while it is not known. The row then says nothing about it.
-  bool? _hasPin;
-
   /// Only the newest read counts, and none that started before a change.
   int _reads = 0;
   bool _opening = false;
@@ -64,8 +61,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   RegulaDatabase get _diary => ref.read(diaryProvider);
 
-  /// Labels, topics and the PIN can change on other screens, so all is read
-  /// again whenever this one comes back into view.
+  /// Labels and topics can change on other screens, so all is read again
+  /// whenever this one comes back into view.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -75,7 +72,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!visible) return;
     _saveFailed = false;
     unawaited(_read());
-    unawaited(_readPin());
   }
 
   Future<void> _read() async {
@@ -99,16 +95,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _tracking = next;
       _readFailed = next == null;
     });
-  }
-
-  Future<void> _readPin() async {
-    bool? hasPin;
-    try {
-      hasPin = await ref.read(privacyControlsProvider).hasPin();
-    } on Exception {
-      // The screen behind the row tells about it.
-    }
-    if (mounted) setState(() => _hasPin = hasPin);
   }
 
   /// The switch moves at once. Today and the calendar read the diary again when
@@ -188,15 +174,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     AppRoute.privacy,
                     subtitle: l10n.settingsPrivacyDetail,
                   ),
-                  // Until the privacy screen has them, this is the only way to
-                  // them. Not whether a second PIN is set: the answer would
-                  // differ between the diaries.
-                  _link(switch (_hasPin) {
-                    true => l10n.pinChange,
-                    false => l10n.pinSet,
-                    null => l10n.screenAppLock,
-                  }, AppRoute.appLock),
-                  _link(l10n.screenOtherPin, AppRoute.otherPin),
                   _link(l10n.screenReport, AppRoute.report),
                 ],
               ),
