@@ -28,10 +28,10 @@ Türe uymayan kayıt `invalidInput` hatası verir. Bu denetim `saveDayLabel` iç
 
 Bir günde hem bu seçim hem belirti etiketi olamaz. Belirti, tetikleyiciler dışındaki her etikettir, kullanıcının kendi etiketi de sayılır (`isSymptomKey`). Tetikleyici ile seçim birlikte durabilir. Kuralı veritabanı yöntemleri korur, SQLite kısıtı değildir:
 
-- `saveDayLabel` belirti yazınca seçimi `null` yapar. Günün öbür değerleri kalır. Etiket sonradan silinse de seçim geri gelmez.
+- `saveDayLabel` belirti yazınca seçimi `null` yapar. Günün öbür değerleri kalır. Etiketi kaldırmak seçimi kendiliğinden geri getirmez. Ama etiketten önce okunmuş eski bir `DayLog` kopyası etiket kaldırıldıktan sonra kaydedilirse seçim yeniden yazılır, çünkü veritabanı kopyanın eski olduğunu bilemez.
 - `saveDayLog` belirti etiketi olan günde seçimi saklamaz, `null` yazar. Etiket silinmez, hata da dönmez. Böylece ekrandaki eski bir kopya kaydedilince kanama gibi değerler kaybolmaz.
 
-Kayıt ekranı (RG-17) etiketli günde "belirti yok" seçtirecekse önce etiketleri `removeDayLabel` ile kaldırmalı, sonra seçimi kaydetmelidir. Kaydettikten sonra günü yeniden okumalıdır.
+Kayıt ekranı (RG-17) etiketli günde "belirti yok" seçtirecekse önce etiketleri `removeDayLabel` ile kaldırmalı, sonra seçimi kaydetmelidir. Etiket ekledikten, kaldırdıktan ya da günü kaydettikten sonra elindeki `DayLog` kopyasını atıp günü yeniden okumalıdır, yoksa kaldırılmış bir seçimi geri yazar.
 
 Yedek ve CSV bu alanı da taşımalıdır. Geri yükleme `saveDayLog` ve `saveDayLabel` kullanmalı ya da kuralı kendisi denetlemelidir.
 

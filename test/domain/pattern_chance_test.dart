@@ -46,6 +46,31 @@ void main() {
     report('${result.found} of 200 diaries, each day 0.3 like the last');
     expect(result.found, lessThan(20));
   });
+
+  // "No symptoms" must not change which days a symptom is compared on in a way
+  // that depends on the other symptoms. docs/patterns.md has the numbers.
+  test('unrelated symptoms, "no symptoms" chosen never, by half, always', () {
+    int found({required double chosen, double form = 1, int symptoms = 3}) {
+      var found = 0;
+      for (var seed = 1; seed <= 100; seed++) {
+        final result = findPatterns(
+          symptomDiary(seed, symptoms: symptoms, form: form, chosen: chosen),
+          Day(2026, 12, 23),
+        );
+        if (result.patterns.isNotEmpty) found++;
+      }
+      return found;
+    }
+
+    final never = found(chosen: 0);
+    report('$never of 100 diaries with unrelated symptoms');
+    expect(never, lessThan(6));
+    expect(found(chosen: 0.5), lessThanOrEqualTo(never));
+    expect(found(chosen: 1), lessThanOrEqualTo(never));
+    // Only quick labels, the form was never filled in.
+    expect(found(chosen: 0, form: 0, symptoms: 2), 0);
+    expect(found(chosen: 0.5, form: 0), 0);
+  });
 }
 
 /// Shows the measurement in the test output. The diaries are made up.

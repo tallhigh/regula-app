@@ -376,67 +376,43 @@ class _OutcomeRow {
   final List<int?> byDay;
 }
 
-/// What is known about one day.
+/// A day on which the daily form was filled in or "no symptoms" was chosen.
 class _DiaryDay {
-  const _DiaryDay(this.day, this.log, {required this.hasSymptom});
+  const _DiaryDay(this.log);
 
-  final Day day;
+  final DayLog log;
 
-  /// Null if the day only has labels.
-  final DayLog? log;
-
-  /// Whether a symptom label is recorded.
-  final bool hasSymptom;
+  Day get day => log.day;
 
   /// Whether the daily form was filled in. Only then does a trigger or a
-  /// medication without a record mean "not there" or "not taken".
+  /// medication without a record mean "not there" or "not taken". Bleeding and
+  /// labels are not enough: the today screen records them without the form.
   bool get isFilled =>
-      log?.pain != null || log?.mood != null || log?.sleepMinutes != null;
+      log.pain != null || log.mood != null || log.sleepMinutes != null;
 
-  /// Whether a symptom without a record means "not there". The other values of
-  /// the day do not say that anyone looked at the symptoms.
-  bool get symptomsKnown => hasSymptom || log?.noSymptoms == true;
+  /// Whether a symptom without a record means "not there".
+  ///
+  /// Another symptom on the day must not decide this. The days without one
+  /// symptom would then be the days with another, and symptoms that have
+  /// nothing to do with each other would look related.
+  bool get symptomsKnown => isFilled || log.noSymptoms == true;
 }
 
 /// The records as one row per factor and outcome over the days that count.
 class _Diary {
-  factory _Diary(PatternRecords records, Day today) {
-    final symptoms = {
-      for (final label in records.labels)
-        if (isSymptomKey(label.key)) label.id,
-    };
-    final symptomDays = {
-      for (final record in records.dayLabels)
-        if (symptoms.contains(record.labelId)) record.day,
-    };
-    final logs = {for (final log in records.dayLogs) log.day: log};
-    final days = [
-      for (final day in {...symptomDays, ...logs.keys})
-        if (day <= today)
-          _DiaryDay(day, logs[day], hasSymptom: symptomDays.contains(day)),
-    ];
-    return _Diary._(
-      records,
-      today,
-      symptoms,
-      [
-        for (final day in days)
-          if (day.isFilled || day.symptomsKnown) day,
-      ]..sort((a, b) => a.day.compareTo(b.day)),
-    );
-  }
-
-  _Diary._(PatternRecords records, Day today, Set<int> symptoms, this._days) {
+  _Diary(PatternRecords records, Day today)
+    : _days = [
+        for (final log in records.dayLogs)
+          if (log.day <= today && _DiaryDay(log).symptomsKnown) _DiaryDay(log),
+      ]..sort((a, b) => a.day.compareTo(b.day)) {
     for (final (i, day) in _days.indexed) {
       _position[day.day] = i;
     }
     final labelValues = <int, Map<int, int?>>{};
     for (final record in records.dayLabels) {
       final i = _position[record.day];
-      if (i == null) continue;
-      if (_days[i].isFilled || symptoms.contains(record.labelId)) {
-        (labelValues[record.labelId] ??= {})[i] = record.severity;
-      }
+      if (i == null || !_days[i].isFilled) continue;
+      (labelValues[record.labelId] ??= {})[i] = record.severity;
     }
     final taken = <int, Map<int, int?>>{};
     for (final record in records.medicationLogs) {
@@ -455,7 +431,7 @@ class _Diary {
           PatternGroupKey.sleep6To7AndHalfHours,
           PatternGroupKey.sleepOver7AndHalfHours,
         ],
-        [for (final day in _days) _sleepGroup(day.log?.sleepMinutes)],
+        [for (final day in _days) _sleepGroup(day.log.sleepMinutes)],
         offsets: const {PatternLag.nextDay: 0},
       ),
     );
@@ -480,12 +456,12 @@ class _Diary {
     outcomes
       ..add(
         _OutcomeRow(const PatternOutcome.pain(), [
-          for (final day in _days) day.log?.pain,
+          for (final day in _days) day.log.pain,
         ]),
       )
       ..add(
         _OutcomeRow(const PatternOutcome.mood(), [
-          for (final day in _days) day.log?.mood,
+          for (final day in _days) day.log.mood,
         ]),
       );
     for (final label in records.labels) {

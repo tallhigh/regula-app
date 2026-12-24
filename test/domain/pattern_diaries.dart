@@ -71,7 +71,7 @@ PatternMedication medication(int id) =>
 /// With [carryOver] above 0 each day also resembles the day before. The rows
 /// are still made separately, so there is no relation between them.
 ///
-/// On a filled day without a label the user chose "no symptoms".
+/// On some of the filled days without a label the user chose "no symptoms".
 PatternRecords unrelatedDiary(
   int seed, {
   int? length,
@@ -158,7 +158,7 @@ PatternRecords unrelatedDiary(
               0.1,
               (410 + 70 * sleep[i]).round().clamp(0, 1440),
             ),
-            noSymptoms: !labelled.contains(first.addDays(i)),
+            noSymptoms: i.isEven && !labelled.contains(first.addDays(i)),
           ),
     ],
     labels: [
@@ -168,5 +168,51 @@ PatternRecords unrelatedDiary(
     dayLabels: dayLabels,
     medications: [for (var id = 1; id <= medications; id++) medication(id)],
     medicationLogs: medicationLogs,
+  );
+}
+
+/// 180 days with symptoms that have nothing to do with each other, each on
+/// three of ten days, and a period every 30 days.
+///
+/// [form] is the share of days with a mood, [chosen] the share of the days
+/// without a symptom on which the user chose "no symptoms".
+PatternRecords symptomDiary(
+  int seed, {
+  int symptoms = 3,
+  double form = 1,
+  required double chosen,
+}) {
+  final numbers = Numbers(seed);
+  final first = Day(2026, 6, 1);
+  final dayLogs = <DayLog>[];
+  final dayLabels = <DayLabel>[];
+  for (var i = 0; i < 180; i++) {
+    final day = first.addDays(i);
+    // Always drawn, so that the symptoms are the same for all shares.
+    final mood = 1 + numbers.below(5);
+    final filled = numbers.chance(form);
+    final chooses = numbers.chance(chosen);
+    var any = false;
+    for (var id = 1; id <= symptoms; id++) {
+      final there = numbers.chance(0.3);
+      final severity = 1 + numbers.below(3);
+      if (!there) continue;
+      any = true;
+      dayLabels.add(DayLabel(day: day, labelId: id, severity: severity));
+    }
+    final log = DayLog(
+      day: day,
+      mood: filled ? mood : null,
+      noSymptoms: chooses && !any,
+    );
+    if (!log.isEmpty) dayLogs.add(log);
+  }
+  return PatternRecords(
+    periods: periodsFrom([for (var i = 5; i < 180; i += 30) first.addDays(i)]),
+    dayLogs: dayLogs,
+    labels: [for (var id = 1; id <= symptoms; id++) severityLabel(id)],
+    dayLabels: dayLabels,
+    medications: const [],
+    medicationLogs: const [],
   );
 }
