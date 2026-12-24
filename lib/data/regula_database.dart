@@ -630,6 +630,23 @@ class RegulaDatabase extends _$RegulaDatabase {
     );
   });
 
+  /// The last day with a day record, a period day, a label or a medication.
+  /// Null in a diary without any. It can lie after today if the clock of the
+  /// phone was set back.
+  Future<Day?> readLastRecordedDay() => _run(() async {
+    // `Day` is stored as YYYY-MM-DD, so the greatest text is the last day.
+    final row = await customSelect(
+      'SELECT max("day") AS last FROM ('
+      'SELECT max("day") AS "day" FROM day_logs '
+      'UNION ALL SELECT max("day") FROM period_days '
+      'UNION ALL SELECT max("end") FROM periods '
+      'UNION ALL SELECT max("day") FROM day_labels '
+      'UNION ALL SELECT max("day") FROM medication_logs)',
+    ).getSingle();
+    final last = row.read<String?>('last');
+    return last == null ? null : Day.parse(last);
+  });
+
   bool _closing = false;
   final _patternReads = <Future<void>>{};
 
