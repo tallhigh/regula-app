@@ -55,12 +55,9 @@ class CsvExportScreen extends ConsumerStatefulWidget {
   ConsumerState<CsvExportScreen> createState() => _CsvExportScreenState();
 }
 
-class _CsvExportScreenState extends FileScreenState<CsvExportScreen> {
+class _CsvExportScreenState extends SharingScreenState<CsvExportScreen> {
   bool _done = false;
   String? _error;
-
-  @override
-  void forget() {}
 
   Future<void> _export() => once(() async {
     final l10n = AppLocalizations.of(context);
@@ -83,18 +80,18 @@ class _CsvExportScreenState extends FileScreenState<CsvExportScreen> {
       if (isOpen) setState(() => _error = l10n.csvFailed);
       return;
     }
-    try {
-      if (!isOpen) return;
-      setState(() => working = null);
-      final result = await ref.read(fileExchangeProvider).handOver(name, file);
-      if (!isOpen) return;
-      setState(() {
-        _done = result == FileHandover.done;
-        if (result == FileHandover.failed) _error = l10n.fileHandOverFailed;
-      });
-    } finally {
-      wipeBytes(file);
-    }
+    // Locked meanwhile: no share menu over the lock screen.
+    if (!isOpen) return wipeBytes(file);
+    setState(() {
+      ready = (name, file);
+      working = null;
+    });
+    final answer = await handOver();
+    if (answer == null) return;
+    setState(() {
+      _done = answer == FileHandover.done;
+      if (answer == FileHandover.failed) _error = l10n.fileHandOverFailed;
+    });
   });
 
   @override

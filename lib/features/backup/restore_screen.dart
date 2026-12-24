@@ -226,7 +226,7 @@ class _RestoreScreenState extends FileScreenState<RestoreScreen> {
       actions: [
         if (_file != null) ...[
           RegulaButton.primary(
-            label: problem == null ? l10n.continueAction : l10n.tryAgain,
+            label: problem == null ? l10n.continueAction : l10n.restoreTryAgain,
             onPressed: () => unawaited(_restore()),
           ),
           RegulaButton.lowText(
@@ -319,7 +319,10 @@ String _detail(
   final day = dayOfBackupFile(name);
   return day == null
       ? size
-      : l10n.fileDateAndSize(format.date(day.year, day.month, day.day), size);
+      : l10n.fileDateAndSize(
+          format.dateLong(day.year, day.month, day.day),
+          size,
+        );
 }
 
 String _size(AppLocalizations l10n, RegionalFormat format, int bytes) {

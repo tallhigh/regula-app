@@ -1763,6 +1763,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get restoreReplaceConfirm => pseudo(super.restoreReplaceConfirm);
 
   @override
+  String get restoreTryAgain => pseudo(super.restoreTryAgain);
+
+  @override
   String get restoreDone => pseudo(super.restoreDone);
 
   @override

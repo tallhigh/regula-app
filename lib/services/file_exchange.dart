@@ -45,8 +45,10 @@ abstract interface class FileExchange {
   /// password.
   bool get isAvailable;
 
-  /// Opens the share menu with one file. [bytes] belongs to the caller, who
-  /// clears it afterwards.
+  /// Opens the share menu with one file. An implementation takes its own copy
+  /// of [bytes] during the call, before its first `await`, and never looks at
+  /// [bytes] again: the caller clears them at a lock, when its screen is left or
+  /// after the answer, whichever is first.
   Future<FileHandover> handOver(String name, Uint8List bytes);
 
   /// Lets the user choose one file. Its size is checked before it is read.

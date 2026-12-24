@@ -25,12 +25,10 @@ class BackupScreen extends ConsumerStatefulWidget {
   ConsumerState<BackupScreen> createState() => _BackupScreenState();
 }
 
-class _BackupScreenState extends FileScreenState<BackupScreen> {
+class _BackupScreenState extends SharingScreenState<BackupScreen> {
   final _password = TextEditingController();
   final _repeat = TextEditingController();
 
-  /// Kept only until the phone has it.
-  (String, Uint8List)? _file;
   bool _done = false;
   String? _passwordError;
   String? _repeatError;
@@ -40,12 +38,7 @@ class _BackupScreenState extends FileScreenState<BackupScreen> {
   void forget() {
     _password.clear();
     _repeat.clear();
-    _dropFile();
-  }
-
-  void _dropFile() {
-    wipeBytes(_file?.$2);
-    _file = null;
+    super.forget();
   }
 
   @override
@@ -93,30 +86,21 @@ class _BackupScreenState extends FileScreenState<BackupScreen> {
     _password.clear();
     _repeat.clear();
     setState(() {
-      _file = (name, file);
+      ready = (name, file);
       working = null;
     });
     await _send();
   });
 
   Future<void> _send() async {
-    final file = _file;
-    if (file == null) return;
     setState(() => _error = null);
-    final result = await ref
-        .read(fileExchangeProvider)
-        .handOver(file.$1, file.$2);
-    if (!isOpen) return;
+    // Encrypted, so it may wait for another try without a new password.
+    final answer = await handOver(keepForRetry: true);
+    if (answer == null) return;
     setState(() {
-      switch (result) {
-        case FileHandover.done:
-          _dropFile();
-          _done = true;
-        case FileHandover.cancelled:
-        case FileHandover.failed:
-          if (result == FileHandover.failed) {
-            _error = AppLocalizations.of(context).fileHandOverFailed;
-          }
+      _done = answer == FileHandover.done;
+      if (answer == FileHandover.failed) {
+        _error = AppLocalizations.of(context).fileHandOverFailed;
       }
     });
   }
@@ -149,7 +133,7 @@ class _BackupScreenState extends FileScreenState<BackupScreen> {
         ],
       );
     }
-    if (_file != null) {
+    if (ready != null) {
       return FilePage(
         title: title,
         actions: [

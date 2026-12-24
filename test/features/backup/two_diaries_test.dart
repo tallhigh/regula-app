@@ -136,7 +136,7 @@ void main() {
       await waitFor(tester, find.text(tr.restoreWrongPassword));
       look();
       await tester.enterText(passwordFields, goodPassword);
-      await tapText(tester, tr.tryAgain);
+      await tapText(tester, tr.restoreTryAgain);
       await waitFor(tester, find.text(tr.restoreModeTitle));
       look();
       await tapText(tester, tr.restoreReplace);

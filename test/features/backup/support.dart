@@ -37,7 +37,11 @@ class FakeExchange implements FileExchange {
   FileHandover answer = FileHandover.done;
   FilePick pickAnswer = const PickCancelled();
 
-  /// Names and copies of the files, as the phone would have them.
+  /// Holds the answer back, as an open menu does.
+  Completer<FileHandover>? open;
+
+  /// Names and the copies that the phone takes during the call. They are what
+  /// it saves, whatever the app does to its own bytes.
   final sent = <(String, Uint8List)>[];
 
   /// The very lists of the app.
@@ -49,7 +53,7 @@ class FakeExchange implements FileExchange {
   Future<FileHandover> handOver(String name, Uint8List bytes) async {
     given.add(bytes);
     sent.add((name, Uint8List.fromList(bytes)));
-    return answer;
+    return open?.future ?? answer;
   }
 
   @override

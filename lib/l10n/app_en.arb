@@ -2813,13 +2813,17 @@
   "@restoreReplaceTitle": {
     "description": "Heading of the second question before replacing."
   },
-  "restoreReplaceBody": "The records in the backup take their place. This cannot be undone.",
+  "restoreReplaceBody": "The records in the backup take their place. Your tracked topics, the order of your labels and the prediction setting also become those of the backup. This cannot be undone.",
   "@restoreReplaceBody": {
     "description": "Below restoreReplaceTitle."
   },
   "restoreReplaceConfirm": "Delete and replace",
   "@restoreReplaceConfirm": {
     "description": "Red button."
+  },
+  "restoreTryAgain": "Try again",
+  "@restoreTryAgain": {
+    "description": "Button after an error of a restore. The same file is opened again."
   },
   "restoreDone": "Your records are back",
   "@restoreDone": {

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
+import 'package:regula/services/file_exchange.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
@@ -59,6 +60,36 @@ abstract class FileScreenState<T extends ConsumerStatefulWidget>
     // The field goes away, and the keyboard with it.
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => working = text);
+  }
+}
+
+/// A screen that makes a file and hands it to the phone. The one rule for its
+/// bytes: the phone takes its own copy during the call, and [ready] is cleared
+/// at a lock, when the screen is left or after the answer, whichever is first.
+abstract class SharingScreenState<T extends ConsumerStatefulWidget>
+    extends FileScreenState<T> {
+  /// Name and content of the finished file.
+  (String, Uint8List)? ready;
+
+  @override
+  @mustCallSuper
+  void forget() {
+    wipeBytes(ready?.$2);
+    ready = null;
+  }
+
+  /// Hands [ready] over. With [keepForRetry] it stays when the phone did not
+  /// take it, until a lock or the end of the screen. Null if the app has locked
+  /// or the screen was left meanwhile.
+  Future<FileHandover?> handOver({bool keepForRetry = false}) async {
+    final (name, bytes) = ready!;
+    final answer = await ref.read(fileExchangeProvider).handOver(name, bytes);
+    if (!isOpen) return null;
+    if (answer == FileHandover.done || !keepForRetry) {
+      wipeBytes(bytes);
+      ready = null;
+    }
+    return answer;
   }
 }
 

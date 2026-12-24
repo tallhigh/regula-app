@@ -223,7 +223,7 @@ void main() {
       expect(app.exchange.maxBytes, maxBackupFileBytes);
       await app.until(passwordFields);
       expect(find.text('regula-2026-12-06.regula'), findsOneWidget);
-      expect(find.textContaining('6 Ara 2026, '), findsOneWidget);
+      expect(find.textContaining('6 Aralık 2026, '), findsOneWidget);
       await enter(app, goodPassword);
       await app.tap(tr.continueAction);
       await app.until(find.text(tr.restoreDone));
@@ -288,8 +288,36 @@ void main() {
       expect(find.text(tr.restoreUnchanged), findsOneWidget);
       expect(await app.diary.hasEntries(), isFalse);
       await enter(app, goodPassword);
-      await app.tap(tr.tryAgain);
+      await app.tap(tr.restoreTryAgain);
       await app.until(find.text(tr.restoreDone));
+    });
+
+    testWidgets('another file starts with an empty password', (tester) async {
+      final app = await picked(tester);
+      await enter(app, 'yanlış parola');
+      await app.tap(tr.continueAction);
+      await app.until(find.text(tr.restoreWrongPassword));
+      final field = tester.widget<TextField>(passwordFields).controller!;
+      expect(field.text, isNotEmpty);
+      app.exchange.pickAnswer = await backupOf(tester, [
+        DayLog(day: day, pain: 2),
+      ], name: 'b.regula');
+      await app.tap(tr.restorePickOther);
+      await app.until(find.text('b.regula'));
+      expect(field.text, isEmpty);
+      expect(find.text(tr.restoreWrongPassword), findsNothing);
+    });
+
+    testWidgets('leaving the question keeps the password for the same file', (
+      tester,
+    ) async {
+      final app = await picked(tester, stored: [DayLog(day: day, mood: 4)]);
+      await enter(app, goodPassword);
+      await app.tap(tr.continueAction);
+      await app.until(find.text(tr.restoreModeTitle));
+      await app.tap(tr.cancel);
+      final field = tester.widget<TextField>(passwordFields).controller!;
+      expect(field.text, goodPassword);
     });
 
     testWidgets('each error of a file has its own words', (tester) async {
@@ -347,7 +375,7 @@ void main() {
         await enter(app, goodPassword);
         await app.tap(tr.continueAction);
         await app.until(find.text(text));
-        expect(find.text(tr.tryAgain), findsOneWidget);
+        expect(find.text(tr.restoreTryAgain), findsOneWidget);
         expect(find.text(tr.restoreUnchanged), findsOneWidget);
       });
     }
@@ -427,6 +455,101 @@ void main() {
       );
       expect(row, '2026-12-01;1;Hafif;;0;;;;"a;b";;');
       expect(app.exchange.given.single, everyElement(0));
+    });
+  });
+
+  group('the bytes of a shared file', () {
+    // Both screens follow one rule, see `FileExchange.handOver`.
+    for (final route in [AppRoute.backup, AppRoute.csvExport]) {
+      /// Up to the open share menu.
+      Future<FilesApp> sharing(WidgetTester tester) async {
+        final app = await FilesApp.start(tester);
+        app.exchange.open = Completer();
+        await app.diary.saveDayLog(DayLog(day: day, pain: 3, note: 'özel'));
+        await app.open(route);
+        if (route == AppRoute.backup) {
+          await tester.enterText(passwordFields.first, goodPassword);
+          await tester.enterText(passwordFields.last, goodPassword);
+          await app.tap(tr.screenBackup);
+          await app.until(find.text(tr.backupReady));
+        } else {
+          await app.tap(tr.csvCreate);
+          await app.tap(tr.csvConfirm);
+          final watch = Stopwatch()..start();
+          while (app.exchange.given.isEmpty && watch.elapsed.inSeconds < 20) {
+            await io(tester, () async {});
+          }
+        }
+        expect(app.exchange.given.single, contains(isNot(0)));
+        return app;
+      }
+
+      /// The app has cleared its bytes, and the phone still saves the file.
+      Future<void> expectCleared(FilesApp app) async {
+        expect(app.exchange.given.single, everyElement(0));
+        final saved = app.exchange.sent.single.$2;
+        if (route == AppRoute.csvExport) {
+          expect(utf8.decode(saved), contains('özel'));
+          return;
+        }
+        final note = await io(app.tester, () async {
+          final service = await fastService();
+          final other = await newDiary();
+          await service.restore(
+            other,
+            await service.open(saved, password(goodPassword)),
+            RestoreMode.replace,
+          );
+          return (await other.readContent()).dayLogs.single.note;
+        });
+        expect(note, 'özel');
+      }
+
+      testWidgets('${route.name}: cleared at a lock before the answer', (
+        tester,
+      ) async {
+        final app = await sharing(tester);
+        await lifecycle(tester, _toBackground);
+        app.session.lock();
+        await tester.binding.delayed(const Duration(seconds: 1));
+        await expectCleared(app);
+        app.exchange.open!.complete(FileHandover.done);
+        await lifecycle(tester, _toFront);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('${route.name}: cleared when the screen is left', (
+        tester,
+      ) async {
+        final app = await sharing(tester);
+        app.router.pop();
+        await tester.pumpAndSettle();
+        await expectCleared(app);
+        app.exchange.open!.complete(FileHandover.failed);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('${route.name}: cleared after the answer', (tester) async {
+        final app = await sharing(tester);
+        app.exchange.open!.complete(FileHandover.done);
+        await tester.pumpAndSettle();
+        await expectCleared(app);
+      });
+    }
+
+    testWidgets('a CSV file does not wait for another try', (tester) async {
+      for (final answer in [FileHandover.cancelled, FileHandover.failed]) {
+        final app = await FilesApp.start(tester);
+        app.exchange.answer = answer;
+        await app.open(AppRoute.csvExport);
+        await app.tap(tr.csvCreate);
+        await app.tap(tr.csvConfirm);
+        await app.until(find.text(tr.csvCreate));
+        expect(app.exchange.given.single, everyElement(0));
+        await tester.pumpWidget(const SizedBox());
+      }
     });
   });
 
