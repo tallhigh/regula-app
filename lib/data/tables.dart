@@ -118,6 +118,7 @@ class DayLogs extends Table {
   IntColumn get pain => integer().nullable()();
   IntColumn get mood => integer().nullable()();
   IntColumn get sleepMinutes => integer().nullable()();
+  BoolColumn get noSymptoms => boolean().nullable()();
   TextColumn get note => text().nullable()();
 
   @override
@@ -135,6 +136,8 @@ class DayLogs extends Table {
     'CHECK (pain BETWEEN 0 AND 5)',
     'CHECK (mood BETWEEN 1 AND 5)',
     'CHECK (sleep_minutes BETWEEN 0 AND 1440)',
+    // Not chosen is null, never false.
+    'CHECK (no_symptoms = 1)',
   ];
 }
 

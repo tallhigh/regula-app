@@ -95,8 +95,10 @@ class DayLog {
     this.pain,
     this.mood,
     this.sleepMinutes,
+    bool? noSymptoms,
     this.note,
-  }) : notPeriod = notPeriod && bleeding != null && bleeding != Bleeding.none;
+  }) : notPeriod = notPeriod && bleeding != null && bleeding != Bleeding.none,
+       noSymptoms = noSymptoms == true ? true : null;
 
   final Day day;
   final Bleeding? bleeding;
@@ -116,7 +118,16 @@ class DayLog {
 
   /// 1 (very bad) to 5 (very good).
   final int? mood;
+
+  /// Sleep in the night that ended on the morning of [day].
   final int? sleepMinutes;
+
+  /// True if the user chose "no symptoms" for this day. Null if not: nothing is
+  /// known about symptoms then, unless the day has a label. Never false.
+  ///
+  /// A day with a symptom label cannot have it, see `RegulaDatabase.saveDayLog`
+  /// and `docs/labels.md`.
+  final bool? noSymptoms;
   final String? note;
 
   /// The same day with other values. A value that is not given stays,
@@ -127,6 +138,7 @@ class DayLog {
     int? Function()? pain,
     int? Function()? mood,
     int? Function()? sleepMinutes,
+    bool? Function()? noSymptoms,
     String? Function()? note,
   }) => DayLog(
     day: day,
@@ -135,6 +147,7 @@ class DayLog {
     pain: pain == null ? this.pain : pain(),
     mood: mood == null ? this.mood : mood(),
     sleepMinutes: sleepMinutes == null ? this.sleepMinutes : sleepMinutes(),
+    noSymptoms: noSymptoms == null ? this.noSymptoms : noSymptoms(),
     note: note == null ? this.note : note(),
   );
 
@@ -143,6 +156,7 @@ class DayLog {
       pain == null &&
       mood == null &&
       sleepMinutes == null &&
+      noSymptoms == null &&
       note == null;
 }
 

@@ -159,6 +159,9 @@ class RegulaDatabase extends _$RegulaDatabase {
   ///
   /// Every value of the day is replaced, also [DayLog.notPeriod]. To change one
   /// value, save a [DayLog.copyWith] of the stored record.
+  ///
+  /// [DayLog.noSymptoms] is not stored on a day that has a symptom label: the
+  /// label stays. A screen removes the labels before it saves that choice.
   Future<PeriodResult> saveDayLog(DayLog log, {bool confirmed = false}) =>
       _changePeriods(
         changed: DayRange(log.day, log.day),
@@ -485,7 +488,10 @@ class RegulaDatabase extends _$RegulaDatabase {
             ..orderBy([(t) => OrderingTerm(expression: t.start)]))
           .get();
 
-  Future<void> _writeDayLog(DayLog log) async {
+  Future<void> _writeDayLog(DayLog given) async {
+    final log = given.noSymptoms == true && await _hasSymptomLabel(given.day)
+        ? given.copyWith(noSymptoms: () => null)
+        : given;
     if (log.isEmpty) {
       await (delete(dayLogs)..where((t) => t.day.equalsValue(log.day))).go();
       return;
@@ -498,24 +504,49 @@ class RegulaDatabase extends _$RegulaDatabase {
         pain: Value(log.pain),
         mood: Value(log.mood),
         sleepMinutes: Value(log.sleepMinutes),
+        noSymptoms: Value(log.noSymptoms),
         note: Value(log.note),
       ),
     );
+  }
+
+  Future<bool> _hasSymptomLabel(Day day) async =>
+      (await _symptomDays(dayLabels.day.equalsValue(day))).isNotEmpty;
+
+  /// The days with a symptom label among those that [where] picks.
+  Future<Set<Day>> _symptomDays(Expression<bool> where) async {
+    final rows =
+        await (selectOnly(dayLabels)
+              ..join([
+                innerJoin(
+                  labels,
+                  labels.id.equalsExp(dayLabels.labelId),
+                  useColumns: false,
+                ),
+              ])
+              ..addColumns([dayLabels.day, labels.group])
+              ..where(where))
+            .get();
+    return {
+      for (final row in rows)
+        if (isSymptomGroup(row.read(labels.group)!))
+          row.readWithConverter(dayLabels.day)!,
+    };
+  }
+
+  Future<void> _clearNoSymptoms(Day day) async {
+    final log = await (select(
+      dayLogs,
+    )..where((t) => t.day.equalsValue(day))).getSingleOrNull();
+    if (log?.noSymptoms == null) return;
+    await _writeDayLog(log!.copyWith(noSymptoms: () => null));
   }
 
   Future<void> _clearBleeding(Day day) async {
     final log = await (select(
       dayLogs,
     )..where((t) => t.day.equalsValue(day))).getSingle();
-    await _writeDayLog(
-      DayLog(
-        day: day,
-        pain: log.pain,
-        mood: log.mood,
-        sleepMinutes: log.sleepMinutes,
-        note: log.note,
-      ),
-    );
+    await _writeDayLog(log.copyWith(bleeding: () => null));
   }
 
   Future<void> _writePeriod(Period period) =>
@@ -703,24 +734,28 @@ class RegulaDatabase extends _$RegulaDatabase {
           dayLogs.pain,
           dayLogs.mood,
           dayLogs.sleepMinutes,
+          dayLogs.noSymptoms,
         ]))
           DayLog(
             day: row.readWithConverter(dayLogs.day)!,
             pain: row.read(dayLogs.pain),
             mood: row.read(dayLogs.mood),
             sleepMinutes: row.read(dayLogs.sleepMinutes),
+            noSymptoms: row.read(dayLogs.noSymptoms),
           ),
       ],
       labels: [
         for (final row in await rows(labels, [
           labels.id,
           labels.key,
+          labels.group,
           labels.kind,
           labels.enabled,
         ]))
           PatternLabel(
             id: row.read(labels.id)!,
             key: row.read(labels.key),
+            group: row.read(labels.group)!,
             kind: row.readWithConverter(labels.kind)!,
             enabled: row.read(labels.enabled)!,
           ),
@@ -900,12 +935,20 @@ class RegulaDatabase extends _$RegulaDatabase {
           ),
         );
       } else if (old.position != position || old.group != label.group.name) {
+        // A trigger that becomes a symptom contradicts "no symptoms" on the
+        // days it was recorded on. The label stays, as in [saveDayLabel].
+        final becomesSymptom =
+            !isSymptomGroup(old.group) && isSymptomGroup(label.group.name);
         await (update(labels)..where((t) => t.id.equals(old.id))).write(
           LabelsCompanion(
             group: Value(label.group.name),
             position: Value(position),
           ),
         );
+        if (becomesSymptom) {
+          final days = await _symptomDays(dayLabels.labelId.equals(old.id));
+          await Future.forEach(days, _clearNoSymptoms);
+        }
       }
     }
   }
@@ -1099,6 +1142,9 @@ class RegulaDatabase extends _$RegulaDatabase {
   /// Records a label on a day, or replaces its values there. The label can be
   /// closed, so an older day stays editable.
   ///
+  /// A symptom label takes [DayLog.noSymptoms] away from the day. Removing the
+  /// label does not bring it back.
+  ///
   /// Values that do not fit the kind of the label are
   /// [DatabaseFailureKind.invalidInput], see [LabelKind.allows].
   Future<void> saveDayLabel(DayLabel record) => _run(() async {
@@ -1109,6 +1155,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     )) {
       throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
     }
+    if (isSymptomGroup(label.group)) await _clearNoSymptoms(record.day);
     await into(dayLabels).insertOnConflictUpdate(
       DayLabelsCompanion.insert(
         day: record.day,

@@ -33,9 +33,19 @@ PatternProgress? progressOf(
   PatternReport report,
   PatternFactor factor, {
   PatternOutcome outcome = const PatternOutcome.pain(),
-  PatternLag lag = PatternLag.sameDay,
+  PatternLag? lag,
 }) => report.progress
-    .where((p) => p.factor == factor && p.outcome == outcome && p.lag == lag)
+    .where(
+      (p) =>
+          p.factor == factor &&
+          p.outcome == outcome &&
+          p.lag ==
+              (lag ??
+                  // The only one that sleep has.
+                  (factor.kind == PatternFactorKind.sleep
+                      ? PatternLag.nextDay
+                      : PatternLag.sameDay)),
+    )
     .firstOrNull;
 
 void main() {
@@ -99,6 +109,7 @@ void main() {
     test('8 days are 8/14', () {
       final progress = progressOf(findPatterns(nights(8), today), sleep)!;
       expect(progress.matchedDays, 8);
+      expect(progress.lag, PatternLag.nextDay);
       expect(progress.titleKey, 'patternSleepPain');
       expect(progress.groupDays, {
         PatternGroupKey.sleepUnder6Hours: 3,
@@ -141,7 +152,7 @@ void main() {
         today,
       );
       expect(progressOf(enough, sleep), isNull);
-      expect(enough.comparedCount, 2);
+      expect(enough.comparedCount, 1);
     });
 
     test('13 days are too few with two full groups, 14 are enough', () {
@@ -190,6 +201,7 @@ void main() {
     });
 
     test('the next day must be the next calendar day', () {
+      const factor = PatternFactor.medication(1);
       final report = findPatterns(
         diary(
           dayLogs: [
@@ -198,12 +210,38 @@ void main() {
             DayLog(day: Day(2026, 1, 1), pain: 1),
             DayLog(day: Day(2026, 12, 19), sleepMinutes: 300),
           ],
+          medications: [medication(1)],
+          medicationLogs: [dose(Day(2025, 12, 31)), dose(Day(2026, 12, 19))],
         ),
         today,
       );
-      final progress = progressOf(report, sleep, lag: PatternLag.nextDay)!;
-      expect(progress.matchedDays, 1);
-      expect(progressOf(report, sleep), isNull);
+      final progress = progressOf(report, factor, lag: PatternLag.nextDay)!;
+      expect(progress.groupDays.values, [1, 0]);
+    });
+
+    test('the day after a night is the day whose record holds the sleep', () {
+      // Two clock changes, a leap day and a new year.
+      for (final morning in [
+        Day(2026, 3, 29),
+        Day(2026, 10, 25),
+        Day(2024, 2, 29),
+        Day(2026, 1, 1),
+      ]) {
+        final report = findPatterns(
+          diary(
+            dayLogs: [
+              DayLog(day: morning.addDays(-1), pain: 1),
+              DayLog(day: morning, sleepMinutes: 300, mood: 2),
+              DayLog(day: morning.addDays(1), pain: 1),
+            ],
+          ),
+          today,
+        );
+        final nights = report.progress.where((p) => p.factor == sleep).single;
+        expect(nights.outcome, const PatternOutcome.mood());
+        expect(nights.lag, PatternLag.nextDay);
+        expect(nights.groupDays.values, [1, 0, 0]);
+      }
     });
 
     test('days after today are ignored', () {
@@ -217,7 +255,6 @@ void main() {
         today,
       );
       expect(progressOf(report, sleep)!.matchedDays, 1);
-      expect(progressOf(report, sleep, lag: PatternLag.nextDay), isNull);
     });
   });
 
@@ -249,34 +286,155 @@ void main() {
     test('a label counts as absent only if the form was filled in', () {
       final result = report([
         DayLog(day: first, mood: 3),
-        // Bleeding alone comes from the today screen.
+        // Bleeding and notes do not come from the form.
         DayLog(day: first.addDays(1), bleeding: Bleeding.none),
         DayLog(day: first.addDays(2), note: 'x'),
         DayLog(day: first.addDays(3), sleepMinutes: 400),
       ]);
-      final progress = progressOf(result, label, outcome: symptom)!;
-      expect(progress.groupDays, {
+      expect(progressOf(result, label, outcome: symptom)!.groupDays, {
         PatternGroupKey.labelPresent: 1,
         PatternGroupKey.labelAbsent: 1,
       });
     });
 
-    test('a label on a day without the form is left out too', () {
-      // Otherwise only the days with symptoms would come in this way.
-      final result = report([DayLog(day: first, bleeding: Bleeding.light)]);
+    test('"no symptoms" alone does not bring a day in', () {
+      final result = findPatterns(
+        diary(
+          periods: periodsFrom([first, first.addDays(30)]),
+          labels: [severityLabel(1)],
+          dayLogs: [
+            for (var i = 0; i < 5; i++) DayLog(day: first.addDays(i), mood: 3),
+            for (var i = 5; i < 30; i++)
+              DayLog(day: first.addDays(i), noSymptoms: true),
+          ],
+          dayLabels: [
+            for (var i = 0; i < 5; i++)
+              DayLabel(day: first.addDays(i), labelId: 1, severity: 2),
+          ],
+        ),
+        today,
+      );
+      expect(result.comparedCount, 0);
+      expect(progressOf(result, cycleDay, outcome: symptom)!.groupDays.values, [
+        5,
+        0,
+        0,
+      ]);
+    });
+
+    test('a symptom on a day without the form is left out', () {
+      // Otherwise the days without one symptom would be those with another.
+      final result = findPatterns(
+        diary(
+          labels: [severityLabel(1), severityLabel(2)],
+          dayLogs: [DayLog(day: first, bleeding: Bleeding.light)],
+          dayLabels: [
+            for (var i = 0; i < 20; i++)
+              DayLabel(day: first.addDays(i), labelId: 1 + i % 2, severity: 3),
+          ],
+        ),
+        today,
+      );
       expect(result.progress, isEmpty);
+      expect(result.comparedCount, 0);
+    });
+
+    test('a trigger on a day without the form is left out', () {
+      final result = findPatterns(
+        diary(
+          labels: [triggerLabel(3)],
+          dayLogs: [
+            DayLog(day: first, noSymptoms: true),
+            // Not "absent": the trigger was not recorded on the form before.
+            DayLog(day: first.addDays(1), mood: 3),
+            DayLog(day: first.addDays(2), mood: 3),
+          ],
+          dayLabels: [
+            DayLabel(day: first, labelId: 3),
+            DayLabel(day: first.addDays(2), labelId: 3),
+          ],
+        ),
+        today,
+      );
+      final report = progressOf(
+        result,
+        const PatternFactor.label(3),
+        outcome: const PatternOutcome.mood(),
+      )!;
+      expect(report.groupDays.values, [1, 0]);
+      expect(
+        progressOf(
+          result,
+          const PatternFactor.label(3),
+          outcome: const PatternOutcome.mood(),
+          lag: PatternLag.nextDay,
+        ),
+        isNull,
+      );
+    });
+
+    test('"no symptoms" says nothing about triggers and medication', () {
+      final result = findPatterns(
+        diary(
+          labels: [
+            severityLabel(1),
+            triggerLabel(3, key: 'stress'),
+          ],
+          dayLogs: [
+            DayLog(day: first, mood: 3),
+            DayLog(day: first.addDays(1), noSymptoms: true),
+            DayLog(day: first.addDays(2), mood: 3, noSymptoms: true),
+          ],
+          dayLabels: [
+            DayLabel(day: first, labelId: 1, severity: 1),
+            DayLabel(day: first, labelId: 3),
+          ],
+          medications: [medication(1)],
+          medicationLogs: [dose(first)],
+        ),
+        today,
+      );
+      for (final factor in const [
+        PatternFactor.label(3),
+        PatternFactor.medication(1),
+      ]) {
+        final progress = progressOf(result, factor, outcome: symptom)!;
+        expect(progress.groupDays.values, [1, 1]);
+      }
+    });
+
+    test('a dose on a day without the form is left out', () {
+      // The dose there does not move the first day of the medication back.
+      final result = findPatterns(
+        diary(
+          labels: [severityLabel(1)],
+          dayLogs: [
+            DayLog(day: first.addDays(1), pain: 1),
+            DayLog(day: first.addDays(2), pain: 1),
+            DayLog(day: first.addDays(3), pain: 1),
+          ],
+          dayLabels: [DayLabel(day: first, labelId: 1, severity: 1)],
+          medications: [medication(1)],
+          medicationLogs: [dose(first), dose(first.addDays(2))],
+        ),
+        today,
+      );
+      final progress = progressOf(result, const PatternFactor.medication(1))!;
+      expect(progress.groupDays.values, [1, 1]);
     });
 
     test('days before the first record of a label are not absent', () {
       final result = report([
-        for (var i = 0; i < 10; i++) DayLog(day: first.addDays(i - 5), pain: 1),
+        for (var i = 0; i < 10; i++)
+          DayLog(day: first.addDays(i - 5), pain: 1, noSymptoms: i != 5),
       ]);
       expect(progressOf(result, label)!.groupDays.values, [1, 4]);
     });
 
     test('days after the last record of a closed label are not absent', () {
       final logs = [
-        for (var i = 0; i < 10; i++) DayLog(day: first.addDays(i), pain: 1),
+        for (var i = 0; i < 10; i++)
+          DayLog(day: first.addDays(i), pain: 1, noSymptoms: i != 0 && i != 3),
       ];
       List<int> groups({required bool enabled}) => [
         ...progressOf(
@@ -291,9 +449,17 @@ void main() {
     test('the mean of a symptom counts absent days as 0', () {
       final logs = [
         for (var i = 0; i < 40; i++)
-          DayLog(day: first.addDays(i * 2), sleepMinutes: i < 20 ? 300 : 400),
+          DayLog(
+            day: first.addDays(i * 2),
+            sleepMinutes: i < 20 ? 300 : 400,
+            noSymptoms: i >= 10,
+          ),
         for (var i = 0; i < 10; i++)
-          DayLog(day: first.addDays(100 + i * 2), sleepMinutes: 500),
+          DayLog(
+            day: first.addDays(100 + i * 2),
+            sleepMinutes: 500,
+            noSymptoms: true,
+          ),
       ];
       final result = report(logs, days: [for (var i = 0; i < 10; i++) i * 2]);
       final pattern = result.patterns.single;
@@ -328,6 +494,7 @@ void main() {
             PatternLabel(
               id: 1,
               key: 'fromALaterVersion',
+              group: 'pain',
               kind: LabelKind.severity,
               enabled: true,
             ),
@@ -513,7 +680,8 @@ void main() {
     List<int> times(int count, List<int> values) => [
       for (var i = 0; i < count; i++) ...values,
     ];
-    DayLog painLog(Day day, int value) => DayLog(day: day, pain: value);
+    DayLog painLog(Day day, int value) =>
+        DayLog(day: day, pain: value, noSymptoms: true);
     DayLog moodLog(Day day, int value) => DayLog(day: day, mood: value);
 
     test('mood: 0.8 is enough, 0.7 is not', () {

@@ -36,6 +36,7 @@ Future<void> store(RegulaDatabase database, PatternRecords records) =>
             pain: Value(log.pain),
             mood: Value(log.mood),
             sleepMinutes: Value(log.sleepMinutes),
+            noSymptoms: Value(log.noSymptoms),
           ),
         );
       }

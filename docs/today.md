@@ -42,7 +42,7 @@ Dokunmak hemen kaydeder. Seçili düzeye yeniden dokunmak kaydı kaldırır (`nu
 
 Ara kanama seçilen düzeyiyle ve `notPeriod` işaretiyle yazılır (`saveBleedingInBetween`). İşaretli günde başka bir düzeye dokunulursa yeniden sorulmaz, işaret kalır. `Yok` seçilince ya da kayıt kaldırılınca işaret de düşer, sonraki kanamada yeniden sorulur.
 
-`saveDayLog` günün bütün kaydını değiştirir. Her yazma saklanan kayıttan `copyWith` ile başlar. Hızlı etiketler gün kaydına dokunmaz.
+`saveDayLog` günün bütün kaydını değiştirir. Her yazma saklanan kayıttan `copyWith` ile başlar. Hızlı etiketler gün kaydına dokunmaz, yalnızca belirti yazılınca veritabanı o günün "belirti yok" seçimini kaldırır (`docs/labels.md`).
 
 Bir reglin notu ya da işareti kaybolacaksa veritabanı `ConfirmationNeeded` döndürür, ekran ikinci bir soru sorar. `clearedDays` ve `unflaggedDays` bu ekranda hep boştur, çünkü yalnızca regl girilirken ya da taşınırken dolar.
 
