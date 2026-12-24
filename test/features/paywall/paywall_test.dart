@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/router.dart';
+import 'package:regula/app/routes.dart';
 import 'package:regula/domain/entitlement.dart';
 import 'package:regula/features/paywall/paywall_screen.dart';
 import 'package:regula/features/paywall/paywall_view.dart';
@@ -15,9 +16,12 @@ import 'package:regula/services/notifications/notification_channel.dart';
 import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/purchases/store_gateway.dart';
 import 'package:regula/services/session/session.dart';
+import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
+import 'package:regula/ui/theme/regula_colors.dart';
+import 'package:regula/ui/theme/regula_theme.dart';
 
 import 'support.dart';
 
@@ -194,6 +198,38 @@ void main() {
       expect(find.byType(PaywallScreen), findsNothing);
     });
 
+    testWidgets('a monthly plan names the month', (tester) async {
+      final app = await pumpPaywall(
+        tester,
+        plans: const [
+          PlanOffer(
+            product: StoreProduct.proMonthly,
+            price: '9 zł',
+            trialDays: 7,
+          ),
+        ],
+      );
+      expect(find.text(tr.paywallMonthlyTrialTerms(7, '9 zł')), findsOneWidget);
+      expect(find.textContaining('sonra ayda 9 zł'), findsOneWidget);
+      expect(find.textContaining('yılda'), findsNothing);
+      await buy(tester);
+      expect(app.store.purchases, [StoreProduct.proMonthly.id]);
+    });
+
+    for (final kind in [
+      StoreEventKind.cancelled,
+      StoreEventKind.failed,
+      StoreEventKind.pending,
+    ]) {
+      testWidgets('no reminder is planned when ${kind.name}', (tester) async {
+        final app = await pumpPaywall(tester, plans: designPlans);
+        await buy(tester);
+        app.store.emit(kind, product: StoreProduct.proYearly);
+        await tester.pumpAndSettle();
+        expect(app.reminders.trialEnds, isEmpty);
+      });
+    }
+
     testWidgets('without one no reminder is planned', (tester) async {
       final app = await pumpPaywall(tester);
       await buy(tester);
@@ -368,6 +404,225 @@ void main() {
     expect(hidden(), 0);
   });
 
+  group('a waiting payment', () {
+    void expectWaiting(WidgetTester tester) {
+      expect(find.text(tr.paywallPendingTitle), findsOneWidget);
+      expect(canBuy(tester), isFalse);
+    }
+
+    Future<PaywallApp> waiting(WidgetTester tester) async {
+      final app = await pumpPaywall(tester);
+      await buy(tester);
+      app.store.emit(StoreEventKind.pending, product: StoreProduct.proYearly);
+      await tester.pumpAndSettle();
+      expectWaiting(tester);
+      return app;
+    }
+
+    testWidgets('is still there when opened again, nothing else is bought', (
+      tester,
+    ) async {
+      final app = await waiting(tester);
+      await app.close();
+      await app.open();
+      for (final choice in [tr.paywallMonthly, tr.paywallPlus]) {
+        await app.press(choice);
+        expectWaiting(tester);
+        await buy(tester);
+      }
+      expect(app.store.purchases, [StoreProduct.proYearly.id]);
+      // Approved, then the subscription ends: nothing waits any more.
+      app.store.deliver(StoreProduct.proYearly);
+      await tester.pumpAndSettle();
+      expect(find.text(tr.paywallPendingTitle), findsNothing);
+      app.store
+        ..active = []
+        ..emit(StoreEventKind.changed, product: StoreProduct.proYearly);
+      await tester.pumpAndSettle();
+      expect(canBuy(tester), isTrue);
+    });
+
+    testWidgets('outlives a restore that finds nothing or gets no answer', (
+      tester,
+    ) async {
+      final app = await waiting(tester);
+      await app.press(tr.paywallRestore);
+      expectWaiting(tester);
+      expect(find.text(tr.paywallNothingFound), findsNothing);
+      app.store.down = true;
+      await app.press(tr.paywallRestore);
+      expectWaiting(tester);
+      expect(find.text(tr.paywallRestoreFailed), findsOneWidget);
+    });
+
+    for (final (kind, named) in [
+      (StoreEventKind.failed, true),
+      (StoreEventKind.failed, false),
+      (StoreEventKind.cancelled, true),
+    ]) {
+      testWidgets('ends when ${kind.name}, product named: $named', (
+        tester,
+      ) async {
+        final app = await waiting(tester);
+        // About something else.
+        app.store.emit(kind, product: StoreProduct.plusYearly);
+        await tester.pumpAndSettle();
+        expectWaiting(tester);
+        app.store.emit(kind, product: named ? StoreProduct.proYearly : null);
+        await tester.pumpAndSettle();
+        expect(find.text(tr.paywallPendingTitle), findsNothing);
+        expect(
+          find.text(tr.paywallFailed),
+          kind == StoreEventKind.failed ? findsOneWidget : findsNothing,
+        );
+        expect(canBuy(tester), isTrue);
+      });
+    }
+
+    testWidgets('that began while the screen was closed', (tester) async {
+      final app = await pumpPaywall(tester);
+      await buy(tester);
+      await app.close();
+      app.store.emit(StoreEventKind.pending, product: StoreProduct.proYearly);
+      await tester.pumpAndSettle();
+      await app.open();
+      expectWaiting(tester);
+    });
+
+    testWidgets('outlives a lock, the screen does not open by itself', (
+      tester,
+    ) async {
+      final app = await waiting(tester);
+      final session = app.container.read(
+        sessionControllerProvider.notifier,
+      ) as TodaySession;
+      session.lock();
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
+      session.unlock();
+      await tester.pumpAndSettle();
+      expect(find.byType(PaywallScreen), findsNothing);
+      await app.open();
+      expectWaiting(tester);
+    });
+  });
+
+  testWidgets('a failure while the screen was closed is told once', (
+    tester,
+  ) async {
+    final app = await pumpPaywall(tester);
+    await buy(tester);
+    await app.close();
+    app.store.emit(StoreEventKind.failed, product: StoreProduct.proYearly);
+    await tester.pumpAndSettle();
+    await app.open();
+    expect(find.text(tr.paywallFailed), findsOneWidget);
+    await app.close();
+    await app.open();
+    expect(find.text(tr.paywallFailed), findsNothing);
+    expect(canBuy(tester), isTrue);
+  });
+
+  group('while the store is busy', () {
+    /// Taps what may be disabled.
+    Future<void> tryTap(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    void expectLocked(WidgetTester tester) {
+      for (final label in [
+        tr.paywallPlus,
+        tr.paywallPro,
+        '${tr.paywallYearly}\n${tr.paywallRenewsYearly}\n'
+            r'$49,99',
+        '${tr.paywallMonthly}\n${tr.paywallRenewsMonthly}\n'
+            r'$7,99',
+      ]) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(
+            hasEnabledState: true,
+            isEnabled: false,
+            hasTapAction: false,
+          ),
+          reason: label,
+        );
+      }
+      final colors = RegulaTheme.light.extension<RegulaColors>()!;
+      for (final text in [tr.paywallPlus, tr.paywallPro, r'$7,99']) {
+        expect(
+          tester.widget<Text>(find.text(text)).style!.color,
+          colors.sub,
+          reason: text,
+        );
+      }
+    }
+
+    testWidgets('buying: neither plan nor period can be changed', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final app = await pumpPaywall(tester);
+      await buy(tester);
+      expectLocked(tester);
+      await tryTap(tester, tr.paywallMonthly);
+      expect(find.text(tr.paywallYearlyTerms(r'$49,99')), findsOneWidget);
+      await tryTap(tester, tr.paywallPlus);
+      expect(find.text(r'$19,99'), findsNothing);
+      expect(find.text(tr.paywallYearlyTerms(r'$49,99')), findsOneWidget);
+      await app.close();
+      handle.dispose();
+    });
+
+    testWidgets('restoring: the same', (tester) async {
+      final handle = tester.ensureSemantics();
+      final app = await pumpPaywall(tester);
+      app.store.syncGate = Completer<void>();
+      await app.press(tr.paywallRestore);
+      expectLocked(tester);
+      await tryTap(tester, tr.paywallPlus);
+      expect(find.text(r'$49,99'), findsOneWidget);
+      app.store.syncGate!.complete();
+      await tester.pumpAndSettle();
+      await app.press(tr.paywallPlus);
+      expect(find.text(r'$19,99'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('opened again it shows what is being bought', (tester) async {
+      final app = await pumpPaywall(tester);
+      await app.press(tr.paywallMonthly);
+      await buy(tester);
+      await app.close();
+      await app.open(AppRoute.paywallPlus);
+      expect(find.text(tr.paywallMonthlyTerms(r'$7,99')), findsOneWidget);
+      app.store.emit(
+        StoreEventKind.cancelled,
+        product: StoreProduct.proMonthly,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(tr.paywallMonthlyTerms(r'$7,99')), findsOneWidget);
+      expect(canBuy(tester), isTrue);
+    });
+  });
+
+  testWidgets('each plan has its heading, a feature of Plus opens Plus', (
+    tester,
+  ) async {
+    final app = await pumpPaywall(tester);
+    expect(find.text(tr.paywallTitle), findsOneWidget);
+    await app.press(tr.paywallPlus);
+    expect(find.text(tr.paywallTitlePlus), findsOneWidget);
+    expect(find.text(tr.paywallTitle), findsNothing);
+    await app.close();
+    await app.open(AppRoute.paywallPlus);
+    expect(find.text(tr.paywallTitlePlus), findsOneWidget);
+    expect(find.text(r'$19,99'), findsOneWidget);
+  });
+
   group('restore', () {
     testWidgets('found', (tester) async {
       final app = await pumpPaywall(tester);
@@ -532,7 +787,7 @@ void main() {
       for (final file in Directory('lib').listSync(recursive: true))
         if (file is File &&
             file.path.endsWith('.dart') &&
-            RegExp(r"AppRoute\.paywall\b|'/plans'|\bPaywallScreen\(")
+            RegExp(r"AppRoute\.paywall|'/plans'|'/plus'|\bPaywallScreen\b.*\(")
                 .hasMatch(file.readAsStringSync()))
           file.path,
     ]..sort();

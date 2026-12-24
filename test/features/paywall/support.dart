@@ -103,7 +103,8 @@ class PaywallApp {
     expect(tester.takeException(), isNull);
   }
 
-  Future<void> open() => openPath(tester, AppRoute.paywall.path);
+  Future<void> open([AppRoute route = AppRoute.paywall]) =>
+      openPath(tester, route.path);
 
   Future<void> close() async {
     await tester.tap(find.bySemanticsLabel(tr.close));

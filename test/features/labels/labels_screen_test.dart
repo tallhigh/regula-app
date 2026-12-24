@@ -289,6 +289,7 @@ void main() {
       await tapOn(tester, iconButton(RegulaGlyph.plus));
       await tapOn(tester, find.text(tr.labelsRemoveLimit).last);
       expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(find.text(tr.paywallTitlePlus), findsOneWidget);
       expect(await diary.custom(), hasLength(3));
     });
 
@@ -296,6 +297,7 @@ void main() {
       final (app, _) = await pumpLabels(tester);
       await app.press(tr.labelsRemoveLimit);
       expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(find.text(tr.paywallTitlePlus), findsOneWidget);
     });
 
     testWidgets('after a paid plan all labels work, only a new one does not', (
