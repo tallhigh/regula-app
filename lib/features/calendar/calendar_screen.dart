@@ -57,10 +57,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   bool _isSlow = false;
   _Message? _message;
 
-  /// The last day with a record, and the day on which it was looked for.
-  Day? _lastRecord;
-  Day? _lookedOn;
-
   /// Only the newest read counts.
   int _reads = 0;
 
@@ -134,13 +130,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       _slowTimer?.cancel();
       _slowTimer = Timer(_slow, () => setState(() => _isSlow = true));
     }
-    final today = _today;
     final undo = _message?.undo;
     var isOutdated = false;
     CalendarOverview? next;
     try {
       isOutdated = undo != null && await undo.isOutdated(_diary);
-      next = await readOverview(_diary, today);
+      next = await readOverview(_diary, _today);
     } on Exception {
       // The user is told below.
     }
@@ -148,32 +143,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     _slowTimer?.cancel();
     if (next != null) _months.refresh(next.triggers);
     setState(() {
-      _overview = next?.withLastRecord(_lastRecord);
+      _overview = next;
       _readFailed = next == null;
       _isSlow = false;
     });
     if (isOutdated && _message?.undo == undo) _hideMessage();
-    if (next != null) unawaited(_findLastRecord(today));
-  }
-
-  /// Nobody can record a day after today. Such days are there only if the clock
-  /// was set back, so once is enough while it goes forward.
-  Future<void> _findLastRecord(Day today) async {
-    final lookedOn = _lookedOn;
-    if (lookedOn != null && today >= lookedOn) return;
-    _lookedOn = today;
-    // The months on the screen are read first.
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    try {
-      _lastRecord = await readLastRecord(_diary);
-    } on Exception {
-      // The calendar works without it. The next visit tries again.
-      _lookedOn = lookedOn;
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _overview = _overview?.withLastRecord(_lastRecord));
   }
 
   void _readAgain() {

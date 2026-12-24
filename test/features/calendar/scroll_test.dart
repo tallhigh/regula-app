@@ -7,7 +7,6 @@ import 'package:regula/app/onboarding.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/reminder_schedule.dart';
-import 'package:regula/features/calendar/calendar_data.dart';
 import 'package:regula/features/calendar/calendar_month.dart';
 import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/session/session_controller.dart';
@@ -115,14 +114,5 @@ void main() {
       '95% ${times[608]} us, slowest ${times.last} us',
     );
     expect(times[320], lessThan(16000));
-  });
-
-  test('looking for the last record in ten years', () async {
-    final diary = TestDiary();
-    addTearDown(diary.close);
-    await fillTenYears(diary);
-    final watch = Stopwatch()..start();
-    expect(await readLastRecord(diary), Day(2026, 12, 31));
-    report('last record of ten years: ${watch.elapsedMilliseconds} ms');
   });
 }
