@@ -49,9 +49,15 @@ LabelNameProblem? labelNameProblem(String name) {
 /// They are the same if they match with or without the Turkish `I`, because
 /// the language of a name is not known. `ılık` and `ilik` stay different.
 bool isSameLabelName(String a, String b) {
-  final (x, y) = (a.replaceAll(_unseen, ''), b.replaceAll(_unseen, ''));
-  return x.toLowerCase() == y.toLowerCase() ||
-      _turkishLower(x) == _turkishLower(y);
+  final (x, y) = (labelNameFolds(a), labelNameFolds(b));
+  return x.$1 == y.$1 || x.$2 == y.$2;
+}
+
+/// What [isSameLabelName] compares: two names are the same if the first or the
+/// second texts are equal. For looking up one name among many.
+(String, String) labelNameFolds(String name) {
+  final seen = name.replaceAll(_unseen, '');
+  return (seen.toLowerCase(), _turkishLower(seen));
 }
 
 /// Whether [name] has [query] in it, compared as in [isSameLabelName]. An empty

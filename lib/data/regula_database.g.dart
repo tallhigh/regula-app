@@ -2033,6 +2033,152 @@ class MedicationLogsCompanion extends UpdateCompanion<MedicationLog> {
   }
 }
 
+class $DayEditsTable extends DayEdits with TableInfo<$DayEditsTable, DayEdit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DayEditsTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> day =
+      GeneratedColumn<String>(
+        'day',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($DayEditsTable.$converterday);
+  static const VerificationMeta _editedAtMeta = const VerificationMeta(
+    'editedAt',
+  );
+  @override
+  late final GeneratedColumn<int> editedAt = GeneratedColumn<int>(
+    'edited_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, editedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'day_edits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DayEdit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('edited_at')) {
+      context.handle(
+        _editedAtMeta,
+        editedAt.isAcceptableOrUnknown(data['edited_at']!, _editedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_editedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  DayEdit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DayEdit(
+      day: $DayEditsTable.$converterday.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}day'],
+        )!,
+      ),
+      editedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}edited_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DayEditsTable createAlias(String alias) {
+    return $DayEditsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Day, String> $converterday = const DayConverter();
+  @override
+  bool get isStrict => true;
+}
+
+class DayEditsCompanion extends UpdateCompanion<DayEdit> {
+  final Value<Day> day;
+  final Value<int> editedAt;
+  final Value<int> rowid;
+  const DayEditsCompanion({
+    this.day = const Value.absent(),
+    this.editedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DayEditsCompanion.insert({
+    required Day day,
+    required int editedAt,
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       editedAt = Value(editedAt);
+  static Insertable<DayEdit> custom({
+    Expression<String>? day,
+    Expression<int>? editedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (editedAt != null) 'edited_at': editedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DayEditsCompanion copyWith({
+    Value<Day>? day,
+    Value<int>? editedAt,
+    Value<int>? rowid,
+  }) {
+    return DayEditsCompanion(
+      day: day ?? this.day,
+      editedAt: editedAt ?? this.editedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(
+        $DayEditsTable.$converterday.toSql(day.value),
+      );
+    }
+    if (editedAt.present) {
+      map['edited_at'] = Variable<int>(editedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DayEditsCompanion(')
+          ..write('day: $day, ')
+          ..write('editedAt: $editedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -2194,6 +2340,7 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
   late final $DayLabelsTable dayLabels = $DayLabelsTable(this);
   late final $MedicationsTable medications = $MedicationsTable(this);
   late final $MedicationLogsTable medicationLogs = $MedicationLogsTable(this);
+  late final $DayEditsTable dayEdits = $DayEditsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final Index periodsStart = Index(
     'periods_start',
@@ -2217,6 +2364,7 @@ abstract class _$RegulaDatabase extends GeneratedDatabase {
     dayLabels,
     medications,
     medicationLogs,
+    dayEdits,
     settings,
     periodsStart,
     medicationLogsDay,
@@ -4619,6 +4767,146 @@ typedef $$MedicationLogsTableProcessedTableManager =
       MedicationLog,
       PrefetchHooks Function({bool medicationId})
     >;
+typedef $$DayEditsTableCreateCompanionBuilder = DayEditsCompanion Function({
+  required Day day,
+  required int editedAt,
+  Value<int> rowid,
+});
+typedef $$DayEditsTableUpdateCompanionBuilder = DayEditsCompanion Function({
+  Value<Day> day,
+  Value<int> editedAt,
+  Value<int> rowid,
+});
+
+class $$DayEditsTableFilterComposer
+    extends Composer<_$RegulaDatabase, $DayEditsTable> {
+  $$DayEditsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Day, Day, String> get day =>
+      $composableBuilder(
+        column: $table.day,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get editedAt => $composableBuilder(
+    column: $table.editedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DayEditsTableOrderingComposer
+    extends Composer<_$RegulaDatabase, $DayEditsTable> {
+  $$DayEditsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get editedAt => $composableBuilder(
+    column: $table.editedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DayEditsTableAnnotationComposer
+    extends Composer<_$RegulaDatabase, $DayEditsTable> {
+  $$DayEditsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Day, String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get editedAt =>
+      $composableBuilder(column: $table.editedAt, builder: (column) => column);
+}
+
+class $$DayEditsTableTableManager
+    extends
+        RootTableManager<
+          _$RegulaDatabase,
+          $DayEditsTable,
+          DayEdit,
+          $$DayEditsTableFilterComposer,
+          $$DayEditsTableOrderingComposer,
+          $$DayEditsTableAnnotationComposer,
+          $$DayEditsTableCreateCompanionBuilder,
+          $$DayEditsTableUpdateCompanionBuilder,
+          (DayEdit, BaseReferences<_$RegulaDatabase, $DayEditsTable, DayEdit>),
+          DayEdit,
+          PrefetchHooks Function()
+        > {
+  $$DayEditsTableTableManager(_$RegulaDatabase db, $DayEditsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DayEditsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DayEditsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DayEditsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<Day> day = const Value.absent(),
+            Value<int> editedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => DayEditsCompanion(day: day, editedAt: editedAt, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required Day day,
+                required int editedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DayEditsCompanion.insert(
+                day: day,
+                editedAt: editedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DayEditsTable, DayEdit>(table),
+                  BaseReferences<_$RegulaDatabase, $DayEditsTable, DayEdit>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DayEditsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$RegulaDatabase,
+      $DayEditsTable,
+      DayEdit,
+      $$DayEditsTableFilterComposer,
+      $$DayEditsTableOrderingComposer,
+      $$DayEditsTableAnnotationComposer,
+      $$DayEditsTableCreateCompanionBuilder,
+      $$DayEditsTableUpdateCompanionBuilder,
+      (DayEdit, BaseReferences<_$RegulaDatabase, $DayEditsTable, DayEdit>),
+      DayEdit,
+      PrefetchHooks Function()
+    >;
 typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
   required String key,
   required String value,
@@ -4775,6 +5063,8 @@ class $RegulaDatabaseManager {
       $$MedicationsTableTableManager(_db, _db.medications);
   $$MedicationLogsTableTableManager get medicationLogs =>
       $$MedicationLogsTableTableManager(_db, _db.medicationLogs);
+  $$DayEditsTableTableManager get dayEdits =>
+      $$DayEditsTableTableManager(_db, _db.dayEdits);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
 }

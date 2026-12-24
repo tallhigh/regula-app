@@ -54,7 +54,9 @@ void main() {
   });
 
   group('constraints', () {
-    Future<void> insert(String sql) => database.customStatement(sql);
+    // In a transaction, so that the constraint refuses and not DayWriteGuard.
+    Future<void> insert(String sql) =>
+        database.transaction(() => database.customStatement(sql));
 
     for (final (name, sql) in [
       (
@@ -216,9 +218,11 @@ void main() {
 
     test('a damaged row', () async {
       await database.customStatement('PRAGMA ignore_check_constraints = ON');
-      await database.customStatement(
-        'INSERT INTO day_logs (day, bleeding, note) VALUES '
-        "('2026-12-1x', 77, 'secret')",
+      await database.transaction(
+        () => database.customStatement(
+          'INSERT INTO day_logs (day, bleeding, note) VALUES '
+          "('2026-12-1x', 77, 'secret')",
+        ),
       );
       await expectClean(() => database.readMonth(2026, 12));
       await expectClean(

@@ -15,7 +15,7 @@ Yasak adların tek listesi `tool/banned_packages.dart` dosyasıdır. Denetimler 
 | `go_router` | Ekranlar arası gezinme. | Hayır |
 | `intl` | Tarih, sayı ve çoğul biçimleri. `gen_l10n` çıktısı kullanır. | Hayır |
 | `material_ui` | `ThemeData` ve `ThemeExtension` ile açık ve karanlık tema. Flutter ekibinin paketi, Flutter 3.50 ile SDK'dan ayrıldı. | Hayır |
-| `sodium` | Anahtar kasası: Argon2id, HKDF-SHA256, XChaCha20-Poly1305 ve güvenli rastgele bayt (libsodium). | Uygulamada hayır. `InternetAddress` kullanmadığımız IP şifreleme işlevinin türüdür. `HttpClient` yalnızca `lib/src/js/update_web/js_library_loader.dart` içinde geçer. Bu, web için elle çalıştırılan güncelleme aracıdır (`bin/update_web.dart` çağırır), uygulama kodu onu içe aktarmaz. |
+| `sodium` | Anahtar kasası: Argon2id, HKDF-SHA256, XChaCha20-Poly1305 ve güvenli rastgele bayt (libsodium). Yedek dosyası da aynı işlevleri ve bozulma denetimi için BLAKE2b'yi kullanır (`docs/backup-format.md`). | Uygulamada hayır. `InternetAddress` kullanmadığımız IP şifreleme işlevinin türüdür. `HttpClient` yalnızca `lib/src/js/update_web/js_library_loader.dart` içinde geçer. Bu, web için elle çalıştırılan güncelleme aracıdır (`bin/update_web.dart` çağırır), uygulama kodu onu içe aktarmaz. |
 | `drift` | Tablolar, sorgular ve şema geçişi. | Hayır. `Socket` yalnızca bir belge yorumunda geçer. |
 | `in_app_purchase` | Abonelik: StoreKit 2 ve Google Play Billing. Flutter ekibinin paketi. | Hayır. Satın almayı mağaza uygulaması yapar, aşağıya bak. |
 | `in_app_purchase_android` | Play'de etkin abonelik listesi ve Plus'tan Pro'ya geçerken eski aboneliğin yerine geçme. Ortak arayüzde yoktur. `in_app_purchase` zaten getirir. | Hayır |

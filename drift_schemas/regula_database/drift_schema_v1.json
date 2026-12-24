@@ -771,6 +771,50 @@
       "references": [],
       "type": "table",
       "data": {
+        "name": "day_edits",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "day",
+            "getter_name": "day",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          },
+          {
+            "name": "edited_at",
+            "getter_name": "editedAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK (\"day\" IS date(\"day\"))"
+        ],
+        "strict": true,
+        "explicit_pk": [
+          "day"
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "references": [],
+      "type": "table",
+      "data": {
         "name": "settings",
         "was_declared_in_moor": false,
         "columns": [
@@ -805,7 +849,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "references": [
         0
       ],
@@ -824,7 +868,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "references": [
         8
       ],
@@ -922,6 +966,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"medication_logs\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"day\" TEXT NOT NULL, \"medication_id\" INTEGER NOT NULL REFERENCES medications (id), \"minute_of_day\" INTEGER NULL, CHECK (\"day\" IS date(\"day\")), CHECK (minute_of_day BETWEEN 0 AND 1439)) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "day_edits",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"day_edits\" (\"day\" TEXT NOT NULL, \"edited_at\" INTEGER NOT NULL, PRIMARY KEY (\"day\"), CHECK (\"day\" IS date(\"day\"))) STRICT;"
         }
       ]
     },
