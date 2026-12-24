@@ -94,7 +94,17 @@ DiaryContent _diary({
 
 /// Everything that a merge must give in both directions.
 List<Object?> _shape(DiaryContent diary) => [
-  for (final log in diary.dayLogs) (log.day, log.bleeding, log.pain, log.note),
+  for (final log in diary.dayLogs)
+    (
+      log.day,
+      log.bleeding,
+      log.notPeriod,
+      log.pain,
+      log.mood,
+      log.sleepMinutes,
+      log.noSymptoms,
+      log.note,
+    ),
   for (final p in diary.periods)
     (p.start, p.end, p.excludedFromPrediction, p.note),
   for (final e in diary.periodEntries) (e.start, e.end),
@@ -151,10 +161,11 @@ void main() {
         ],
         editedAt: {_day: 1},
       );
-      // The newer log takes the place of the older one, all of it.
+      // The newer value takes the place of the older one, zero too. What only
+      // the older log has stays.
       for (final merged in [_merge(full, day(0, 2)), _merge(day(0, 2), full)]) {
         expect(merged.dayLogs.single.pain, 0);
-        expect(merged.dayLogs.single.note, isNull);
+        expect(merged.dayLogs.single.note, 'eski');
         expect(merged.dayLabels, hasLength(1));
         expect(merged.medicationLogs, hasLength(1));
         expect(merged.editedAt, {_day: 2});
@@ -164,6 +175,67 @@ void main() {
       for (final merged in [_merge(full, marked), _merge(marked, full)]) {
         expect(merged.dayLogs.single.note, 'eski');
         expect(merged.periodDays, hasLength(1));
+        expect(merged.periods, hasLength(1));
+      }
+    });
+
+    test('each value of the log is merged by itself', () {
+      final older = DiaryContent(
+        dayLogs: [
+          DayLog(
+            day: _day,
+            bleeding: heavy,
+            notPeriod: true,
+            pain: 4,
+            sleepMinutes: 0,
+            noSymptoms: true,
+            note: '',
+          ),
+        ],
+        editedAt: {_day: 1},
+      );
+      DiaryContent newer(DayLog log) =>
+          DiaryContent(dayLogs: [log], editedAt: {_day: 2});
+      for (final (log, bleeding, pain, mood, note) in [
+        // A new phone on which only the mood was entered.
+        (DayLog(day: _day, mood: 2), (heavy, true), 4, 2, ''),
+        (DayLog(day: _day, pain: 0, note: 'n'), (heavy, true), 0, null, 'n'),
+        // The level and "not a period" are one value.
+        (DayLog(day: _day, bleeding: heavy), (heavy, false), 4, null, ''),
+        (DayLog(day: _day, bleeding: none), (none, false), 4, null, ''),
+      ]) {
+        for (final merged in [
+          _merge(newer(log), older),
+          _merge(older, newer(log)),
+        ]) {
+          final result = merged.dayLogs.single;
+          expect((result.bleeding, result.notPeriod), bleeding);
+          expect(result.pain, pain);
+          expect(result.mood, mood);
+          expect(result.note, note);
+          expect(result.sleepMinutes, 0);
+          expect(result.noSymptoms, isTrue);
+          expect(merged.editedAt, {_day: 2});
+        }
+      }
+    });
+
+    test('a newer mark takes an older "none", also with other values', () {
+      final marked = _diary(byHand: [(0, 0)], time: 2);
+      final phone = DiaryContent(
+        dayLogs: [DayLog(day: _day, mood: 3)],
+        periodEntries: marked.periodEntries,
+        periodDays: marked.periodDays,
+        periods: marked.periods,
+        editedAt: marked.editedAt,
+      );
+      final file = DiaryContent(
+        dayLogs: [DayLog(day: _day, bleeding: none, pain: 1)],
+        editedAt: {_day: 1},
+      );
+      for (final merged in [_merge(phone, file), _merge(file, phone)]) {
+        final log = merged.dayLogs.single;
+        expect((log.bleeding, log.pain, log.mood), (null, 1, 3));
         expect(merged.periods, hasLength(1));
       }
     });
@@ -377,7 +449,7 @@ void main() {
     });
   });
 
-  test('random days: no part is lost, whichever side is on the phone', () {
+  test('random days: no value is lost, whichever side is on the phone', () {
     final random = Random(72);
     final labels = [
       _builtIn(1, BuiltInLabel.cramps),
@@ -417,6 +489,11 @@ void main() {
             bleeding: [null, ...Bleeding.values][random.nextInt(6)],
             notPeriod: random.nextInt(3) == 0,
             pain: random.nextBool() ? random.nextInt(3) : null,
+            mood: random.nextInt(3) == 0 ? 1 + random.nextInt(2) : null,
+            sleepMinutes: random.nextInt(3) == 0 ? random.nextInt(2) : null,
+            note: random.nextInt(3) == 0
+                ? ['', 'a', 'b'][random.nextInt(3)]
+                : null,
             noSymptoms: kinds & 1 != 0 && symptoms ? null : random.nextBool(),
           );
           if (!log.isEmpty) logs.add(log);
@@ -465,7 +542,7 @@ void main() {
       );
     }
 
-    /// The parts of a day that hold something, as text.
+    /// The values and parts of a day that hold something, as text.
     Map<String, String> parts(DiaryContent diary, Day day) {
       final log = diary.dayLogs.where((l) => l.day == day).firstOrNull;
       final records = [
@@ -477,7 +554,12 @@ void main() {
           if (l.day == day) '${l.minuteOfDay}',
       ];
       return {
-        if (log != null) 'log': '${log.bleeding} ${log.notPeriod} ${log.pain}',
+        if (log?.bleeding != null)
+          'bleeding': '${log!.bleeding} ${log.notPeriod}',
+        if (log?.pain case final pain?) 'pain': '$pain',
+        if (log?.mood case final mood?) 'mood': '$mood',
+        if (log?.sleepMinutes case final minutes?) 'sleep': '$minutes',
+        'note': ?log?.note,
         if (log?.noSymptoms ?? false) 'none': 'true',
         if (records.isNotEmpty) 'labels': '$records',
         if (taken.isNotEmpty) 'medications': '$taken',
@@ -516,17 +598,15 @@ void main() {
           for (final MapEntry(key: part, :value) in mine.entries) {
             final kept = switch (part) {
               // The two rules that take something away, both for the newer side.
-              'none' => hasNone || symptomatic(once, day) || otherIsNewer,
+              'none' => hasNone || symptomatic(once, day),
               'labels' when otherIsNewer && theirs['none'] != null =>
                 hasNone || result['labels'] != null,
-              'log' when value == 'null false null' =>
-                result['log'] != null || symptomatic(once, day),
               // A newer mark of the other side stands for the bleeding.
-              'log' when otherIsNewer && theirs['mark'] != null =>
-                result['log'] == value ||
-                    result['log'] == theirs['log'] ||
-                    periodDay(day) &&
-                        (result['log'] ?? '').endsWith(value.split(' ').last),
+              'bleeding'
+                  when otherIsNewer &&
+                      theirs['mark'] != null &&
+                      theirs['bleeding'] == null =>
+                result[part] == value || periodDay(day),
               _ =>
                 result[part] == value ||
                     otherIsNewer && result[part] == theirs[part],

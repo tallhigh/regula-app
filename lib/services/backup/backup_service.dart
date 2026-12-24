@@ -121,7 +121,7 @@ class BackupService {
   Future<Uint8List> exportCsv(
     RegulaDatabase diary,
     CsvTexts texts, {
-    CsvSeparator separator = CsvSeparator.comma,
+    CsvSeparator separator = CsvSeparator.semicolon,
   }) async {
     // The texts come from the app's translations, which stay in this isolate.
     final rows = csvRows(await diary.readContent(), texts);
