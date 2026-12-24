@@ -3137,6 +3137,10 @@
   "@paywallTitle": {
     "description": "Heading of the screen about the paid plans. No claim about causes."
   },
+  "paywallTitlePlus": "Make Regula your own",
+  "@paywallTitlePlus": {
+    "description": "In place of paywallTitle while Plus is chosen"
+  },
   "paywallTiers": "Plan",
   "@paywallTiers": {
     "description": "Screen reader name of the choice between Plus and Pro"

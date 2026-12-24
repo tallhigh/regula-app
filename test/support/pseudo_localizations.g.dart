@@ -1968,6 +1968,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get paywallTitle => pseudo(super.paywallTitle);
 
   @override
+  String get paywallTitlePlus => pseudo(super.paywallTitlePlus);
+
+  @override
   String get paywallTiers => pseudo(super.paywallTiers);
 
   @override

@@ -264,7 +264,7 @@ class PlanChoice extends StatelessWidget {
         for (final offer in offers)
           _PlanCard(
             offer: offer,
-            selected: offer == selected,
+            selected: offer.product == selected.product,
             onTap: onChanged == null ? null : () => onChanged!(offer),
           ),
       ],
@@ -288,19 +288,19 @@ class _PlanCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     final border = selected ? 2.5 : 1.5;
+    final enabled = onTap != null;
+    final ink = enabled ? colors.ink : colors.sub;
+    final edge = enabled ? colors.ink : colors.tick;
     return Semantics(
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
-      enabled: onTap != null,
+      enabled: enabled,
       child: Material(
         color: colors.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(RegulaRadius.button),
-          side: BorderSide(
-            color: selected ? colors.ink : colors.line,
-            width: border,
-          ),
+          side: BorderSide(color: selected ? edge : colors.line, width: border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -321,7 +321,7 @@ class _PlanCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: selected ? colors.ink : colors.tick,
+                        color: selected ? edge : colors.tick,
                         width: selected ? 7 : 2,
                       ),
                     ),
@@ -343,7 +343,7 @@ class _PlanCard extends StatelessWidget {
                                   : l10n.paywallMonthly,
                               style: RegulaText.body.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: colors.ink,
+                                color: ink,
                               ),
                             ),
                             Text(
@@ -362,9 +362,7 @@ class _PlanCard extends StatelessWidget {
                         // What is charged. No other price may be as large.
                         Text(
                           offer.price,
-                          style: RegulaText.sectionLarge.copyWith(
-                            color: colors.ink,
-                          ),
+                          style: RegulaText.sectionLarge.copyWith(color: ink),
                         ),
                       ],
                     ),

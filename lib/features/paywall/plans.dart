@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show KeepAliveLink;
+import 'package:regula/domain/entitlement.dart';
 import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/purchases/entitlement_service.dart';
@@ -43,9 +44,9 @@ enum PlanStep {
   buying,
   restoring,
 
-  // How buying ended. A cancelled purchase is [idle] again.
+  // How buying ended. A cancelled purchase is [idle] again, one that waits for
+  // an approval is [PlanTask.pending].
   purchased,
-  pending,
   failed,
   unconfirmed,
 
@@ -55,79 +56,158 @@ enum PlanStep {
   storeUnavailable;
 
   bool get isRunning => this == buying || this == restoring;
+  bool get isResult => this != idle && !isRunning;
+}
+
+class PlanTask {
+  const PlanTask({this.step = PlanStep.idle, this.offer, this.pending});
+
+  final PlanStep step;
+
+  /// What was bought last.
+  final PlanOffer? offer;
+
+  /// A payment that waits for an approval. Nothing else can be bought then, or
+  /// both would be charged.
+  final StoreProduct? pending;
 }
 
 /// The one purchase or restore of this device. It belongs to no diary.
 ///
-/// It goes on when the screen is closed or the app locks, so that a second
-/// purchase cannot start beside it and the reminder is still planned. Once it
-/// has ended and nobody looks, the result is forgotten.
-final planTasksProvider = NotifierProvider.autoDispose<PlanTasks, PlanStep>(
+/// It outlives the screen and a lock while something runs, while a payment
+/// waits, and until a result was shown once.
+final planTasksProvider = NotifierProvider.autoDispose<PlanTasks, PlanTask>(
   PlanTasks.new,
 );
 
-class PlanTasks extends Notifier<PlanStep> {
-  /// What was bought last.
-  PlanOffer? offer;
+class PlanTasks extends Notifier<PlanTask> {
   KeepAliveLink? _alive;
+
+  /// Whether [_alive] only waits for a screen that shows the result.
+  bool _isNews = false;
+
+  /// How many screens look.
+  int _watchers = 0;
 
   EntitlementService get _service => ref.read(entitlementServiceProvider);
 
   @override
-  PlanStep build() {
-    final outcomes = ref
-        .watch(entitlementServiceProvider)
-        .outcomes
-        .listen(_bought);
-    ref.onDispose(() => unawaited(outcomes.cancel()));
-    return PlanStep.idle;
+  PlanTask build() {
+    final service = ref.watch(entitlementServiceProvider);
+    // By hand: a listener of `ref` pauses while no screen looks.
+    final subscriptions = [
+      service.outcomes.listen(_bought),
+      service.changes.listen(_entitled),
+      // The service tells that a payment waits, but not that it was refused.
+      ref.watch(storeGatewayProvider).events.listen(_refused, onError: (_) {}),
+    ];
+    ref
+      ..onDispose(() {
+        for (final subscription in subscriptions) {
+          unawaited(subscription.cancel());
+        }
+      })
+      ..onAddListener(() {
+        _watchers++;
+        if (_isNews) _release();
+      })
+      ..onRemoveListener(() => _watchers--);
+    return const PlanTask();
   }
 
-  /// Does nothing while something else runs.
+  /// Does nothing while something else runs or a payment waits.
   Future<void> buy(PlanOffer offer) async {
-    if (!_start(PlanStep.buying)) return;
-    this.offer = offer;
+    if (state.step.isRunning || state.pending != null) return;
+    _become(PlanTask(step: PlanStep.buying, offer: offer));
     await _service.buy(offer.product);
   }
 
   Future<void> restore() async {
-    if (!_start(PlanStep.restoring)) return;
+    if (state.step.isRunning) return;
+    _step(PlanStep.restoring);
     final outcome = await _service.restore();
     if (!ref.mounted) return;
-    _end(switch (outcome) {
+    _step(switch (outcome) {
       RestoreOutcome.restored => PlanStep.restored,
       RestoreOutcome.nothingFound => PlanStep.nothingFound,
       RestoreOutcome.storeUnavailable => PlanStep.storeUnavailable,
     });
   }
 
-  bool _start(PlanStep step) {
-    if (state.isRunning) return false;
-    _alive = ref.keepAlive();
-    state = step;
-    return true;
+  void _step(PlanStep step) =>
+      _become(PlanTask(step: step, offer: state.offer, pending: state.pending));
+
+  void _become(PlanTask task) {
+    state = task;
+    _keep();
   }
 
-  void _end(PlanStep step) {
-    state = step;
+  /// Decides whether this may be forgotten once no screen looks.
+  void _keep() {
+    final PlanTask(:step, :pending) = state;
+    final goesOn = step.isRunning || pending != null;
+    _isNews = !goesOn && step.isResult && _watchers == 0;
+    if (goesOn || _isNews) {
+      _alive ??= ref.keepAlive();
+    } else {
+      _release();
+    }
+  }
+
+  void _release() {
+    _isNews = false;
     _alive?.close();
     _alive = null;
   }
 
   void _bought(PurchaseOutcome outcome) {
-    final trialDays = offer?.trialDays;
+    final offer = state.offer!;
+    final trialDays = offer.trialDays;
     if (outcome == PurchaseOutcome.purchased && trialDays != null) {
       final trialEnd = ref.read(localNowProvider)().day.addDays(trialDays);
       unawaited(
         ref.read(remindersProvider.notifier).planTrialEndReminder(trialEnd),
       );
     }
-    _end(switch (outcome) {
-      PurchaseOutcome.purchased => PlanStep.purchased,
-      PurchaseOutcome.pending => PlanStep.pending,
-      PurchaseOutcome.cancelled => PlanStep.idle,
-      PurchaseOutcome.failed => PlanStep.failed,
-      PurchaseOutcome.unconfirmed => PlanStep.unconfirmed,
-    });
+    switch (outcome) {
+      case PurchaseOutcome.purchased:
+        // Opened later, the screen says by itself which plan is on.
+        _step(_watchers == 0 ? PlanStep.idle : PlanStep.purchased);
+      case PurchaseOutcome.pending:
+        _become(PlanTask(offer: offer, pending: offer.product));
+      case PurchaseOutcome.cancelled:
+        _step(PlanStep.idle);
+      case PurchaseOutcome.failed:
+        _step(PlanStep.failed);
+      case PurchaseOutcome.unconfirmed:
+        _step(PlanStep.unconfirmed);
+    }
+  }
+
+  /// The waiting payment was approved.
+  void _entitled(Entitlement entitlement) {
+    final pending = state.pending;
+    if (pending == null || entitlement.index < pending.entitlement.index) {
+      return;
+    }
+    _become(PlanTask(step: state.step, offer: state.offer));
+  }
+
+  void _refused(StoreEvent event) {
+    final pending = state.pending;
+    if (pending == null || (event.product ?? pending) != pending) return;
+    final failed = event.kind == StoreEventKind.failed;
+    if (!failed && event.kind != StoreEventKind.cancelled) return;
+    _become(
+      PlanTask(
+        // A restore that runs goes on.
+        step: state.step.isRunning
+            ? state.step
+            : failed
+            ? PlanStep.failed
+            : PlanStep.idle,
+        offer: state.offer,
+      ),
+    );
   }
 }

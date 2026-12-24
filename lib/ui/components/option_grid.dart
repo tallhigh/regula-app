@@ -132,7 +132,9 @@ class OptionCell extends StatelessWidget {
   static const double horizontalPadding = 2;
 
   final bool selected;
-  final VoidCallback onTap;
+
+  /// Null disables the cell.
+  final VoidCallback? onTap;
   final double radius;
 
   /// The cell is never lower than a touch target.
@@ -155,6 +157,7 @@ class OptionCell extends StatelessWidget {
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
+      enabled: onTap == null ? false : null,
       label: semanticLabel,
       hint: selected && clearable
           ? AppLocalizations.of(context).clearSelectionHint

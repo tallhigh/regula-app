@@ -262,6 +262,8 @@ Widget? _screen(AppRoute route, Map<String, String> parameters) {
       return const PeriodEditScreen(period: null);
     case AppRoute.paywall:
       return const PaywallScreen();
+    case AppRoute.paywallPlus:
+      return const PaywallScreen.plus();
     case AppRoute.labels:
       return const LabelsScreen();
     case AppRoute.report:
