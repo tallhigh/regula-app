@@ -96,15 +96,20 @@ void main() {
       labels: const {},
       medications: const [entry],
     );
-    final changes = LogChanges.between(
-      LogForm(
+    final stored = StoredDay(
+      day: designDay,
+      periods: const [],
+      form: LogForm(
         log: DayLog(day: designDay),
         labels: const {},
         medications: const [],
       ),
-      form,
+      labels: const [],
+      usedMedications: const [],
+      hasRecord: false,
     );
-    expect(changes.encode(), contains(word));
+    final changes = LogChanges.between(stored, form);
+    expect(changes.encode(stored), contains(word));
     expect('$entry $form $changes $log', isNot(contains(word)));
   });
 }

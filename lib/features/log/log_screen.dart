@@ -15,7 +15,6 @@ import 'package:regula/features/log/log_data.dart';
 import 'package:regula/features/log/log_time.dart';
 import 'package:regula/features/log/log_view.dart';
 import 'package:regula/features/period/period_texts.dart';
-import 'package:regula/features/today/today_data.dart' show joinsPeriod;
 import 'package:regula/features/today/today_questions.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/services/notifications/reminders.dart';
@@ -88,6 +87,19 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// What the diary holds as the draft of [_day].
   String? _draft;
   Future<void> _draftWrites = Future.value();
+  int _draftCount = 0;
+
+  /// The newest draft did not get into the diary. It is tried again with the
+  /// next change, when the app is left, and every minute.
+  bool _draftFailed = false;
+
+  /// From the first write until the diary has been read again. The changes on
+  /// the screen can be saved by then, so they are no draft any more. The one
+  /// from before stays until the day is written.
+  bool _isWriting = false;
+
+  /// The answer about bleeding on several days could not be written.
+  bool _periodFailed = false;
 
   /// The day the reminders know about.
   Day? _noted;
@@ -100,7 +112,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   LogChanges get _changes => switch ((_stored, _form)) {
-    (final stored?, final form?) => LogChanges.between(stored.form, form),
+    (final stored?, final form?) => LogChanges.between(stored, form),
     _ => const LogChanges(),
   };
 
@@ -168,7 +180,10 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (!mounted || read != _reads) return;
     _slowTimer?.cancel();
     final kept =
-        changes ?? (draft == null ? null : LogChanges.decode(draft, day));
+        changes ??
+        (draft == null || stored == null
+            ? null
+            : LogChanges.restore(draft, stored));
     final form = stored == null ? null : kept?.applyTo(stored) ?? stored.form;
     setState(() {
       if (day != _day || _stored == null) _wasToday = day == today;
@@ -176,6 +191,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _stored = stored;
       _form = form;
       _draft = draft;
+      _draftFailed = false;
+      _periodFailed = false;
       _readFailed = stored == null;
       _isSlow = false;
       _isWaiting = false;
@@ -208,6 +225,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// Goes on with the new day if nothing would be lost. Otherwise the user is
   /// asked when saving. The date stands at the top of the screen.
   void _checkDay() {
+    if (_draftFailed) _keepDraft();
     if (!mounted || !_wasToday || _day == _today || _stored == null) return;
     if (_changes.isEmpty && !_busy && _form?.typing == null) {
       _move(_today);
@@ -219,9 +237,15 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
   // Changes.
 
+  /// The only way to change the form. Goes through [LogChanges], so whatever is
+  /// back at its stored value is as if it had never been touched.
   void _change(LogForm form) {
+    final stored = _stored!;
     setState(() {
-      _form = form;
+      _form = LogChanges.between(
+        stored,
+        form,
+      ).applyTo(stored).copyWith(typing: () => form.typing);
       _saveFailed = false;
     });
     _draftTimer?.cancel();
@@ -232,16 +256,18 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   /// there are none. Does nothing if that is what the diary holds.
   void _keepDraft() {
     _draftTimer?.cancel();
-    if (_stored == null) return;
+    final stored = _stored;
+    if (stored == null || _isWriting) return;
     final changes = _changes;
-    final draft = changes.isEmpty ? null : changes.encode();
-    if (draft == _draft) return;
+    final draft = changes.isEmpty ? null : changes.encode(stored);
+    if (draft == _draft && !_draftFailed) return;
     _draft = draft;
-    final day = _day;
+    _draftFailed = false;
+    final count = ++_draftCount;
     // At once and not after the earlier ones: the database keeps the order, and
     // the app may be about to lock.
-    final write = _diary.writeLogDraft(day, draft).onError<Exception>((_, _) {
-      // Locked, or no room. The changes are still on the screen if it is there.
+    final write = _diary.writeLogDraft(_day, draft).onError<Exception>((_, _) {
+      if (count == _draftCount) _draftFailed = true;
     });
     _draftWrites = Future.wait([_draftWrites, write]);
   }
@@ -302,12 +328,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     _change(
       record == null
           ? next
-          : next.copyWith(
-              labels: {...next.labels, label.id: record},
-              log: _stored!.isSymptom(label.id)
-                  ? form.log.copyWith(noSymptoms: () => null)
-                  : null,
-            ),
+          : next.copyWith(labels: {...next.labels, label.id: record}),
     );
   }
 
@@ -486,7 +507,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     if (typing != null && !typing.isBlank && !_addTyping()) return false;
     _keepDraft();
     final changes = _changes;
-    if (changes.isEmpty) return true;
+    if (changes.isEmpty && !_periodFailed) return true;
     // What is typed from here on would not be in [changes].
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -495,10 +516,14 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _isFuture = false;
     });
     try {
-      final written = await _write(changes);
-      if (!written || !mounted) return false;
-      if (_day == _today && !_form!.isEmpty) _noteRecord();
-      await _suggestPeriod(changes);
+      if (!changes.isEmpty) {
+        final hasRecord = !_form!.isEmpty;
+        if (!await _write(changes) || !mounted) return false;
+        if (_day == _today && hasRecord) _noteRecord();
+      }
+      if (_periodFailed || changes.values.containsKey(LogField.bleeding)) {
+        await _suggestPeriod();
+      }
       return mounted;
     } on Exception {
       if (mounted) setState(() => _saveFailed = true);
@@ -508,57 +533,73 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     }
   }
 
+  /// False if the user changed their mind. An error means that nothing was
+  /// written.
   Future<bool> _write(LogChanges changes) async {
-    final log = _form!.log;
-    final level = log.bleeding;
     var inBetween = false;
-    if (changes.values.containsKey(LogField.bleeding) &&
-        level != null &&
-        level.index > Bleeding.spotting.index &&
-        // Answered before. The answer goes when the bleeding does.
-        !log.notPeriod &&
-        !joinsPeriod(await _diary.readPeriods(), _day)) {
+    if (await startsPeriod(_diary, _day, changes)) {
       if (!mounted) return false;
       final meaning = await askBleedingMeaning(context);
       if (meaning == null) return false;
       inBetween = meaning == BleedingMeaning.inBetween;
     }
-    Future<ConfirmationNeeded?> write({required bool confirmed}) =>
-        saveLogChanges(
-          _diary,
-          _day,
-          changes,
-          inBetween: inBetween,
-          confirmed: confirmed,
-        );
-    // The clock is asked right before each write.
-    if (!mounted || !await _mayWrite()) return false;
-    await _draftWrites;
-    final needed = await write(confirmed: false);
-    if (needed != null) {
-      if (!mounted || !await askPeriodChange(context, needed)) return false;
-      if (!mounted || !await _mayWrite()) return false;
-      await write(confirmed: true);
+    Future<ConfirmationNeeded?> write({required bool confirmed}) async {
+      _isWriting = true;
+      await _draftWrites;
+      return saveLogChanges(
+        _diary,
+        _day,
+        changes,
+        inBetween: inBetween,
+        confirmed: confirmed,
+      );
     }
-    _draft = null;
-    if (!mounted) return false;
-    // What is stored now, and not the copy from before.
-    final stored = await readStoredDay(_diary, _day);
-    if (!mounted) return false;
-    setState(() {
-      _stored = stored;
-      _form = stored.form;
-      _draftIsBack = false;
-    });
-    _fillTexts();
-    return true;
+
+    try {
+      // The clock is asked right before each write.
+      if (!mounted || !await _mayWrite()) return false;
+      final needed = await write(confirmed: false);
+      if (needed != null) {
+        _isWriting = false;
+        if (!mounted || !await askPeriodChange(context, needed)) return false;
+        if (!mounted || !await _mayWrite()) return false;
+        await write(confirmed: true);
+      }
+      _draft = null;
+      _draftFailed = false;
+      // What is stored now, and not the copy from before.
+      StoredDay? stored;
+      try {
+        stored = await readStoredDay(_diary, _day);
+      } on Exception {
+        // The day is saved. Only showing it failed, and nothing of the old
+        // changes may be left to be saved again.
+      }
+      if (!mounted) return false;
+      setState(() {
+        _stored = stored;
+        _form = stored?.form;
+        _readFailed = stored == null;
+        _draftIsBack = false;
+      });
+      _fillTexts();
+      return true;
+    } finally {
+      _isWriting = false;
+    }
   }
 
   /// Bleeding between periods on several days in a row can be a period after
   /// all. The user decides, once for each stretch.
-  Future<void> _suggestPeriod(LogChanges changes) async {
-    if (!changes.values.containsKey(LogField.bleeding)) return;
-    final days = await inBetweenDays(_diary, _day);
+  Future<void> _suggestPeriod() async {
+    final DayRange? days;
+    try {
+      days = await inBetweenDays(_diary, _day);
+    } on Exception {
+      // The day itself is saved. The next bleeding asks again.
+      return;
+    }
+    _periodFailed = false;
     if (days == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
     final answer = await askQuestion(
@@ -571,12 +612,19 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       cancel: l10n.todayNewPeriodNo,
     );
     if (!mounted) return;
-    if (answer != true) return keepInBetween(_diary, days);
+    // Until it is written. Saving again then asks again.
+    _periodFailed = true;
+    if (answer != true) {
+      await keepInBetween(_diary, days);
+      _periodFailed = false;
+      return;
+    }
     final needed = await makePeriodOf(_diary, days, confirmed: false);
-    if (needed == null || !mounted) return;
-    if (await askPeriodChange(context, needed)) {
+    if (!mounted) return;
+    if (needed != null && await askPeriodChange(context, needed)) {
       await makePeriodOf(_diary, days, confirmed: true);
     }
+    _periodFailed = false;
   }
 
   Future<void> _discard() async {
@@ -630,7 +678,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   Future<void> _goTo(Day day) async {
-    if (await _mayLeave() && day <= _today) _move(day);
+    // A day after today without a record becomes today, see [_read].
+    if (await _mayLeave()) _move(day);
   }
 
   Future<void> _saveAndClose() async {

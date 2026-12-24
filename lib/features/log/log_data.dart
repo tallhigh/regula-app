@@ -151,6 +151,13 @@ class StoredDay {
   final bool hasRecord;
 
   bool isSymptom(int id) => isSymptomGroup(labels[id]?.group ?? '');
+
+  bool hasSymptoms(LogForm form) => form.labels.keys.any(isSymptom);
+
+  /// What [form] means for the day. "No symptoms" only counts without a symptom
+  /// label. The form still holds it, so it is back when the label goes again.
+  DayLog logOf(LogForm form) =>
+      hasSymptoms(form) ? form.log.copyWith(noSymptoms: () => null) : form.log;
 }
 
 Future<StoredDay> readStoredDay(RegulaDatabase diary, Day day) async {
@@ -185,9 +192,11 @@ Future<StoredDay> readStoredDay(RegulaDatabase diary, Day day) async {
 }
 
 /// One value of [DayLog], as text or number for the draft.
+///
+/// [DayLog.notPeriod] is none of them: it follows the bleeding, see
+/// [LogChanges.applyTo].
 enum LogField {
   bleeding,
-  notPeriod,
   pain,
   mood,
   sleepMinutes,
@@ -196,7 +205,6 @@ enum LogField {
 
   Object? of(DayLog log) => switch (this) {
     bleeding => log.bleeding?.name,
-    notPeriod => log.notPeriod,
     pain => log.pain,
     mood => log.mood,
     sleepMinutes => log.sleepMinutes,
@@ -209,7 +217,6 @@ enum LogField {
     (bleeding, final String? name) => log.copyWith(
       bleeding: () => Bleeding.values.asNameMap()[name],
     ),
-    (notPeriod, final bool flag) => log.copyWith(notPeriod: flag),
     (pain, final int? level) when _within(level, 0, 5) => log.copyWith(
       pain: () => level,
     ),
@@ -241,35 +248,59 @@ class LogChanges {
     this.typing,
   });
 
-  /// The way from [stored] to [form].
-  factory LogChanges.between(LogForm stored, LogForm form) {
-    final kept = {
-      for (final entry in form.medications) ?entry.logId: entry.minuteOfDay,
+  /// The way from [day] as it is stored to [form]. What is back at its stored
+  /// value is no change, however it got there.
+  factory LogChanges.between(StoredDay day, LogForm form) {
+    final stored = day.form;
+    final values = {
+      for (final field in LogField.values)
+        if (field.of(stored.log) != field.of(form.log))
+          field: field.of(form.log),
     };
+    // See [StoredDay.logOf].
+    if (values[LogField.noSymptoms] == true && day.hasSymptoms(form)) {
+      values.remove(LogField.noSymptoms);
+    }
+
+    final gone = {for (final entry in stored.medications) ?entry.logId: entry};
+    final kept = <int, int?>{};
+    for (final entry in form.medications) {
+      if (entry.logId case final id?) {
+        kept[id] = entry.minuteOfDay;
+        gone.remove(id);
+      }
+    }
+    // One that was taken away and added again is the same record.
+    final added = <MedicationEntry>[];
+    for (final entry in form.medications) {
+      if (entry.logId != null) continue;
+      final same = gone.values.where(entry.isSameMedication);
+      final old =
+          same
+              .where((old) => old.minuteOfDay == entry.minuteOfDay)
+              .firstOrNull ??
+          same.firstOrNull;
+      if (old == null) {
+        added.add(entry);
+      } else {
+        kept[old.logId!] = entry.minuteOfDay;
+        gone.remove(old.logId);
+      }
+    }
     return LogChanges(
-      values: {
-        for (final field in LogField.values)
-          if (field.of(stored.log) != field.of(form.log))
-            field: field.of(form.log),
-      },
+      values: values,
       labels: {
         for (final id in {...stored.labels.keys, ...form.labels.keys})
           if (!_same(stored.labels[id], form.labels[id])) id: form.labels[id],
       },
-      removedLogs: {
-        for (final entry in stored.medications)
-          if (!kept.containsKey(entry.logId)) ?entry.logId,
-      },
+      removedLogs: gone.keys.toSet(),
       minutes: {
         for (final entry in stored.medications)
           if (kept.containsKey(entry.logId) &&
               kept[entry.logId] != entry.minuteOfDay)
             ?entry.logId: kept[entry.logId],
       },
-      added: [
-        for (final entry in form.medications)
-          if (entry.logId == null) entry,
-      ],
+      added: added,
       typing: switch (form.typing) {
         final typing? when !typing.isBlank => typing,
         _ => null,
@@ -277,14 +308,14 @@ class LogChanges {
     );
   }
 
+  /// The screen shows and changes no duration.
   static bool _same(DayLabel? a, DayLabel? b) =>
-      (a == null) == (b == null) &&
-      a?.severity == b?.severity &&
-      a?.durationMinutes == b?.durationMinutes;
+      (a == null) == (b == null) && a?.severity == b?.severity;
 
   final Map<LogField, Object?> values;
 
-  /// The new record by label id, null for a label that was taken away.
+  /// The new record by label id, null for a label that was taken away. Only the
+  /// severity counts.
   final Map<int, DayLabel?> labels;
   final Set<int> removedLogs;
 
@@ -303,7 +334,11 @@ class LogChanges {
       added.isEmpty &&
       typing == null;
 
+  /// What goes with a changed value stays as it is stored: the mark that
+  /// bleeding is no period, as long as there is bleeding, and the duration of a
+  /// label.
   LogForm applyTo(StoredDay stored) {
+    // [DayLog] drops the mark without bleeding.
     var log = stored.form.log;
     for (final MapEntry(key: field, :value) in values.entries) {
       log = field.put(log, value);
@@ -311,18 +346,21 @@ class LogChanges {
     final records = {...stored.form.labels};
     for (final MapEntry(key: id, value: record) in labels.entries) {
       final label = stored.labels[id];
+      final duration = stored.form.labels[id]?.durationMinutes;
       if (record == null) {
         records.remove(id);
       } else if (label != null &&
           label.kind.allows(
             severity: record.severity,
-            durationMinutes: record.durationMinutes,
+            durationMinutes: duration,
           )) {
-        records[id] = record;
+        records[id] = DayLabel(
+          day: stored.day,
+          labelId: id,
+          severity: record.severity,
+          durationMinutes: duration,
+        );
       }
-    }
-    if (records.keys.any(stored.isSymptom)) {
-      log = log.copyWith(noSymptoms: () => null);
     }
     return LogForm(
       log: log,
@@ -339,72 +377,106 @@ class LogChanges {
     );
   }
 
-  /// The draft. It goes into the encrypted diary and nowhere else.
-  String encode() => jsonEncode({
-    'values': {
-      for (final MapEntry(:key, :value) in values.entries) key.name: value,
-    },
-    'labels': {
-      for (final MapEntry(:key, :value) in labels.entries)
-        '$key': value == null ? null : [value.severity, value.durationMinutes],
-    },
-    'removed': removedLogs.toList(),
-    'minutes': {
-      for (final MapEntry(:key, :value) in minutes.entries) '$key': value,
-    },
-    'added': [for (final entry in added) entry.toJson()],
-    'typing': typing?.toJson(),
-  });
+  /// The number of the format. Drafts of another one are thrown away.
+  static const _format = 2;
 
-  /// Null if [text] is no draft. The error of the decoder would hold the text.
-  static LogChanges? decode(String text, Day day) {
-    final Map<String, Object?> json;
-    try {
-      if (jsonDecode(text) case final Map<String, Object?> decoded) {
-        json = decoded;
-      } else {
-        return null;
-      }
-    } on FormatException {
-      return null;
-    }
-    Map<String, Object?> map(String key) => switch (json[key]) {
-      final Map<String, Object?> value => value,
-      _ => const {},
-    };
-    List<Object?> list(String key) => switch (json[key]) {
-      final List<Object?> value => value,
-      _ => const [],
-    };
-    final fields = LogField.values.asNameMap();
-    return LogChanges(
-      values: {
-        for (final MapEntry(:key, :value) in map('values').entries)
-          ?fields[key]: value,
+  /// The draft. It goes into the encrypted diary and nowhere else.
+  ///
+  /// Each change is `[before, after]`, where before is what [stored] holds.
+  String encode(StoredDay stored) {
+    final before = stored.form;
+    final logs = _logs(stored);
+    return jsonEncode({
+      'format': _format,
+      'values': {
+        for (final MapEntry(:key, :value) in values.entries)
+          key.name: [key.of(before.log), value],
       },
-      labels: {
-        for (final MapEntry(:key, :value) in map('labels').entries)
-          ?int.tryParse(key): _record(day, int.tryParse(key), value),
+      'labels': {
+        for (final MapEntry(:key, :value) in labels.entries)
+          '$key': [_state(before.labels[key]), _state(value)],
       },
-      removedLogs: list('removed').whereType<int>().toSet(),
-      minutes: {
-        for (final MapEntry(:key, :value) in map('minutes').entries)
-          if (value is int?) ?int.tryParse(key): value,
+      'removed': {for (final id in removedLogs) '$id': logs[id]?.toJson()},
+      'minutes': {
+        for (final MapEntry(:key, :value) in minutes.entries)
+          '$key': [logs[key]?.toJson(), value],
       },
-      added: [
-        for (final entry in list('added')) ?MedicationEntry.fromJson(entry),
-      ],
-      typing: MedicationEntry.fromJson(json['typing']),
-    );
+      'added': [for (final entry in added) entry.toJson()],
+      'typing': typing?.toJson(),
+    });
   }
 
-  static DayLabel? _record(Day day, int? id, Object? json) => switch (json) {
-    [final int? severity, final int? duration] when id != null => DayLabel(
-      day: day,
-      labelId: id,
-      severity: severity,
-      durationMinutes: duration,
-    ),
+  /// The changes of the draft [text] that still fit [stored]. A value that was
+  /// changed elsewhere since then is newer, so the draft loses it.
+  ///
+  /// Empty if [text] is no draft of this format. The error of the decoder would
+  /// hold the text.
+  factory LogChanges.restore(String text, StoredDay stored) {
+    final Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      return const LogChanges();
+    }
+    if (json case {
+      'format': _format,
+      'values': final Map<String, Object?> values,
+      'labels': final Map<String, Object?> labels,
+      'removed': final Map<String, Object?> removed,
+      'minutes': final Map<String, Object?> minutes,
+      'added': final List<Object?> added,
+      'typing': final typing,
+    }) {
+      final before = stored.form;
+      final logs = _logs(stored);
+      bool isLog(int? id, Object? entry) =>
+          logs[id] != null && jsonEncode(logs[id]) == jsonEncode(entry);
+      final fields = LogField.values.asNameMap();
+      return LogChanges(
+        values: {
+          for (final MapEntry(:key, :value) in values.entries)
+            if ((fields[key], value)
+                case (final field?, [final old, final next])
+                when old == field.of(before.log))
+              field: next,
+        },
+        labels: {
+          for (final MapEntry(:key, :value) in labels.entries)
+            if ((int.tryParse(key), value)
+                case (final id?, [final old, final next])
+                when old == _state(before.labels[id]))
+              id: _record(stored.day, id, next),
+        },
+        removedLogs: {
+          for (final MapEntry(:key, :value) in removed.entries)
+            if (isLog(int.tryParse(key), value)) ?int.tryParse(key),
+        },
+        minutes: {
+          for (final MapEntry(:key, :value) in minutes.entries)
+            if (value case [final old, final int? minute]
+                when isLog(int.tryParse(key), old))
+              ?int.tryParse(key): minute,
+        },
+        added: [for (final entry in added) ?MedicationEntry.fromJson(entry)],
+        typing: MedicationEntry.fromJson(typing),
+      );
+    }
+    return const LogChanges();
+  }
+
+  /// SQLite can use the number of a deleted record again, so a draft names the
+  /// whole record.
+  static Map<int, MedicationEntry> _logs(StoredDay stored) => {
+    for (final entry in stored.form.medications) ?entry.logId: entry,
+  };
+
+  /// Null without a record, true for one without a severity.
+  static Object? _state(DayLabel? record) =>
+      record == null ? null : record.severity ?? true;
+
+  static DayLabel? _record(Day day, int id, Object? state) => switch (state) {
+    true => DayLabel(day: day, labelId: id),
+    final int severity => DayLabel(day: day, labelId: id, severity: severity),
     _ => null,
   };
 }

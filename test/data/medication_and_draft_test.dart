@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/regula_database.dart';
@@ -5,6 +6,9 @@ import 'package:regula/domain/day.dart';
 import 'package:regula/domain/records.dart';
 
 import 'support.dart';
+
+/// Without waiting it was lost 5 to 39 times in these. They take a second.
+const _closings = 300;
 
 void main() {
   late RegulaDatabase diary;
@@ -84,13 +88,32 @@ void main() {
   });
 
   test('a draft written right before closing is kept', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final file = tempDatabaseFile();
+    for (var i = 0; i < _closings; i++) {
+      final first = await RegulaDatabase.open(file, testKey());
+      final write = first.writeLogDraft(day, '$i');
+      final closed = first.close();
+      await expectLater(write, completes);
+      await closed;
+      final second = await RegulaDatabase.open(file, testKey());
+      expect(await second.readLogDraft(day), '$i');
+      await second.close();
+    }
+  });
+
+  test('once closing has begun, a new draft is refused', () async {
     final file = tempDatabaseFile();
     final first = await RegulaDatabase.open(file, testKey());
-    final write = first.writeLogDraft(day, 'z');
-    await first.close();
-    await write;
+    await first.writeLogDraft(day, 'before');
+    final closed = first.close();
+    await expectLater(
+      first.writeLogDraft(day, 'after'),
+      throwsFailure(DatabaseFailureKind.operation),
+    );
+    await closed;
     final second = await RegulaDatabase.open(file, testKey());
     addTearDown(second.close);
-    expect(await second.readLogDraft(day), 'z');
+    expect(await second.readLogDraft(day), 'before');
   });
 }

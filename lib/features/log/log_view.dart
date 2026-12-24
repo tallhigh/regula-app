@@ -366,7 +366,7 @@ class LogView extends StatelessWidget {
           children: [
             RegulaSwitchRow(
               title: l10n.logNoSymptoms,
-              value: form.log.noSymptoms ?? false,
+              value: stored.logOf(form).noSymptoms ?? false,
               onChanged: actions.onNoSymptoms,
             ),
           ],
@@ -389,12 +389,8 @@ class LogView extends StatelessWidget {
   }
 
   Widget _chip(Label label, String text, DayLabel? record) {
-    DayLabel next(int? severity) => DayLabel(
-      day: day,
-      labelId: label.id,
-      severity: severity,
-      durationMinutes: record?.durationMinutes,
-    );
+    DayLabel next(int? severity) =>
+        DayLabel(day: day, labelId: label.id, severity: severity);
     return switch (label.kind) {
       LabelKind.presence || LabelKind.duration => SeverityChip.presence(
         label: text,

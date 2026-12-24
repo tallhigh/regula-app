@@ -1,14 +1,19 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show QueryExecutor;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/routes.dart';
+import 'package:regula/data/cipher.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/entitlement.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/log/log_screen.dart';
+import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/ui/components/flow_picker.dart';
 import 'package:regula/ui/components/list_group.dart';
 import 'package:regula/ui/components/mood_picker.dart';
@@ -20,6 +25,8 @@ import 'package:regula/ui/components/regula_tab_bar.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/severity_chip.dart';
 
+import '../../data/support.dart';
+import '../patterns/support.dart' show FixedEntitlement;
 import '../today/support.dart';
 
 export '../today/support.dart';
@@ -32,7 +39,18 @@ Future<TodayApp> pumpLog(
   Future<void> Function(TestDiary diary)? prepare,
   TestDiary? using,
 }) async {
-  final app = await pumpToday(tester, day: day, prepare: prepare, using: using);
+  final app = await pumpToday(
+    tester,
+    day: day,
+    prepare: prepare,
+    using: using,
+    // The label screen asks for it. The real one waits for the store.
+    overrides: [
+      entitlementProvider.overrideWith(
+        () => FixedEntitlement(Entitlement.free),
+      ),
+    ],
+  );
   await openLog(tester, open ?? day ?? designDay);
   app.diary.logs.clear();
   app.diary.labelWrites.clear();
@@ -49,6 +67,82 @@ Future<void> openLog(WidgetTester tester, Day day) async {
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull);
   expect(find.byType(LogScreen), findsOneWidget);
+}
+
+/// Encrypted as on the phone, but without its own isolate.
+QueryExecutor encryptedFile() => NativeDatabase(
+  tempDatabaseFile()..parent.createSync(recursive: true),
+  setup: (database) => unlock(database, testKey()),
+);
+
+TestDiary encryptedDiary() => TestDiary(encryptedFile());
+
+/// A diary whose writes can fail one by one, or be stopped at.
+class LogDiary extends TestDiary {
+  LogDiary([super.executor]);
+
+  bool draftsBroken = false;
+  bool labelsBroken = false;
+  bool medicationsBroken = false;
+
+  /// Runs once, when a day was saved and is about to be read again.
+  void Function()? afterSaving;
+  bool _isDraftGone = false;
+  bool _isSaved = false;
+
+  /// Saving a day takes its draft away as the last step.
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) async {
+    final result = await super.transaction(action, requireNew: requireNew);
+    if (_isDraftGone) _isSaved = true;
+    _isDraftGone = false;
+    return result;
+  }
+
+  @override
+  Future<void> writeLogDraft(Day day, String? draft) async {
+    if (draftsBroken) throw failure;
+    await super.writeLogDraft(day, draft);
+    _isDraftGone = draft == null;
+  }
+
+  @override
+  Future<List<Period>> readPeriods() {
+    if (_isSaved) {
+      _isSaved = false;
+      final run = afterSaving;
+      afterSaving = null;
+      run?.call();
+    }
+    return super.readPeriods();
+  }
+
+  @override
+  Future<void> saveDayLabel(DayLabel record) async {
+    if (labelsBroken) throw failure;
+    return super.saveDayLabel(record);
+  }
+
+  @override
+  Future<void> addMedicationLog(
+    Day day, {
+    required String name,
+    required String? dose,
+    required MedicationKind kind,
+    required int? minuteOfDay,
+  }) async {
+    if (medicationsBroken) throw failure;
+    return super.addMedicationLog(
+      day,
+      name: name,
+      dose: dose,
+      kind: kind,
+      minuteOfDay: minuteOfDay,
+    );
+  }
 }
 
 extension LogApp on TodayApp {

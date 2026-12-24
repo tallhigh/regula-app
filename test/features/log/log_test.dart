@@ -1,7 +1,7 @@
-import 'package:drift/native.dart';
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:regula/data/cipher.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
@@ -9,13 +9,13 @@ import 'package:regula/domain/records.dart';
 import 'package:regula/domain/reminder_schedule.dart';
 import 'package:regula/features/labels/labels_screen.dart';
 import 'package:regula/features/log/log_screen.dart';
+import 'package:regula/ui/components/list_group.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/components/regula_text_field.dart';
 import 'package:regula/ui/components/severity_chip.dart';
 
-import '../../data/support.dart';
 import '../../services/session/support.dart' show dump;
 import '../../support/golden.dart';
 import 'support.dart';
@@ -25,14 +25,6 @@ Future<void> _labelsOnly(RegulaDatabase diary) =>
 
 LocalMoment _at(Day day, [int hour = 9]) =>
     LocalMoment(day, ClockTime(hour, 10));
-
-/// Encrypted as on the phone, but without its own isolate.
-TestDiary _encryptedDiary() => TestDiary(
-  NativeDatabase(
-    tempDatabaseFile()..parent.createSync(recursive: true),
-    setup: (database) => unlock(database, testKey()),
-  ),
-);
 
 void main() {
   setUpAll(loadAppFonts);
@@ -66,7 +58,7 @@ void main() {
     testWidgets('pain that was not touched differs from 0', (tester) async {
       final app = await pumpLog(
         tester,
-        using: _encryptedDiary(),
+        using: encryptedDiary(),
         prepare: _labelsOnly,
       );
       await app.pain(0);
@@ -94,7 +86,7 @@ void main() {
     testWidgets('opening and closing changes nothing', (tester) async {
       final app = await pumpLog(
         tester,
-        using: _encryptedDiary(),
+        using: encryptedDiary(),
         prepare: (diary) async {
           await addLogDesign(diary);
           await diary.saveDayLog(
@@ -206,6 +198,60 @@ void main() {
       expect(await app.labels(designDay), {'cramps': 1});
       expect(await app.diary.readLogDraft(designDay), isNull);
     });
+
+    for (final (name, breakIt, mendIt) in [
+      (
+        'the second write',
+        (LogDiary diary) => diary.labelsBroken = true,
+        (LogDiary diary) => diary.labelsBroken = false,
+      ),
+      (
+        'the last write',
+        (LogDiary diary) => diary.medicationsBroken = true,
+        (LogDiary diary) => diary.medicationsBroken = false,
+      ),
+    ]) {
+      testWidgets('all or nothing: $name fails', (tester) async {
+        final diary = LogDiary(encryptedFile());
+        final app = await pumpLog(tester, using: diary, prepare: addLogDesign);
+        final before = await dump(diary);
+        await app.pain(5);
+        await app.chip(tr.labelCramps);
+        await app.press(tr.logMedicationAdd);
+        await app.type(tr.logMedicationName, 'Demir');
+        breakIt(diary);
+        await app.save();
+        expect(diary.logs, isNotEmpty, reason: 'the first one was written');
+        expect(find.text(tr.saveFailed), findsOneWidget);
+        // The draft may be there, nothing else.
+        final after = await dump(diary);
+        expect({...after}..remove('settings'), {...before}..remove('settings'));
+        mendIt(diary);
+        await app.save();
+        expect((await app.log(designDay))!.pain, 5);
+        expect(await app.labels(designDay), containsPair('cramps', 3));
+        expect(await app.medications(designDay), hasLength(2));
+      });
+    }
+
+    testWidgets('a day that is saved but not read again is saved once', (
+      tester,
+    ) async {
+      final diary = LogDiary();
+      final app = await pumpLog(tester, using: diary, prepare: _labelsOnly);
+      await app.press(tr.logMedicationAdd);
+      await app.type(tr.logMedicationName, 'Demir');
+      diary.afterSaving = () => diary.readBroken = true;
+      await app.save();
+      expect(diary.readBroken, isTrue);
+      expect(find.text(tr.saveFailed), findsNothing);
+      expect(app.isOpen, isFalse, reason: 'it is saved');
+      diary.readBroken = false;
+      await openLog(tester, designDay);
+      expect(find.text(tr.logDraftBack), findsNothing);
+      await app.save();
+      expect(await app.medications(designDay), hasLength(1));
+    });
   });
 
   group('labels', () {
@@ -279,22 +325,73 @@ void main() {
       expect(record.durationMinutes, 90);
     });
 
-    testWidgets('the link opens the labels and keeps the changes', (
+    testWidgets('the link opens the labels, and what changed there is shown', (
       tester,
     ) async {
-      final app = await pumpLog(tester, prepare: _labelsOnly);
+      final app = await pumpLog(
+        tester,
+        prepare: (diary) async {
+          await _labelsOnly(diary);
+          await diary.insertCustomLabel(
+            'Eski ad',
+            LabelKind.presence,
+            maxCustom: null,
+            reservedNames: const [],
+          );
+        },
+      );
+      List<String> chips() => [
+        for (final chip in tester.widgetList<SeverityChip>(
+          find.byType(SeverityChip),
+        ))
+          chip.label,
+      ];
+      expect(chips().take(2), [tr.labelCramps, tr.labelLowerBackPain]);
       await app.pain(2);
+      await app.chip(tr.labelCramps);
+      await app.type(tr.logNote, 'unsaved');
       await app.press(tr.edit);
       expect(find.byType(LabelsScreen), findsOneWidget);
-      final itching = (await app.diary.readLabels()).firstWhere(
-        (label) => label.key == BuiltInLabel.itching.name,
+      // With the real screen: one label off.
+      final row = find.widgetWithText(RegulaSwitchRow, tr.labelHeadache);
+      await tester.ensureVisible(row);
+      await tester.tap(
+        find.descendant(of: row, matching: find.byType(RegulaSwitch)),
       );
-      await app.diary.setLabelEnabled(itching.id, enabled: true);
-      Navigator.of(tester.element(find.byType(LabelsScreen))).pop();
       await tester.pumpAndSettle();
-      expect(find.text(tr.labelItching), findsOneWidget);
+      // The rest as that screen writes it.
+      final labels = {
+        for (final label in await app.diary.readLabels())
+          label.key ?? 'custom': label.id,
+      };
+      await app.diary.setLabelEnabled(labels['itching']!, enabled: true);
+      await app.diary.arrangeLabels([
+        labels['lowerBackPain']!,
+        labels['cramps']!,
+      ]);
+      await app.diary.updateCustomLabelName(
+        labels['custom']!,
+        'Yeni ad',
+        reservedNames: const [],
+      );
+      // Scrolled away by the tap above.
+      final back = find.byType(RegulaIconButton).first;
+      await tester.ensureVisible(back);
+      await tester.pumpAndSettle();
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LabelsScreen), findsNothing);
+      expect(chips().take(2), [tr.labelLowerBackPain, tr.labelCramps]);
+      expect(chips(), isNot(contains(tr.labelHeadache)));
+      expect(chips(), containsAll([tr.labelItching, 'Yeni ad']));
+      expect(chips(), isNot(contains('Eski ad')));
+      expect(find.text('unsaved'), findsOneWidget);
+      expect(find.text(tr.logDraftBack), findsNothing);
       await app.save();
-      expect((await app.log(designDay))!.pain, 2);
+      final log = (await app.log(designDay))!;
+      expect((log.pain, log.note), (2, 'unsaved'));
+      expect(await app.labels(designDay), {'cramps': 1});
     });
   });
 
@@ -553,6 +650,43 @@ void main() {
       expect((await app.log(later))!.pain, 2);
     });
 
+    testWidgets('back from a day after today, with the changes thrown away', (
+      tester,
+    ) async {
+      final later = designDay.addDays(5);
+      final app = await pumpLog(
+        tester,
+        open: later,
+        prepare: (diary) async {
+          await _labelsOnly(diary);
+          await diary.saveDayLog(DayLog(day: later, pain: 1));
+        },
+      );
+      expect(find.text('27 Aralık Pazar'), findsOneWidget);
+      await app.pain(4);
+      await app.icon(RegulaGlyph.back);
+      await app.press(tr.logLeaveDiscard);
+      // The days between have no record and cannot get one.
+      expect(find.text('22 Aralık Salı'), findsOneWidget);
+      expect((await app.log(later))!.pain, 1);
+    });
+
+    testWidgets('nothing is written when the clock was set back meanwhile', (
+      tester,
+    ) async {
+      final app = await pumpLog(tester, prepare: _labelsOnly);
+      await app.pain(4);
+      app.now = _at(yesterday);
+      await app.save();
+      expect(app.isOpen, isTrue);
+      expect(find.text(tr.periodInFuture), findsOneWidget);
+      expect(await app.log(designDay), isNull);
+      expect(app.diary.logs, isEmpty);
+      app.now = _at(designDay);
+      await app.save();
+      expect((await app.log(designDay))!.pain, 4);
+    });
+
     testWidgets('midnight without changes shows the new day', (tester) async {
       final app = await pumpLog(tester, prepare: _labelsOnly);
       app.now = _at(designDay.addDays(1), 0);
@@ -584,18 +718,31 @@ void main() {
     });
 
     testWidgets('the reminder learns of a record of today', (tester) async {
-      final app = await pumpToday(
-        tester,
-        prepare: (diary) async {
-          await _labelsOnly(diary);
-          await diary.saveDayLog(DayLog(day: designDay, pain: 1));
-        },
-      );
-      app.reminders.noted = 0;
-      await openLog(tester, yesterday);
-      expect(app.reminders.noted, 1);
-      await app.pain(1);
+      Future<TodayApp> open(Day day) async {
+        final app = await pumpToday(
+          tester,
+          prepare: (diary) async {
+            await _labelsOnly(diary);
+            await diary.saveDayLog(DayLog(day: designDay, pain: 1));
+          },
+        );
+        // Today has said it. From here on only the record screen does.
+        expect(app.reminders.noted, 1);
+        app.reminders.noted = 0;
+        await openLog(tester, day);
+        expect(app.reminders.noted, 1, reason: 'when it opens');
+        await app.pain(3);
+        return app;
+      }
+
+      var app = await open(designDay);
       await app.save();
+      expect(app.reminders.noted, 2, reason: 'after saving today');
+      await tester.pumpWidget(const SizedBox());
+
+      app = await open(yesterday);
+      await app.save();
+      expect((await app.log(yesterday))!.pain, 3);
       expect(app.reminders.noted, 1, reason: 'not for another day');
     });
   });
@@ -680,8 +827,109 @@ void main() {
       expect(app.isOpen, isFalse);
     });
 
+    testWidgets('gives way to what was recorded later', (tester) async {
+      final app = await pumpLog(tester, prepare: addLogDesign);
+      await app.pain(1);
+      await app.mood(tr.moodVeryGood);
+      await app.chip(tr.labelCramps);
+      await app.chip(tr.labelFatigue);
+      await app.draftTime();
+      Navigator.of(tester.element(find.byType(LogScreen))).pop();
+      await tester.pumpAndSettle();
+      final log = (await app.log(designDay))!;
+      await app.diary.saveDayLog(log.copyWith(pain: () => 5));
+      await addLabel(app.diary, BuiltInLabel.cramps, designDay, 1);
+
+      await openLog(tester, designDay);
+      expect(find.text(tr.logDraftBack), findsOneWidget, reason: 'the mood');
+      await app.save();
+      final saved = (await app.log(designDay))!;
+      expect((saved.pain, saved.mood), (5, 5));
+      expect(await app.labels(designDay), {
+        'cramps': 1,
+        'fatigue': 2,
+        'bloating': 1,
+      });
+    });
+
+    testWidgets('of which nothing fits any more is not mentioned', (
+      tester,
+    ) async {
+      final app = await pumpLog(tester, prepare: _labelsOnly);
+      await app.pain(1);
+      await app.draftTime();
+      Navigator.of(tester.element(find.byType(LogScreen))).pop();
+      await tester.pumpAndSettle();
+      await app.diary.saveDayLog(DayLog(day: designDay, pain: 5));
+      await openLog(tester, designDay);
+      expect(find.text(tr.logDraftBack), findsNothing);
+      await app.icon(RegulaGlyph.close);
+      expect(app.isOpen, isFalse);
+      expect((await app.log(designDay))!.pain, 5);
+      expect(await app.diary.readLogDraft(designDay), isNull);
+    });
+
+    testWidgets('that could not be written is tried again', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final diary = LogDiary();
+      final app = await pumpLog(tester, using: diary, prepare: _labelsOnly);
+      diary.draftsBroken = true;
+      await app.pain(4);
+      await app.draftTime();
+      expect(await diary.readLogDraft(designDay), isNull);
+      diary.draftsBroken = false;
+      // Nothing is touched, only a minute passes.
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(await diary.readLogDraft(designDay), isNotNull);
+
+      diary.draftsBroken = true;
+      await app.pain(5);
+      await app.draftTime();
+      diary.draftsBroken = false;
+      final old = await diary.readLogDraft(designDay);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpAndSettle();
+      expect(await diary.readLogDraft(designDay), isNot(old));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    testWidgets('is not written again right after saving', (tester) async {
+      // Only leaving this state counts.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final diary = LogDiary();
+      final app = await pumpLog(tester, using: diary, prepare: _labelsOnly);
+      await app.pain(4);
+      // The app goes while the day is read again.
+      final gate = Completer<void>();
+      diary.afterSaving = () {
+        diary.gate = gate;
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+      };
+      await app.save();
+      expect(diary.gate, isNotNull);
+      expect((await app.log(designDay))!.pain, 4);
+      expect(await diary.readLogDraft(designDay), isNull);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(app.isOpen, isFalse);
+      expect(await diary.readLogDraft(designDay), isNull);
+    });
+
     testWidgets('that cannot be read is no draft', (tester) async {
-      for (final text in ['', '[1]', '{"values":{"pain":99,"mood":"x"}}']) {
+      for (final text in [
+        '',
+        '[1]',
+        // The first format.
+        '{"values":{"pain":4},"labels":{},"removed":[],"minutes":{},'
+            '"added":[],"typing":null}',
+        '{"format":2,"values":{"pain":[null,99],"mood":[null,"x"]},'
+            '"labels":{"1":[null,99],"x":[]},"removed":{"7":null},'
+            '"minutes":{"7":3},"added":[1],"typing":"x"}',
+      ]) {
         final app = await pumpLog(
           tester,
           prepare: (diary) async {

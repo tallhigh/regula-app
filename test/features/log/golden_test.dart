@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
+import 'package:regula/features/log/log_data.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/components/regula_date_field.dart';
 import 'package:regula/ui/components/regula_icon.dart';
@@ -139,7 +140,9 @@ void main() {
         tester,
         prepare: (diary) async {
           await addLogDesign(diary);
-          await diary.writeLogDraft(designDay, '{"values":{"pain":5}}');
+          final stored = await readStoredDay(diary, designDay);
+          const changes = LogChanges(values: {LogField.pain: 5});
+          await diary.writeLogDraft(designDay, changes.encode(stored));
         },
       );
       expect(find.text(tr.logDraftBack), findsOneWidget);

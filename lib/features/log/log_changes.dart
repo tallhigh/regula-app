@@ -31,6 +31,22 @@ void _check(PeriodResult result) {
   if (result is ConfirmationNeeded) throw _Stopped(result);
 }
 
+/// Whether [changes] bring bleeding that would start a new period on [day], as
+/// the diary is now. Then the user has to say what it is. The same rule as on
+/// the Today screen.
+Future<bool> startsPeriod(
+  RegulaDatabase diary,
+  Day day,
+  LogChanges changes,
+) async {
+  final stored = await readStoredDay(diary, day);
+  final level = changes.applyTo(stored).log.periodLevel;
+  return level != null &&
+      level.index > Bleeding.spotting.index &&
+      level != stored.form.log.periodLevel &&
+      !joinsPeriod(stored.periods, day);
+}
+
 /// Writes [changes] on [day] and takes its draft away.
 ///
 /// [inBetween] says that the new bleeding is no period. Returns a question if
@@ -45,9 +61,9 @@ Future<ConfirmationNeeded?> saveLogChanges(
 }) => _together(diary, () async {
   final stored = await readStoredDay(diary, day);
   final form = changes.applyTo(stored);
-  final log = form.log;
+  final log = stored.logOf(form);
   // What differs from the diary now, which can be less than [changes].
-  final open = LogChanges.between(stored.form, form);
+  final open = LogChanges.between(stored, form);
 
   // "No symptoms" is only kept on a day without symptom labels, so they go
   // first and new ones come last.

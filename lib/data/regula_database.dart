@@ -677,7 +677,22 @@ class RegulaDatabase extends _$RegulaDatabase {
   });
 
   bool _closing = false;
-  final _patternReads = <Future<void>>{};
+
+  /// What [close] waits for.
+  final _unfinished = <Future<void>>{};
+
+  Future<T> _beforeClosing<T>(Future<T> work) {
+    final ended = work.then<void>((_) {}, onError: (Object _) {});
+    _unfinished.add(ended);
+    unawaited(ended.whenComplete(() => _unfinished.remove(ended)));
+    return work;
+  }
+
+  void _stopIfClosing() {
+    if (_closing) {
+      throw const DatabaseFailure(DatabaseFailureKind.operation);
+    }
+  }
 
   /// Everything `computePatterns` needs, from one moment.
   ///
@@ -685,33 +700,22 @@ class RegulaDatabase extends _$RegulaDatabase {
   /// levels stay out too, so never save one of these records.
   ///
   /// [close] ends the reading with a [DatabaseFailure].
-  Future<PatternRecords> readPatternRecords() {
-    final reading = _run(_readPatternRecords);
-    final ended = reading.then<void>((_) {}, onError: (Object _) {});
-    _patternReads.add(ended);
-    unawaited(ended.whenComplete(() => _patternReads.remove(ended)));
-    return reading;
-  }
+  Future<PatternRecords> readPatternRecords() =>
+      _beforeClosing(_run(_readPatternRecords));
 
   Future<PatternRecords> _readPatternRecords() async {
-    void stopIfClosing() {
-      if (_closing) {
-        throw const DatabaseFailure(DatabaseFailureKind.operation);
-      }
-    }
-
     Future<List<TypedResult>> rows(
       ResultSetImplementation<Table, dynamic> table,
       List<Expression<Object>> columns,
     ) {
-      stopIfClosing();
+      _stopIfClosing();
       return (selectOnly(table)..addColumns(columns)).get();
     }
 
     // For the large tables, which hold no text. Reading them by columns takes
     // the calling isolate three times as long.
     Future<List<D>> all<T extends Table, D>(TableInfo<T, D> table) {
-      stopIfClosing();
+      _stopIfClosing();
       return select(table).get();
     }
 
@@ -1318,14 +1322,21 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   /// Keeps [draft] until the day is saved, null takes it away.
   ///
-  /// A single statement on purpose, without a transaction around it: when the
-  /// app locks, it is on its way to the database before the closing is.
-  Future<void> writeLogDraft(Day day, String? draft) => guardFailures(
-    () => draft == null
-        ? (delete(settings)..where((t) => t.key.equals(_draftKey(day)))).go()
-        : into(settings).insertOnConflictUpdate(
-            SettingsCompanion.insert(key: _draftKey(day), value: draft),
-          ),
+  /// Locking closes the diary right after the last change, so [close] waits for
+  /// this. Once it has begun, a new draft fails and nothing is written.
+  Future<void> writeLogDraft(Day day, String? draft) => _beforeClosing(
+    guardFailures(() async {
+      _stopIfClosing();
+      if (draft == null) {
+        await (delete(
+          settings,
+        )..where((t) => t.key.equals(_draftKey(day)))).go();
+      } else {
+        await into(settings).insertOnConflictUpdate(
+          SettingsCompanion.insert(key: _draftKey(day), value: draft),
+        );
+      }
+    }),
   );
 
   /// See [quickLabels].
@@ -1394,7 +1405,7 @@ class RegulaDatabase extends _$RegulaDatabase {
   @override
   Future<void> close() => guardFailures(() async {
     _closing = true;
-    await Future.wait(_patternReads.toList());
+    await Future.wait(_unfinished.toList());
     await super.close();
   });
 }
