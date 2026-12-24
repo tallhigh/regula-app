@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/features/lock/broken_change.dart';
 import 'package:regula/features/lock/lock_screen.dart';
-import 'package:regula/features/settings/settings_screen.dart';
+import 'package:regula/features/privacy/privacy_screen.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/list_group.dart';
@@ -25,7 +25,7 @@ void main() {
     List<String> Function(AppLocalizations l10n) titles,
   ) async {
     final shown = titles(
-      AppLocalizations.of(tester.element(find.byType(SettingsScreen))),
+      AppLocalizations.of(tester.element(find.byType(PrivacyScreen))),
     );
     final row = find.byWidgetPredicate(
       (widget) => widget is RegulaListRow && shown.contains(widget.title),
@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  List<String> firstPin(AppLocalizations l10n) => [l10n.pinSet, l10n.pinChange];
+  List<String> firstPin(AppLocalizations l10n) => [l10n.screenAppLock];
   List<String> otherPin(AppLocalizations l10n) => [l10n.screenOtherPin];
 
   Future<void> confirm(WidgetTester tester, String digits) async {

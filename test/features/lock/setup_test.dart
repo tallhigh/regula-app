@@ -116,7 +116,7 @@ void main() {
     tester,
   ) async {
     final session = ScriptedSession(open: true)..pinSet = false;
-    await open(tester, session, tr.pinSet);
+    await open(tester, session, tr.screenAppLock);
     expect(find.text(tr.pinForgottenTitle), findsOneWidget);
     await press(tester, tr.pinCreate);
     expect(find.text(tr.pinCurrent), findsNothing);
@@ -127,13 +127,13 @@ void main() {
     expect(session.calls, [('4829', null)]);
     expect(find.text(tr.pinSetTitle), findsOneWidget);
     await press(tester, tr.done);
-    expect(find.text(tr.pinChange), findsOneWidget, reason: 'the row');
+    expect(find.text(tr.settingOn), findsOneWidget, reason: 'the row');
   });
 
   testWidgets('with a PIN the old one is always asked for first', (
     tester,
   ) async {
-    await open(tester, ScriptedSession(open: true), tr.pinChange);
+    await open(tester, ScriptedSession(open: true), tr.screenAppLock);
     expect(find.text(tr.pinCurrent), findsOneWidget);
     expect(find.text(tr.pinCreate), findsNothing);
   });
@@ -157,7 +157,7 @@ void main() {
 
   testWidgets('easy PIN, different PINs and the way back', (tester) async {
     final session = ScriptedSession(open: true);
-    await open(tester, session, tr.pinChange);
+    await open(tester, session, tr.screenAppLock);
     await enter(tester, '7391');
     await enter(tester, '1111');
     expect(find.text(tr.pinEasyTitle), findsOneWidget);
@@ -174,13 +174,13 @@ void main() {
     }
     await tester.tap(find.bySemanticsLabel(tr.back));
     await tester.pumpAndSettle();
-    expect(find.text(tr.screenOtherPin), findsOneWidget, reason: 'settings');
+    expect(find.text(tr.screenOtherPin), findsOneWidget, reason: 'privacy');
   });
 
   testWidgets('the waiting time holds up a change too', (tester) async {
     final session = ScriptedSession(open: true)
       ..change = const ChangeMustWait(Duration(seconds: 90));
-    await open(tester, session, tr.pinChange);
+    await open(tester, session, tr.screenAppLock);
     for (final digits in ['7391', '4829', '4829']) {
       await enter(tester, digits);
     }

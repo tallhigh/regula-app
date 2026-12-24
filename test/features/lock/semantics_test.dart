@@ -79,10 +79,10 @@ void main() {
     (
       'first PIN',
       () => ScriptedSession(open: true)..pinSet = false,
-      [tr.pinSet, tr.pinCreate],
+      [tr.screenAppLock, tr.pinCreate],
       2,
     ),
-    ('change', () => ScriptedSession(open: true), [tr.pinChange], 3),
+    ('change', () => ScriptedSession(open: true), [tr.screenAppLock], 3),
     (
       'second PIN',
       () => ScriptedSession(open: true)
