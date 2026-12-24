@@ -26,13 +26,14 @@ Yerine koymak günlüğün ayarlarını da dosyadakilerle değiştirir: tahmin a
 
 ## Dosya geçidi
 
-`FileExchange` iki iş yapar. Bugünkü `NoFileExchange` "yapılamıyor" der, ekran bunu parola sormadan söyler. Yerel köprü RG-75'tir.
+`FileExchange` iki iş yapar. iOS ve Android'de `PlatformFileExchange` çalışır (`regula/files` kanalı, `ios/Runner/FileExchange.swift`, `FileExchange.kt`). Testte ve bilgisayarda `NoFileExchange` "yapılamıyor" der, ekran bunu parola sormadan söyler.
 
 | Üye | Anlamı |
 | --- | --- |
 | `isAvailable` | Bu derlemede köprü var mı |
 | `handOver(ad, bayt)` | Paylaşım menüsü. `done`, `cancelled`, `failed` |
 | `pick(maxBytes)` | Dosya seçici. `PickedFile`, `PickCancelled`, `PickTooLarge`, `PickFailed` |
+| `close()` | Açık menüyü kapatır, kopyaları siler, açık çağrı iptal diye yanıtlanır |
 
 Hiçbiri hata fırlatmaz. Köprünün uyması gerekenler:
 
@@ -42,7 +43,32 @@ Hiçbiri hata fırlatmaz. Köprünün uyması gerekenler:
 4. **İptal:** menüyü kapatmak hata değildir, `cancelled` ya da `PickCancelled` döner. Her çağrı mutlaka yanıtlanır.
 5. **Boy:** seçilen dosyanın boyu okumadan önce sorulur. Boy bilinmiyorsa okuma `maxBytes` aşılınca durur ve `PickTooLarge` döner.
 6. **Önde değilken:** uygulama arka plandaysa ya da örtülüyse menü açılmaz, `failed` döner.
-7. **Kilit:** kilitlenince köprü açık menüyü kapatır, kendi kopyasını ve geçici dosyayı siler. Arayüzde bunun için üye yoktur, kilidi köprüye haber vermek RG-75'in işidir.
+7. **Kilit:** kilitlenince köprü açık menüyü kapatır, kendi kopyasını ve geçici dosyayı siler. Bunu `lib/app/file_upkeep.dart` haber verir: açık günlük kapanınca, sonra ne gelirse gelsin, `close()` çağrılır. Kapanmış bir çağrıya sonradan gelen yerel yanıt atılır.
 8. Dosya adı ve içerik loga yazılmaz. Panoya bir şey konmaz.
 
-**Açık sorun, karar ister:** Android'de dosya seçici ayrı bir ekrandır ve uygulamayı `paused` yapar. Kilitlenme süresi `Hemen` ise uygulama dosya seçilirken kilitlenir ve akış baştan başlar, yani PIN'i olan kullanıcı geri yükleyemez. Aynısı `Farklı kaydet` için de geçerlidir. Öneri: oturum, köprünün açtığı sistem ekranı için kısa ve tek seferlik bir izin tanısın (örneğin en çok 2 dakika). `lib/services/session` bu görevde değiştirilmedi.
+### iOS
+
+- **Menü:** `UIActivityViewController`. Pano seçeneği (`copyToPasteboard`) çıkarılmıştır.
+- **Kopya:** `tmp/handover-<rastgele>/` içinde, klasör ve dosya `NSFileProtectionComplete`. Yanıtla birlikte silinir. Uygulama açılırken `tmp` bütünüyle boşaltılır.
+- **Seçici:** `UIDocumentPickerViewController`, kopya olarak açar. Sistem kopyayı `tmp/...-Inbox` içine koyar. Okununca, kilitte ve açılışta silinir. Sistem kopyayı boy denetiminden önce çıkarır, uygulama büyük dosyayı okumaz. `.regula` için tür bildirilmez, her dosya seçilebilir, biçimi `check` denetler.
+- **Ayrı pencere:** iki sistem ekranı da kendi `UIWindow` penceresinde açılır. Flutter görünümü ekrandan kalkınca motor `paused` gönderir (`FlutterViewController.mm`, `viewDidDisappear`). Menüden açılan tam ekran bir uygulama eklentisi böylece günlüğü kilitlerdi. Ayrı pencerede Flutter görünümü yerinde kalır.
+- **Kilit:** menü ya da seçici açıkken uygulama öndedir, durum `resumed` kalır ve kilit süresi başlamaz. Başka uygulamaya geçilirse ya da telefon kilitlenirse `paused` gelir ve ayardaki süre işler. Bu, kaynak kod okunarak çıkarıldı, cihazda denenmedi.
+- Süre `Hemen` değilse uygulama arka planda uyutulur ve kilit dönüşte verilir. Geçici kopya o ana kadar durur, telefon kilitliyken okunamaz.
+
+### Android
+
+- **Farklı kaydet:** `ACTION_CREATE_DOCUMENT`. Baytlar doğrudan seçilen yere yazılır. Geçici dosya, `FileProvider` ve izin yoktur. `done`, dosya hatasız kapandı demektir. Bulut sağlayıcısı sonradan yükler, bunu uygulama bilmez.
+- **Var olan dosya:** sistem ekranı var olan bir dosyayı da döndürebilir, bu yüzden dosya kısaltılarak yazılır (`wt`). Yazma hatayla ya da kilitle yarıda kalırsa yarım dosya silinir. Tam yazılmış dosya, tam o anda kilitlenilse de kalır. Yazma hiç başlamadıysa yalnızca boş dosya silinir, dolu dosya kullanıcınındır.
+- **Seçici:** `ACTION_OPEN_DOCUMENT`, her tür. Kalıcı erişim alınmaz.
+- **Bellek:** okuma ve yazma ayrı iş parçacığındadır. Kanal seçilen dosyayı birkaç kez kopyalar. Bellek yetmezse `PickFailed` döner, uygulama kapanmaz.
+
+### Bilinen sınırlar
+
+- **Silinemeyen dosya, Android:** sağlayıcı silmeyi desteklemiyorsa yarım ya da boş dosya kalabilir. Ekran hata gösterir, kilitlendiyse göstermez.
+- **Üzerine yazma, Android:** var olan yedeğin üzerine yazarken hata ya da kilit olursa eski yedek de gider, çünkü dosya yazılmadan önce boşaltılır.
+- **Seçicide uzun kalmak, Android:** seçicide ya da `Farklı kaydet` ekranında kilit süresinden uzun kalınırsa (örneğin 1 dakika) uygulama kilitlenir ve sistem ekranı kapanır.
+- **Etkinlik yok edilirse, Android:** `Etkinlikleri saklama` açıkken sistem ekranı açılınca Flutter motoru da yok edilir. Köprü sistem ekranını kapatır, uygulama baştan açılır. Ekran açık bırakılmadı, çünkü seçilen dosyayı alacak kimse kalmaz ve kullanıcı boşuna seçerdi.
+- **Bellek, Android, tahmin:** 32 MiB dosya seçilirken bellek kısa süre yaklaşık 100-160 MiB artabilir. Ölçülmedi.
+- **Menüde iptal, iOS:** bir hedef iptal edilince (`completed=false`) bütün menü kapanır ve kopya silinir. Dosyayı yanıttan sonra okuyan bir hedef onu alamayabilir. Cihazda doğrulanacak.
+
+**Açık sorun, karar ister:** Android'de dosya seçici ayrı bir ekrandır ve uygulamayı `paused` yapar. Kilitlenme süresi `Hemen` ise uygulama dosya seçilirken kilitlenir ve akış baştan başlar, yani PIN'i olan kullanıcı geri yükleyemez. Aynısı `Farklı kaydet` için de geçerlidir. Kilitlenince köprü sistem ekranını da kapatır, yani `Hemen` ayarında ekran açılır açılmaz kapanır. Öneri: oturum, köprünün açtığı sistem ekranı için kısa ve tek seferlik bir izin tanısın (örneğin en çok 2 dakika). `lib/services/session` RG-27 ve RG-75'te değiştirilmedi. iOS etkilenmez.

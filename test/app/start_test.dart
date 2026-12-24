@@ -8,11 +8,13 @@ import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/entitlement.dart';
 import 'package:regula/services/device_settings.dart';
 import 'package:regula/services/error_trace.dart';
+import 'package:regula/services/file_exchange.dart';
 import 'package:regula/services/notifications/notification_channel.dart';
 import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 
+import '../features/backup/support.dart' show FakeExchange;
 import '../features/patterns/support.dart' show FixedEntitlement;
 import '../services/notifications/support.dart';
 import '../support/device_settings.dart';
@@ -60,6 +62,43 @@ void main() {
       exception: 'error $line',
       stack: StackTrace.fromString('#0 f (package:regula/a.dart:$line:2)'),
     ),
+  );
+
+  test(
+    'a diary takes an open file menu with it, whatever comes next',
+    () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      final diaries = [
+        for (var i = 0; i < 2; i++)
+          RegulaDatabase.withExecutor(NativeDatabase.memory()),
+      ];
+      for (final diary in diaries) {
+        addTearDown(diary.close);
+      }
+      final [first, second] = [for (final diary in diaries) SessionOpen(diary)];
+      final exchange = FakeExchange();
+      final container = startApp(
+        overrides: [
+          ...overrides(),
+          fileExchangeProvider.overrideWithValue(exchange),
+        ],
+      );
+      addTearDown(container.dispose);
+      final session =
+          container.read(sessionControllerProvider.notifier) as _Session;
+      for (final (next, closed) in [
+        (first, 0),
+        (const SessionLocked(), 1),
+        (first, 1),
+        // Without a step in between that anybody could see.
+        (second, 2),
+        (const SessionErasing(), 3),
+      ]) {
+        session.become(next);
+        await container.pump();
+        expect(exchange.closed, closed);
+      }
+    },
   );
 
   test('errors reach the report and are handled as before', () async {

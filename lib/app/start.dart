@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:regula/app/error_upkeep.dart';
+import 'package:regula/app/file_upkeep.dart';
 import 'package:regula/app/reminder_upkeep.dart';
 import 'package:regula/app/system_navigation.dart';
 import 'package:regula/services/purchases/entitlement_providers.dart';
@@ -15,6 +16,7 @@ ProviderContainer startApp({List<Override> overrides = const []}) {
     // it back if nobody confirms it. This does not depend on the lock.
     ..listen(entitlementProvider, (_, _) {});
   keepErrorTrace(container);
+  closeFilesWithDiary(container);
   takeSystemNavigation(container);
   keepReminders(container);
   return container;

@@ -23,6 +23,8 @@
 | `diary/*.db`, `diary/*.key` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
 | `settings/lock_timeout`, `settings/diaries_made`, `settings/reminder` | Aynı | Aynı |
 | `settings/language`, `settings/appearance`, `settings/week_start` | Aynı | Aynı |
+| Paylaşılan yedek ya da CSV, yalnızca menü açıkken | `tmp/handover-*`, `NSFileProtectionComplete`, sistem yedeklemez | Yok, doğrudan seçilen yere yazılır |
+| Seçilen dosyanın kopyası, okunana kadar | `tmp/...-Inbox`, sistem oluşturur, sınıfını uygulama belirlemez | Yok |
 | `reminders` | Yok, planı sistem tutar | `noBackupFilesDir`, sistem yedeklemez |
 
 - Kilit süresi, hatırlatma saati, dil, görünüm ve haftanın ilk günü sağlık verisi değildir, şifresiz durur. Hatırlatma planının ne söylediği: `docs/notifications.md`.
