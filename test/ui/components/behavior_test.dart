@@ -129,6 +129,22 @@ void main() {
     }
   });
 
+  testWidgets('duration: the first tap can start higher', (tester) async {
+    expect(
+      await _tapOn(
+        tester,
+        find.bySemanticsLabel('15 dakika artır'),
+        (f) => DurationStepper(
+          semanticLabel: 'Uyku',
+          minutes: null,
+          first: 420,
+          onChanged: f,
+        ),
+      ),
+      420,
+    );
+  });
+
   testWidgets('segmented control: the selected segment stays', (tester) async {
     for (final (label, expected) in [('6 ay', 6), ('12 ay', 'untouched')]) {
       expect(

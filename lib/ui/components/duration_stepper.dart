@@ -10,14 +10,16 @@ import 'package:regula/ui/theme/regula_text.dart';
 /// A duration within one day, in steps of 15 minutes.
 ///
 /// Null means nothing is recorded, which differs from zero. Minus on zero goes
-/// back to null and plus on null gives zero.
+/// back to null and plus on null gives [first].
 class DurationStepper extends StatelessWidget {
   const DurationStepper({
     required this.semanticLabel,
     required this.minutes,
     required this.onChanged,
+    this.first = 0,
     super.key,
-  }) : assert(minutes == null || (minutes >= 0 && minutes <= _max));
+  }) : assert(minutes == null || (minutes >= 0 && minutes <= _max)),
+       assert(first >= 0 && first <= _max);
 
   static const _step = 15;
   static const _max = 24 * 60;
@@ -27,6 +29,10 @@ class DurationStepper extends StatelessWidget {
 
   final int? minutes;
   final ValueChanged<int?> onChanged;
+
+  /// The value of the first tap on plus. Only a place to start counting from,
+  /// nothing is recorded before that tap.
+  final int first;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +44,7 @@ class DurationStepper extends StatelessWidget {
     final int? less = minutes == null || minutes == 0
         ? null
         : (minutes - 1) ~/ _step * _step;
-    final more = minutes == null ? 0 : (minutes ~/ _step + 1) * _step;
+    final more = minutes == null ? first : (minutes ~/ _step + 1) * _step;
     final decrease = minutes == null ? null : () => onChanged(less);
     final increase = more > _max ? null : () => onChanged(more);
 

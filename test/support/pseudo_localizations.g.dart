@@ -1262,4 +1262,154 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get labelsHiddenDone => pseudo(super.labelsHiddenDone);
+
+  @override
+  String logCycleDay(int day) =>
+      pseudo(super.logCycleDay(day));
+
+  @override
+  String get logPreviousDay => pseudo(super.logPreviousDay);
+
+  @override
+  String get logNextDay => pseudo(super.logNextDay);
+
+  @override
+  String get logSymptoms => pseudo(super.logSymptoms);
+
+  @override
+  String get logSeverityHint => pseudo(super.logSeverityHint);
+
+  @override
+  String get logNoSymptoms => pseudo(super.logNoSymptoms);
+
+  @override
+  String get logNoSymptomsTitle => pseudo(super.logNoSymptomsTitle);
+
+  @override
+  String logNoSymptomsBody(String labels) =>
+      pseudo(super.logNoSymptomsBody(labels));
+
+  @override
+  String get logNoSymptomsYes => pseudo(super.logNoSymptomsYes);
+
+  @override
+  String get logSleep => pseudo(super.logSleep);
+
+  @override
+  String get logSleepToday => pseudo(super.logSleepToday);
+
+  @override
+  String get logSleepPast => pseudo(super.logSleepPast);
+
+  @override
+  String get logSleepClear => pseudo(super.logSleepClear);
+
+  @override
+  String get logMedicationNotYet => pseudo(super.logMedicationNotYet);
+
+  @override
+  String get logMedicationTaken => pseudo(super.logMedicationTaken);
+
+  @override
+  String get logMedicationNoTime => pseudo(super.logMedicationNoTime);
+
+  @override
+  String get logMedicationAdd => pseudo(super.logMedicationAdd);
+
+  @override
+  String get logMedicationName => pseudo(super.logMedicationName);
+
+  @override
+  String get logMedicationNameMissing => pseudo(super.logMedicationNameMissing);
+
+  @override
+  String get logMedicationDose => pseudo(super.logMedicationDose);
+
+  @override
+  String get logMedicationTime => pseudo(super.logMedicationTime);
+
+  @override
+  String get logMedicationKind => pseudo(super.logMedicationKind);
+
+  @override
+  String get logMedicationKindMedication => pseudo(super.logMedicationKindMedication);
+
+  @override
+  String get logMedicationKindSupplement => pseudo(super.logMedicationKindSupplement);
+
+  @override
+  String get logMedicationEarlier => pseudo(super.logMedicationEarlier);
+
+  @override
+  String get logMedicationToList => pseudo(super.logMedicationToList);
+
+  @override
+  String get logMedicationChangeTime => pseudo(super.logMedicationChangeTime);
+
+  @override
+  String get logMedicationRemove => pseudo(super.logMedicationRemove);
+
+  @override
+  String get logNote => pseudo(super.logNote);
+
+  @override
+  String get logNoteHint => pseudo(super.logNoteHint);
+
+  @override
+  String get logNoteHintPast => pseudo(super.logNoteHintPast);
+
+  @override
+  String get logLeaveTitle => pseudo(super.logLeaveTitle);
+
+  @override
+  String get logLeaveBody => pseudo(super.logLeaveBody);
+
+  @override
+  String get logLeaveDiscard => pseudo(super.logLeaveDiscard);
+
+  @override
+  String get logLeaveStay => pseudo(super.logLeaveStay);
+
+  @override
+  String get logDraftBack => pseudo(super.logDraftBack);
+
+  @override
+  String get logDraftDiscard => pseudo(super.logDraftDiscard);
+
+  @override
+  String get logDayOverTitle => pseudo(super.logDayOverTitle);
+
+  @override
+  String logDayOverBody(String date) =>
+      pseudo(super.logDayOverBody(date));
+
+  @override
+  String get logDayOverYes => pseudo(super.logDayOverYes);
+
+  @override
+  String get logInBetweenTitle => pseudo(super.logInBetweenTitle);
+
+  @override
+  String logInBetweenBody(String dates) =>
+      pseudo(super.logInBetweenBody(dates));
+
+  @override
+  String get logInBetweenYes => pseudo(super.logInBetweenYes);
+
+  @override
+  String get logTimeHour => pseudo(super.logTimeHour);
+
+  @override
+  String get logTimeMinute => pseudo(super.logTimeMinute);
+
+  @override
+  String logTimeLess(String unit) =>
+      pseudo(super.logTimeLess(unit));
+
+  @override
+  String logTimeMore(String unit) =>
+      pseudo(super.logTimeMore(unit));
+
+  @override
+  String get logTimeNone => pseudo(super.logTimeNone);
 }

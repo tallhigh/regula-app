@@ -24,6 +24,7 @@ import 'package:regula/features/settings/settings_screen.dart';
 import 'package:regula/features/today/today_screen.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/placeholder_screen.dart';
+import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_tab_bar.dart';
 import 'package:regula/ui/gallery/component_gallery.dart';
@@ -59,6 +60,7 @@ final _anyScreen = find.byWidgetPredicate(
   (widget) =>
       widget is PlaceholderScreen ||
       widget is TodayScreen ||
+      widget is LogScreen ||
       widget is PatternsScreen,
   skipOffstage: false,
 );
@@ -432,8 +434,18 @@ void main() {
         expect(find.byType(RegulaTabBar), findsNothing);
         await app.push(cover);
         expect(find.byType(RegulaTabBar), findsNothing);
-        // Its own back or close button. Others can follow it.
-        await tester.tap(find.byType(RegulaIconButton).first);
+        // Its own back or close button. The record screen has others too.
+        final isLog = find.byType(LogScreen).evaluate().isNotEmpty;
+        await tester.tap(
+          isLog
+              ? find.byWidgetPredicate(
+                  (widget) =>
+                      widget is RegulaIconButton &&
+                      widget.glyph == RegulaGlyph.close,
+                )
+              // Others can follow it.
+              : find.byType(RegulaIconButton).first,
+        );
         await tester.pumpAndSettle();
         expect(find.byType(PrivacyScreen), findsOneWidget);
         await tester.tap(find.byType(RegulaIconButton));
