@@ -105,13 +105,27 @@ Future<PeriodUndo?> savePeriod(
 /// than the periods around it, because spotting that belongs to none can join
 /// them.
 Future<DayRange> _connected(RegulaDatabase diary, DayRange range) async {
+  final levels = <Day, Bleeding?>{};
+  final marks = <Day>{};
+  DayRange? read;
   for (var known = range; ;) {
-    final months = await readMonthsOf(diary, _widened(known));
-    final levels = {
-      for (final month in months)
-        for (final log in month.dayLogs) log.day: log.periodLevel,
-    };
-    final marks = {for (final month in months) ...month.markedDays};
+    // Only the months that the last round did not read.
+    final days = _widened(known);
+    for (final part in [
+      if (read == null) days,
+      if (read != null && days.start < read.start)
+        DayRange(days.start, read.start.addDays(-1)),
+      if (read != null && read.end < days.end)
+        DayRange(read.end.addDays(1), days.end),
+    ]) {
+      for (final month in await readMonthsOf(diary, part)) {
+        for (final log in month.dayLogs) {
+          levels[log.day] = log.periodLevel;
+        }
+        marks.addAll(month.markedDays);
+      }
+    }
+    read = _monthsAround(days);
     final connected = connectedRange(
       range,
       (day) => isPeriodDay(levels[day], marked: marks.contains(day)),
@@ -123,6 +137,12 @@ Future<DayRange> _connected(RegulaDatabase diary, DayRange range) async {
     known = known.span(connected);
   }
 }
+
+/// [range] from the first day of its first month to the last of its last.
+DayRange _monthsAround(DayRange range) => DayRange(
+  Day(range.start.year, range.start.month, 1),
+  nextMonth(Day(range.end.year, range.end.month, 1)).addDays(-1),
+);
 
 /// With the days beside [range] that would be joined to it.
 DayRange _widened(DayRange range) =>
@@ -245,11 +265,13 @@ Future<void> _write(
   final periods = periodsIn(await diary.readPeriods(), range);
   final lost = old != null && !periods.any((period) => period.id == id);
   for (final (i, period) in periods.indexed) {
-    // The first part keeps the note, as in `planPeriods`.
+    // As in `planPeriods`: the first part keeps the note, and every part the
+    // exclusion. The diary itself does not know a part that was gone meanwhile.
     final keptNote = period.note ?? (lost && i == 0 ? old.note : null);
     final keptExcluded =
         excluded ??
-        (period.excludedFromPrediction || (lost && old.excludedFromPrediction));
+        (period.excludedFromPrediction ||
+            (old?.excludedFromPrediction ?? false));
     if (keptNote == period.note &&
         keptExcluded == period.excludedFromPrediction) {
       continue;
@@ -387,16 +409,17 @@ class PeriodUndo {
     for (final period in periodsIn(_after.periods, _touched)) {
       await diary.deletePeriod(period.id, confirmed: true);
     }
+    // Read once. Only [writeLevel] changes a day record below: a mark is set
+    // on days whose level it has taken away first.
+    final now = await _Snapshot.read(diary, _touched);
     Future<void> writeLevel(Day day, (Bleeding?, bool) level) async {
-      final now = await _Snapshot.read(diary, DayRange(day, day));
       if (now.levelOf(day) == level) return;
-      await diary.saveDayLog(
-        (now.logs[day] ?? DayLog(day: day)).copyWith(
-          bleeding: () => level.$1,
-          notPeriod: level.$2,
-        ),
-        confirmed: true,
+      final log = (now.logs[day] ?? DayLog(day: day)).copyWith(
+        bleeding: () => level.$1,
+        notPeriod: level.$2,
       );
+      await diary.saveDayLog(log, confirmed: true);
+      now.logs[day] = log;
     }
 
     // A "none" hides the mark below it, and entering that day would remove the
@@ -416,9 +439,22 @@ class PeriodUndo {
       await diary.addPeriod(start, day, confirmed: true);
       start = null;
     }
-    for (final day in _touched.days) {
-      await writeLevel(day, _before.levelOf(day));
+    // The diary reads all connected days for every level it saves. So the days
+    // that join two halves come last, or a long chain would be read whole for
+    // each of its days. The order changes nothing in the result.
+    Future<void> writeLevels(List<Day> days) async {
+      final middle = (days.length - periodReach) ~/ 2;
+      if (middle > 0) {
+        await writeLevels(days.sublist(0, middle));
+        await writeLevels(days.sublist(middle + periodReach));
+        days = days.sublist(middle, middle + periodReach);
+      }
+      for (final day in days) {
+        await writeLevel(day, _before.levelOf(day));
+      }
     }
+
+    await writeLevels(_touched.days.toList());
 
     final periods = await diary.readPeriods();
     for (final old in periodsIn(_before.periods, _touched)) {

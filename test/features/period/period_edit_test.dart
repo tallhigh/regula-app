@@ -153,6 +153,51 @@ void main() {
     expect(find.text(tr.undo), findsOneWidget);
   });
 
+  testWidgets('bleeding in between does not keep a period', (tester) async {
+    final middle = Day(2026, 12, 2);
+    final app = await pumpCalendar(
+      tester,
+      prepare: (diary) async {
+        await addPeriodOn(diary, Day(2026, 12, 1), const [Bleeding.medium]);
+        await addPeriodOn(diary, Day(2026, 12, 3), const [Bleeding.medium]);
+        await diary.saveDayLog(
+          DayLog(day: middle, bleeding: Bleeding.spotting, notPeriod: true),
+        );
+      },
+    );
+    expect(await app.diary.readPeriods(), hasLength(1));
+    await openLastPeriod(tester, app.diary);
+    for (final i in [0, 2]) {
+      expect(canPress(tester, tr.save), isTrue);
+      await tapRow(tester, i);
+      await tapLevel(tester, tr.flowNone);
+    }
+    expect(canPress(tester, tr.save), isFalse);
+    expect(find.text(tr.periodAllNoneStored), findsOneWidget);
+    expect(await app.diary.readPeriods(), hasLength(1));
+  });
+
+  testWidgets('a day whose level is taken away keeps the period', (
+    tester,
+  ) async {
+    final day = Day(2026, 12, 1);
+    final app = await pumpCalendar(
+      tester,
+      prepare: (diary) =>
+          addPeriodOn(diary, day, const [Bleeding.medium, Bleeding.medium]),
+    );
+    await openLastPeriod(tester, app.diary);
+    await tapRow(tester, 0);
+    // The chosen level again takes it away.
+    await tapLevel(tester, tr.flowMedium);
+    await tapRow(tester, 1);
+    await tapLevel(tester, tr.flowNone);
+    expect(canPress(tester, tr.save), isTrue);
+    await app.press(tr.save);
+    final period = (await app.diary.readPeriods()).single;
+    expect((period.start, period.end), (day, day));
+  });
+
   testWidgets('an empty day in the middle does not keep a period', (
     tester,
   ) async {

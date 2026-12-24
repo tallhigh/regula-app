@@ -229,6 +229,98 @@ void main() {
       expect((await logOf(period.start))!.bleeding, Bleeding.spotting);
     });
 
+    for (final (name, first, last) in <(String, Bleeding?, Bleeding?)>[
+      ('"none" in the middle, bleeding last', Bleeding.medium, Bleeding.medium),
+      ('"none" in the middle, no level last', Bleeding.medium, null),
+      ('"none" in the middle, no level first', null, Bleeding.medium),
+    ]) {
+      test('$name: every part stays excluded', () async {
+        await addPeriodOn(diary, start, const [
+          Bleeding.medium,
+          Bleeding.medium,
+          Bleeding.medium,
+          Bleeding.spotting,
+        ]);
+        final old = (await diary.readPeriods()).last;
+        await diary.savePeriodDetails(
+          old.id,
+          note: 'note',
+          excludedFromPrediction: true,
+        );
+        await savePeriod(
+          diary,
+          id: old.id,
+          range: old.range,
+          levels: {
+            if (first == null) start: null,
+            start.addDays(1): Bleeding.none,
+            start.addDays(2): Bleeding.none,
+            old.end: last,
+          },
+          excluded: null,
+          agree: _never,
+        );
+        expect(
+          [
+            for (final p in await diary.readPeriods())
+              (p.start, p.end, p.note, p.excludedFromPrediction),
+          ],
+          [(start, start, 'note', true), (old.end, old.end, null, true)],
+        );
+      });
+    }
+
+    test('a choice made while it is split counts for every part', () async {
+      await addPeriodOn(diary, start, const [
+        Bleeding.medium,
+        Bleeding.medium,
+        Bleeding.medium,
+        Bleeding.medium,
+      ]);
+      final old = await last();
+      await diary.savePeriodDetails(
+        old.id,
+        note: null,
+        excludedFromPrediction: true,
+      );
+      await savePeriod(
+        diary,
+        id: old.id,
+        range: old.range,
+        levels: {
+          start.addDays(1): Bleeding.none,
+          start.addDays(2): Bleeding.none,
+        },
+        excluded: false,
+        agree: _never,
+      );
+      expect(
+        [for (final p in await diary.readPeriods()) p.excludedFromPrediction],
+        [false, false],
+      );
+    });
+
+    test('a first day that loses its level stays the first by hand', () async {
+      await addPeriodOn(diary, start, const [
+        Bleeding.medium,
+        Bleeding.spotting,
+      ]);
+      final old = await last();
+      await savePeriod(
+        diary,
+        id: old.id,
+        range: old.range,
+        levels: {start: null},
+        excluded: null,
+        agree: _never,
+      );
+      final period = (await diary.readPeriods()).single;
+      expect((period.start, period.end), (old.start, old.end));
+      // Spotting on the second day needs no mark of its own.
+      final month = await diary.readMonth(start.year, start.month);
+      expect(month.markedDays, {start});
+    });
+
     test('also with an empty day between them', () async {
       await addPeriodOn(diary, start, const [Bleeding.medium]);
       await diary.saveDayLog(
@@ -395,6 +487,63 @@ void main() {
         throwsA(failure),
       );
       expect(await diaryState(diary), before);
+    });
+  });
+
+  group('a day keeps the period', () {
+    final days = DayRange(start, start.addDays(2));
+    DayLog between(Day day) =>
+        DayLog(day: day, bleeding: Bleeding.spotting, notPeriod: true);
+
+    bool keeps({
+      DayRange? range,
+      required Map<Day, Bleeding?> levels,
+      Map<Day, DayLog> logs = const {},
+      Set<Day> marks = const {},
+    }) => hasPeriodDay(
+      range: range ?? days,
+      stored: days,
+      levels: levels,
+      logOf: (day) => logs[day],
+      isMarked: marks.contains,
+    );
+
+    final ends = {start: Bleeding.none, days.end: Bleeding.none};
+    final middle = start.addDays(1);
+
+    test('not if it is bleeding in between', () {
+      expect(keeps(levels: ends, logs: {middle: between(middle)}), isFalse);
+      expect(
+        keeps(
+          levels: ends,
+          logs: {middle: DayLog(day: middle, bleeding: Bleeding.spotting)},
+        ),
+        isTrue,
+      );
+    });
+
+    test('if new dates begin with bleeding in between', () {
+      expect(
+        keeps(
+          range: DayRange(middle, days.end),
+          levels: {days.end: Bleeding.none},
+          logs: {middle: between(middle)},
+        ),
+        isTrue,
+      );
+    });
+
+    test('if its recorded level is taken away, not if it was empty', () {
+      final levels = {...ends, middle: null};
+      expect(
+        keeps(
+          levels: levels,
+          logs: {middle: DayLog(day: middle, bleeding: Bleeding.medium)},
+        ),
+        isTrue,
+      );
+      expect(keeps(levels: levels), isFalse);
+      expect(keeps(levels: levels, marks: {middle}), isTrue);
     });
   });
 

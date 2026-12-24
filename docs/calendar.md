@@ -41,6 +41,7 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 - Döngünün iki tarihi de aynı kalıyorsa uzun döngü yanıtı korunur. Tarihi değişen döngünün yanıtı düşer.
 - Kaydedince geriye hiç regl günü kalmayacaksa `Kaydet` kapalıdır ve nedeni yazar. Ortadaki kayıtsız gün de `Yok` sayılır. Bir regli silmenin tek yolu `Bu regli sil` düğmesidir, çünkü onun `Geri al` seçeneği vardır. Kural: `hasPeriodDay`.
 - İlk günler `Yok` yapılıp başta `Leke` kalırsa regl silinmez, o günden başlar.
+- Düzenlemede bölünen reglin her parçası `Tahmine katma` seçimini korur. Not ilk parçada kalır.
 
 ## Geri alma
 

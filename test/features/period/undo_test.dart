@@ -27,15 +27,13 @@ typedef _State = ({
 final _first = Day(2026, 1, 1);
 
 Future<_State> _read(RegulaDatabase diary) async {
-  final logs = <Day, DayLog>{};
-  final marks = <Day>{};
-  for (var month = 1; month <= 12; month++) {
-    final records = await diary.readMonth(2026, month);
-    for (final log in records.dayLogs) {
-      logs[log.day] = log;
-    }
-    marks.addAll(records.markedDays);
-  }
+  // The tables at once: month by month this took most of the random test.
+  final logs = {
+    for (final log in await diary.select(diary.dayLogs).get()) log.day: log,
+  };
+  final marks = {
+    for (final mark in await diary.select(diary.periodDays).get()) mark.day,
+  };
   bool isHidden(Day day) => logs[day]?.periodLevel == Bleeding.none;
   return (
     logs: {for (final log in logs.values) log.day.iso: _log(log)},
@@ -195,10 +193,9 @@ void main() {
       Bleeding.heavy,
     ][random.nextInt(6)];
     Future<DayLog> logOf(Day day) async =>
-        (await diary.readMonth(
-          day.year,
-          day.month,
-        )).dayLogs.where((log) => log.day == day).firstOrNull ??
+        (await diary.select(diary.dayLogs).get())
+            .where((log) => log.day == day)
+            .firstOrNull ??
         DayLog(day: day);
 
     /// Any write of the other screens.
@@ -384,5 +381,6 @@ void main() {
     ]) {
       expect(counts[what] ?? 0, greaterThan(3), reason: '$counts');
     }
-  });
+    // About 10 seconds alone. Under load the usual 30 are not enough.
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
