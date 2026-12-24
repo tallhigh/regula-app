@@ -171,7 +171,7 @@ void main() {
       note: 'note',
       excludedFromPrediction: true,
     );
-    final undo = await PeriodUndo.delete(diary, old.id);
+    final undo = (await PeriodUndo.delete(diary, old.id, agree: _yes))!;
     await diary.addPeriod(Day(2026, 11, 26), Day(2026, 11, 30));
     expect(await undo.isOutdated(diary), isTrue);
     final now = await _read(diary);
@@ -308,10 +308,11 @@ void main() {
         );
       } else if (periods.isNotEmpty && random.nextInt(3) == 0) {
         kind = 'delete';
-        undo = await PeriodUndo.delete(
+        undo = (await PeriodUndo.delete(
           diary,
           periods[random.nextInt(periods.length)].id,
-        );
+          agree: _yes,
+        ))!;
       } else {
         final day = anyDay();
         if (periodsIn(periods, DayRange(day, day)).isNotEmpty) continue;

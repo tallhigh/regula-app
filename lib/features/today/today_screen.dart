@@ -10,6 +10,7 @@ import 'package:regula/domain/day.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/lock/lock_by_hand.dart';
+import 'package:regula/features/period/period_question.dart';
 import 'package:regula/features/today/today_changes.dart';
 import 'package:regula/features/today/today_data.dart';
 import 'package:regula/features/today/today_questions.dart';
@@ -287,7 +288,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final result = await save(confirmed: false);
     if (result is ConfirmationNeeded) {
       if (!canAsk()) return false;
-      if (!await _ask(() => askPeriodChange(context, result))) return false;
+      final agreed = await _ask(
+        () => askPeriodChange(
+          context,
+          result,
+          format: ref.read(regionalFormatProvider),
+          today: day,
+        ),
+      );
+      if (!agreed) return false;
       if (today() != day) return false;
       await save(confirmed: true);
     }

@@ -9,7 +9,7 @@ Kod: `lib/features/today`. Tasarım: `Main`, `First-Use`, `Predictions-Off` ve k
 | `today_view.dart` | Görünüm. Bir şey saklamaz ve yazmaz. |
 | `today_texts.dart` | Aralık cümleleri ve tarih metni |
 | `today_changes.dart` | Ara kanama kaydı |
-| `today_questions.dart` | İki soru penceresi |
+| `today_questions.dart` | Kanamanın ne olduğunu soran pencere |
 
 ## Haller
 
@@ -44,7 +44,7 @@ Ara kanama seçilen düzeyiyle ve `notPeriod` işaretiyle yazılır (`saveBleedi
 
 `saveDayLog` günün bütün kaydını değiştirir. Her yazma saklanan kayıttan `copyWith` ile başlar. Hızlı etiketler gün kaydına dokunmaz, yalnızca belirti yazılınca veritabanı o günün "belirti yok" seçimini kaldırır (`docs/labels.md`).
 
-Bir reglin notu ya da işareti kaybolacaksa veritabanı `ConfirmationNeeded` döndürür, ekran ikinci bir soru sorar. `clearedDays` ve `unflaggedDays` bu ekranda hep boştur, çünkü yalnızca regl girilirken ya da taşınırken dolar.
+Bir reglin notu, işareti ya da bir uzun döngü yanıtı kaybolacaksa veya iki regl birleşecekse veritabanı `ConfirmationNeeded` döndürür, ekran ikinci bir soru sorar (`period_question.dart`, bütün ekranlarda aynı). `clearedDays` ve `unflaggedDays` bu ekranda hep boştur, çünkü yalnızca regl girilirken ya da taşınırken dolar.
 
 ## Hızlı etiketler
 

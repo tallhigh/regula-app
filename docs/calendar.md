@@ -11,7 +11,8 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 | `calendar_menu.dart` | Kalem düğmesinin menüsü |
 | `period_edit_screen.dart`, `period_edit_view.dart` | Regl ekleme ve düzenleme |
 | `period_changes.dart` | Kaydetme, silme, geri alma |
-| `period_sheets.dart` | Gün, düzey ve soru pencereleri |
+| `period_question.dart` | Kaybolacakları ve birleşmeyi soran ortak pencere. Bugün ve kayıt ekranı da onu kullanır. |
+| `period_sheets.dart` | Gün ve düzey pencereleri |
 
 ## Bir günün işaretleri
 
@@ -34,18 +35,19 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 
 - Uzun basınca o gün başlayan regl hemen yazılır ve `Düzenle` ile `Geri al` düğmeli bir satır çıkar. Başka bir regle katıldıysa satır birleşen reglin tarihlerini söyler. Yalnızca `Leke` günleri katıldıysa birleştirildi demez. Gün bir reglin içindeyse o regl açılır. Ekran okuyucuda aynı iş günün eylemler listesindedir: regl gününde `Regli düzenle`, öteki günlerde `Regl başlangıcı ekle`.
 - Başka bir reglle çakışan tarih kaydedilmez. Bugünden sonrası seçilemez, kaydederken yeniden denetlenir.
-- İki regl arasında en çok bir gün varsa veri katmanı onları tek regl yapar (`periodReach`). Ekran bunu önce sorar. Yanıt hayırsa hiçbir şey yazılmaz.
+- İki regl arasında en çok bir gün varsa veri katmanı onları tek regl yapar (`periodReach`). Aradaki `Leke` günleri de iki regli birleştirebilir. İkisi de önce sorulur. Yanıt hayırsa hiçbir şey yazılmaz.
 - Tarih kısalınca düzeyi silinecek günler önce adıyla sorulur.
+- Bütün nedenler tek sorudadır: birleşme, silinecek düzeyler, not, `Tahmine katma` ve uzun döngü yanıtı. Kaydetmenin adımları önce işlem içinde denenir, soru yalnızca sonuca bakar (`PeriodSteps`), sonra her şey geri alınır. Onaydan sonra yeniden yazılır.
 - Bir kaydetme tek işlemdir. Hata olursa günlük eski halinde kalır.
 - Bir günün düzeyi değişince o günün öteki alanları korunur.
-- Döngünün iki tarihi de aynı kalıyorsa uzun döngü yanıtı korunur. Tarihi değişen döngünün yanıtı düşer.
+- Döngünün iki tarihi de aynı kalıyorsa uzun döngü yanıtı korunur. Tarihi değişen döngünün yanıtı düşer, önce sorulur.
 - Kaydedince geriye hiç regl günü kalmayacaksa `Kaydet` kapalıdır ve nedeni yazar. Ortadaki kayıtsız gün de `Yok` sayılır. Bir regli silmenin tek yolu `Bu regli sil` düğmesidir, çünkü onun `Geri al` seçeneği vardır. Kural: `hasPeriodDay`.
 - İlk günler `Yok` yapılıp başta `Leke` kalırsa regl silinmez, o günden başlar.
 - Düzenlemede bölünen reglin her parçası `Tahmine katma` seçimini korur. Not ilk parçada kalır.
 
 ## Geri alma
 
-- Silme soru sormaz. Silmeden ve uzun basarak eklemeden sonra 5 saniye `Geri al` çıkar.
+- Silme, uzun döngü yanıtı düşmüyorsa soru sormaz. Düşüyorsa önce sorulur, regldeki not ve ayar da aynı soruda yazar. Silmeden ve uzun basarak eklemeden sonra 5 saniye `Geri al` çıkar.
 - Süre başka bir ekrana bakarken de işler. Dönünce dolmadıysa satır yerindedir.
 - Aynı anda tek geri alma vardır. İkinci bir silme ya da ekleme ilkinin yerini alır.
 - Ekran okuyucu açıkken satır kendiliğinden kapanmaz, `Kapat` düğmesi vardır. Uygulama kilitlenince satır gider.

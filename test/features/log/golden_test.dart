@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/log/log_data.dart';
@@ -11,6 +12,7 @@ import 'package:regula/ui/components/regula_icon.dart';
 
 import '../../support/golden.dart';
 import '../../support/overflow.dart';
+import '../calendar/support.dart' show addSpottingChain;
 import 'support.dart';
 
 const _turkish = Locale('tr', 'TR');
@@ -64,6 +66,23 @@ void main() {
         await expectGolden(tester, '${name}_$variant');
       }, variant: ios);
     }
+
+    // Recorded days that are joined with the only period.
+    testWidgets('question join golden: $variant', (tester) async {
+      useDevice(tester);
+      final app = await pumpLog(
+        tester,
+        open: Day(2026, 11, 4),
+        prepare: (diary) async {
+          await setUpOnly(diary);
+          await addSpottingChain(diary);
+        },
+      );
+      await app.bleeding(l10n.flowMedium);
+      await app.press(l10n.save);
+      await app.press(l10n.todayNewPeriodYes);
+      await expectGolden(tester, 'question_join_$variant');
+    }, variant: ios);
 
     testWidgets('screen golden: $variant', (tester) async {
       useDevice(tester);

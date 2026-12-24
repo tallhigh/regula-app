@@ -10,9 +10,11 @@ import 'package:regula/app/app.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/regula_database.dart';
+import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_rules.dart';
+import 'package:regula/domain/prediction.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/domain/reminder_schedule.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
@@ -268,5 +270,18 @@ Future<void> addPeriodWithNote(RegulaDatabase diary) async {
     (await diary.readPeriods()).last.id,
     note: 'note',
     excludedFromPrediction: false,
+  );
+}
+
+/// A period in June and one that starts today, with an answer about the long
+/// cycle between them.
+Future<void> addAnsweredToday(RegulaDatabase diary) async {
+  await diary.setUpLabels({TrackingTopic.irregularCycle});
+  for (final day in [Day(2026, 6, 1), designDay]) {
+    await addPeriodOn(diary, day, const [Bleeding.medium]);
+  }
+  await diary.saveLongCycleAnswer(
+    completedCycles(await diary.readPeriods()).single,
+    LongCycleAnswer.include,
   );
 }

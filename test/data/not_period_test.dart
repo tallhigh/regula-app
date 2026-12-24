@@ -192,7 +192,9 @@ void main() {
       await bleed(5, medium);
       await between(3, medium);
       expect(await shown(), ['1..1', '5..5']);
-      await bleed(3, medium);
+      final question = await expectQuestion(() => bleed(3, medium));
+      expect(question.merged.single, hasLength(2));
+      await bleed(3, medium, confirmed: true);
       expect(await shown(), ['1..5']);
     });
 
@@ -426,7 +428,9 @@ void main() {
       expect(await database.readLongCycleAnswers(), {
         cycle: LongCycleAnswer.include,
       });
-      await bleed(50, heavy);
+      final question = await expectQuestion(() => bleed(50, heavy));
+      expect(question.endedCycles, [cycle]);
+      await bleed(50, heavy, confirmed: true);
       expect(await database.readLongCycleAnswers(), isEmpty);
       expect(await database.select(database.longCycleAnswers).get(), isEmpty);
     });
@@ -436,7 +440,9 @@ void main() {
       await bleed(101, medium);
       final cycle = completedCycles(await database.readPeriods()).single;
       await database.saveLongCycleAnswer(cycle, LongCycleAnswer.include);
-      await between(101, medium);
+      final question = await expectQuestion(() => between(101, medium));
+      expect(question.endedCycles, [cycle]);
+      await between(101, medium, confirmed: true);
       expect(await database.select(database.longCycleAnswers).get(), isEmpty);
     });
   });
@@ -567,11 +573,14 @@ void main() {
         // The same diary written from scratch, with "none" on marked days.
         await clear(other);
         for (final d in await marks()) {
-          await other.addPeriod(d, d);
+          await other.addPeriod(d, d, confirmed: true);
         }
         for (final MapEntry(key: d, value: level)
             in (await withNone()).entries) {
-          await other.saveDayLog(DayLog(day: d, bleeding: level));
+          await other.saveDayLog(
+            DayLog(day: d, bleeding: level),
+            confirmed: true,
+          );
         }
         expect(
           await periods(other),
@@ -593,16 +602,23 @@ void main() {
         final random = Random(seed);
         await clear(database);
         for (var i = 1; i <= days; i++) {
-          if (random.nextInt(4) == 0) await database.addPeriod(day(i), day(i));
-          await bleed(i, level(random), flag: random.nextInt(4) == 0);
+          if (random.nextInt(4) == 0) {
+            await database.addPeriod(day(i), day(i), confirmed: true);
+          }
+          await bleed(
+            i,
+            level(random),
+            flag: random.nextInt(4) == 0,
+            confirmed: true,
+          );
         }
         for (var step = 0; step < 15; step++) {
           final some = random.nextInt(days) + 1;
           final old = await stored(some);
           if (old == null) continue;
           final before = await periods(database);
-          await bleed(some, old.$1, flag: !old.$2);
-          await bleed(some, old.$1, flag: old.$2);
+          await bleed(some, old.$1, flag: !old.$2, confirmed: true);
+          await bleed(some, old.$1, flag: old.$2, confirmed: true);
           expect(
             await periods(database),
             before,

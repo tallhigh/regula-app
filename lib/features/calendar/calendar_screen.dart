@@ -258,7 +258,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         format: format,
         today: today,
         id: null,
-        others: periods,
         range: range,
       );
       if (undo == null || !mounted) return;

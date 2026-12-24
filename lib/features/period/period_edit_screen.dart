@@ -11,6 +11,7 @@ import 'package:regula/domain/records.dart';
 import 'package:regula/domain/ruler/ruler_data.dart';
 import 'package:regula/features/period/period_changes.dart';
 import 'package:regula/features/period/period_edit_view.dart';
+import 'package:regula/features/period/period_question.dart';
 import 'package:regula/features/period/period_sheets.dart';
 import 'package:regula/features/period/period_texts.dart';
 import 'package:regula/features/today/today_data.dart'
@@ -314,7 +315,6 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
         format: _format,
         today: _today,
         id: _stored?.id,
-        others: _others,
         range: range,
         levels: {
           for (final MapEntry(key: day, value: level) in _levels.entries)
@@ -363,8 +363,13 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
   Future<void> _delete() async {
     setState(() => _saveFailed = false);
     try {
-      final deleted = await PeriodUndo.delete(_diary, _stored!.id);
-      if (mounted) _leave(deleted);
+      final deleted = await PeriodUndo.delete(
+        _diary,
+        _stored!.id,
+        agree: (needed) async =>
+            mounted && await askPeriodDeletion(context, needed),
+      );
+      if (deleted != null && mounted) _leave(deleted);
     } on Exception {
       if (mounted) setState(() => _saveFailed = true);
     }

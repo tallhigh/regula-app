@@ -373,9 +373,9 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   /// Applies one change to the day records and brings the periods in line.
   ///
-  /// Returns [ConfirmationNeeded] before the first write if a note, an
-  /// exclusion, a recorded level or a [DayLog.notPeriod] would be lost and
-  /// [confirmed] is false.
+  /// Returns [ConfirmationNeeded] before the first write if [confirmed] is false
+  /// and a note, an exclusion, a recorded level, a [DayLog.notPeriod] or the
+  /// answer about a long cycle would be lost, or two periods would become one.
   ///
   /// [levels] and the map given to [clear] hold [DayLog.periodLevel].
   ///
@@ -442,17 +442,35 @@ class RegulaDatabase extends _$RegulaDatabase {
       for (final period in await _periodsIn(range))
         period.id == edited?.id ? edited! : period,
     ];
+    // A day next to a period makes it longer. One that starts a period and only
+    // reaches another over spotting is a period of its own.
+    bool startsPeriod(Day day) =>
+        isPeriodDay(bleeding[day], marked: marked.contains(day)) &&
+        (marked.contains(day) || bleeding[day] != Bleeding.spotting) &&
+        !stored.any(
+          (period) => period.range.overlaps(
+            DayRange(day.addDays(-periodReach), day.addDays(periodReach)),
+          ),
+        );
+    final startDay = levels.keys.where(startsPeriod).firstOrNull;
     final plan = planPeriods(
       stored,
       periodRanges(bleeding: bleeding, marked: marked),
+      entered: edited != null
+          ? null
+          : added ?? (startDay == null ? null : DayRange(startDay, startDay)),
     );
-    if (!confirmed && (plan.losesDetails || contradicting.isNotEmpty)) {
-      return ConfirmationNeeded(
-        removed: plan.removed,
-        merged: plan.merged,
-        clearedDays: cleared,
-        unflaggedDays: unflagged,
-      );
+    if (!confirmed) {
+      final ended = await _answeredCyclesEndedBy(plan, edited);
+      if (plan.mustAsk || contradicting.isNotEmpty || ended.isNotEmpty) {
+        return ConfirmationNeeded(
+          removed: plan.removed,
+          merged: plan.merged,
+          clearedDays: cleared,
+          unflaggedDays: unflagged,
+          endedCycles: ended,
+        );
+      }
     }
 
     await write?.call();
@@ -471,6 +489,22 @@ class RegulaDatabase extends _$RegulaDatabase {
     await _dropOrphanAnswers();
     return PeriodsSaved(await _periodsIn(added ?? changed));
   });
+
+  Future<List<Cycle>> _answeredCyclesEndedBy(
+    PeriodPlan plan,
+    Period? edited,
+  ) async {
+    final answered = (await readLongCycleAnswers()).keys;
+    if (answered.isEmpty) return const [];
+    return cyclesEndedBy(
+      plan,
+      answered: answered,
+      before: [
+        for (final period in await readPeriods())
+          period.id == edited?.id ? edited! : period,
+      ],
+    );
+  }
 
   /// The records of all days that can matter for a change in [changed].
   ///

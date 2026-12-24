@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/routes.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/records.dart';
+import 'package:regula/ui/components/regula_button.dart';
 
 import '../../support/golden.dart';
 import '../../support/overflow.dart';
@@ -82,6 +84,31 @@ void main() {
     golden('question_merge', (tester, app) async {
       await showDay(tester, Day(2026, 11, 30));
       await tester.longPress(dayCell(Day(2026, 11, 30)));
+      await tester.pumpAndSettle();
+    });
+    golden('question_spotting', prepare: addSpottingChain, (tester, app) async {
+      await showDay(tester, Day(2026, 11, 4));
+      await tester.longPress(dayCell(Day(2026, 11, 4)));
+      await tester.pumpAndSettle();
+    });
+    golden('question_answer', prepare: addAnsweredToday, (tester, app) async {
+      // Joins the last period, so its start and the answer go.
+      await addPeriodOn(app.diary, designDay.addDays(-4), const [
+        Bleeding.spotting,
+      ]);
+      await showDay(tester, designDay.addDays(-2));
+      await tester.longPress(dayCell(designDay.addDays(-2)));
+      await tester.pumpAndSettle();
+    });
+    golden('question_delete', prepare: addAnsweredToday, (tester, app) async {
+      await app.diary.savePeriodDetails(
+        (await app.diary.readPeriods()).last.id,
+        note: 'note',
+        excludedFromPrediction: false,
+      );
+      await openLastPeriod(tester, app.diary);
+      await tester.ensureVisible(find.byType(RegulaButton).last);
+      await tester.tap(find.byType(RegulaButton).last);
       await tester.pumpAndSettle();
     });
     golden('all_none', (tester, app) async {
