@@ -96,7 +96,7 @@ const _surface = <String, (String, Set<String>)>{
 
 const _lockControls = {
   ...{'unlockWithPin', 'unlockWithBiometrics', 'biometricState'},
-  ...{'remainingWait', 'lock', 'retry'},
+  ...{'remainingWait', 'lock', 'retry', 'startOver'},
 };
 const _lifecycleControls = {'appLeft', 'appReturned', 'lock'};
 const _privacyControls = {

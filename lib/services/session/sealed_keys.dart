@@ -55,7 +55,7 @@ final class SealedKeys {
   /// A lost or changed key is an error, never replaced: the diary is there.
   DatabaseKey read(int slot, Uint8List vaultKey) {
     final file = _files.key(slot);
-    if (!file.existsSync()) throw SessionProblem.damaged;
+    if (!_files.hasKey(slot)) throw SessionProblem.damaged;
     final record = file.readAsBytesSync();
     if (record.length != _length || record[0] != _version) {
       throw SessionProblem.damaged;

@@ -798,7 +798,13 @@ void main() {
         app.container.dispose();
         File('${phone.root.path}/diary/erasing').writeAsStringSync(mark);
         final again = await phone.launch();
-        expect((again.state as SessionFailed).problem, SessionProblem.damaged);
+        // A PIN is asked for first, so that starting over can follow.
+        expect(again.state, isA<SessionLocked>());
+        for (final digits in [ownPin, otherPin]) {
+          final answer = await again.session.unlockWithPin(pin(digits));
+          expect((answer as UnlockFailed).problem, SessionProblem.damaged);
+        }
+        expect(again.state, isA<SessionLocked>());
         expect(phone.diaryFiles, [...bothDiaries, 'erasing']);
       });
     }

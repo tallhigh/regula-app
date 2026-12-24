@@ -27,15 +27,26 @@ final class DiaryFiles {
   File key(int slot) => File('${_diaries.path}/$slot.key');
 
   /// Whether there is a file with content. SQLite would take an empty one for
-  /// a new database.
+  /// a new database, and one of a single byte too.
   bool has(int slot) {
     final file = database(slot);
-    return file.existsSync() && file.lengthSync() > 0;
+    return _isThere(file) && file.lengthSync() > 1;
   }
+
+  bool hasKey(int slot) => _isThere(key(slot));
+
+  /// Throws if that cannot be told: `existsSync` would answer "no", and a sound
+  /// diary would pass for a lost one, which may be replaced.
+  bool _isThere(File file) =>
+      _namesIn(_root).contains(_name(file.parent)) &&
+      _namesIn(file.parent).contains(_name(file));
+
+  static Iterable<String> _namesIn(Directory folder) =>
+      folder.listSync(followLinks: false).map(_name);
 
   /// Whether both files have been made once on this device. From then on a
   /// missing one is a loss. Says nothing about a second PIN.
-  bool get made => _made.existsSync();
+  bool get made => _isThere(_made);
 
   /// Does nothing until both files are there.
   Future<void> markMade() async {
@@ -51,17 +62,27 @@ final class DiaryFiles {
 
   /// Whether anything of a diary is on this device. Throws if that cannot be
   /// told: `existsSync` would answer "no", and the vault may then delete keys.
-  bool hasData() {
-    final names = _root.listSync(followLinks: false).map(_name);
-    return names.contains(_folder) &&
-        _diaries.listSync(followLinks: false).isNotEmpty;
+  bool hasData() =>
+      _namesIn(_root).contains(_folder) && _namesIn(_diaries).isNotEmpty;
+
+  /// Notes that [slots] must be erased, and the reminders unless [reminders] is
+  /// false. From here on the erasure is certain: if the app stops, the next
+  /// start finishes it.
+  void startErasing(Set<int> slots, {bool reminders = true}) {
+    _diaries.createSync(recursive: true);
+    _writeMark({
+      ...erasing,
+      ...slots,
+    }, reminders: reminders || erasingReminders);
   }
 
-  /// Notes that [slots] and the reminders must be erased. From here on the
-  /// erasure is certain: if the app stops, the next start finishes it.
-  void startErasing(Set<int> slots) {
-    _diaries.createSync(recursive: true);
-    _writeMark({...erasing, ...slots}, reminders: true);
+  /// Whether an erasure was decided but the mark no longer says which.
+  bool get erasingUnknown => _storedMark() == null;
+
+  /// Turns an unknown mark into the widest erasure there is. Nothing less is
+  /// sure to include what the user wanted gone.
+  void eraseAllForUnknown() {
+    if (erasingUnknown) _writeMark({0, 1}, reminders: true);
   }
 
   /// Whether the reminders have not been cleared yet. Apart from the slots: a
@@ -80,13 +101,16 @@ final class DiaryFiles {
 
   /// Empty without a mark. An unknown one is an error: an erasure was decided,
   /// but not which. What the user wanted gone must not be shown.
-  String _readMark() {
-    if (!_mark.existsSync()) return '';
-    final mark = _mark.readAsStringSync();
-    if (!RegExp('^(?:[01]{1,2}$_reminders?|$_reminders)\$').hasMatch(mark)) {
-      throw SessionProblem.damaged;
-    }
-    return mark;
+  String _readMark() => _storedMark() ?? (throw SessionProblem.damaged);
+
+  /// Null if there is a mark but not one of this app.
+  String? _storedMark() {
+    if (!_isThere(_mark)) return '';
+    // Read as bytes. Damaged text would be an error of the storage, not of the
+    // mark.
+    final mark = String.fromCharCodes(_mark.readAsBytesSync());
+    final known = RegExp('^(?:[01]{1,2}$_reminders?|$_reminders)\$');
+    return known.hasMatch(mark) ? mark : null;
   }
 
   /// To be called when the new, empty diary in [slot] is ready for use.
