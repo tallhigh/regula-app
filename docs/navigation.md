@@ -70,6 +70,10 @@ Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama de
 
 **Bilinen sınır:** yüzde 310 yazıda çubuk 320x568 ekranın 393 noktasını kaplar. Öneri: çubuktaki yazı büyümesi yüzde 200'de durdurulsun, daha büyük ayarda basılı tutulan sekmenin adı ekranın ortasında büyük gösterilsin (iOS sekme çubuğu böyle davranır). Uygulanmadı.
 
+## Plus ve Pro
+
+`/plans` yalnızca üç yerden açılır: Ayarlar'daki plan kartı, bulunan örüntünün kartı (Pro yokken) ve özel etiket sınırı. Açılışta, karşılamada ya da kayıttan sonra açılmaz. `paywall_test.dart` yolu çağıran dosyaları listeyle karşılaştırır. Koşullar taslağı `/settings/terms` yolundadır. Ayrıntı: `docs/paywall.md`.
+
 ## Yer tutucuyu değiştirmek
 
 1. `lib/features/{ozellik}/..._screen.dart` içindeki `PlaceholderScreen` yerine gerçek ekranı yaz. Sınıf adı ve parametreler aynı kalırsa `lib/app` değişmez.
