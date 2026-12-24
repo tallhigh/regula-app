@@ -70,11 +70,13 @@ void main() {
             kind: MedicationKind.supplement,
           ),
         );
-    await database
-        .into(database.medicationLogs)
-        .insert(
-          MedicationLogsCompanion.insert(day: day, medicationId: medication),
-        );
+    await database.transaction(
+      () => database
+          .into(database.medicationLogs)
+          .insert(
+            MedicationLogsCompanion.insert(day: day, medicationId: medication),
+          ),
+    );
 
     final records = await database.readPatternRecords();
     expect(records.periods.single.start, day);

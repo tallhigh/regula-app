@@ -280,8 +280,10 @@ void main() {
 
   test('the table refuses "false"', () async {
     await expectLater(
-      database.customStatement(
-        "INSERT INTO day_logs (day, no_symptoms) VALUES ('2026-12-23', 0)",
+      database.transaction(
+        () => database.customStatement(
+          "INSERT INTO day_logs (day, no_symptoms) VALUES ('2026-12-23', 0)",
+        ),
       ),
       throwsFailure(DatabaseFailureKind.operation),
     );

@@ -3,13 +3,18 @@ import 'dart:math';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
+import 'package:regula/features/log/log_changes.dart';
+import 'package:regula/features/log/log_data.dart';
 import 'package:regula/features/period/period_changes.dart';
+
+import 'support.dart';
 
 /// The time of the last change of a day decides which record a merge keeps.
 void main() {
@@ -206,6 +211,169 @@ void main() {
       await database.saveDayLog(DayLog(day: day, pain: pain));
       expect(await edits(), {day: expected});
     }
+  });
+
+  test('the note is part of the day, and an empty one is not none', () async {
+    DayLog noted(String? note) => DayLog(day: day, pain: 0, note: note);
+    await database.saveDayLog(noted(null));
+    for (final note in ['', 'a', 'A', 'a\u0000b', 'a\u0000c', null, '', null]) {
+      await edits();
+      await age();
+      await database.saveDayLog(noted(note));
+      await expectChanged({day});
+      await database.saveDayLog(noted(note));
+      await expectChanged({});
+    }
+  });
+
+  test('zero, false and not recorded are different everywhere', () async {
+    final label = (await database.readLabels()).firstWhere(
+      (label) => label.kind == LabelKind.severityAndDuration,
+    );
+    DayLog log({int? pain, int? sleep, Bleeding? bleeding, bool? none}) =>
+        DayLog(
+          day: day,
+          mood: 3,
+          pain: pain,
+          sleepMinutes: sleep,
+          bleeding: bleeding,
+          noSymptoms: none,
+        );
+    DayLabel record(int? minutes) => DayLabel(
+      day: day,
+      labelId: label.id,
+      severity: 1,
+      durationMinutes: minutes,
+    );
+    await database.saveDayLog(log());
+    for (final write in [
+      () => database.saveDayLog(log(pain: 0)),
+      () => database.saveDayLog(log(sleep: 0)),
+      () => database.saveDayLog(log(bleeding: Bleeding.none)),
+      () => database.saveDayLog(log(none: true)),
+      () => database.saveDayLog(log()),
+      () => database.saveDayLabel(record(null)),
+      () => database.saveDayLabel(record(0)),
+      () => database.saveDayLabel(record(null)),
+    ]) {
+      await edits();
+      await age();
+      await write();
+      await expectChanged({day});
+    }
+  });
+
+  group('the record screen', () {
+    late StoredDay stored;
+    Future<void> save(LogForm form) async {
+      final needed = await saveLogChanges(
+        database,
+        day,
+        LogChanges.between(stored, form),
+        inBetween: false,
+        confirmed: true,
+      );
+      expect(needed, isNull);
+      stored = await readStoredDay(database, day);
+    }
+
+    setUp(() async {
+      await database.saveDayLog(DayLog(day: day, pain: 1, note: 'n'));
+      await database.addMedicationLog(
+        day,
+        name: 'm',
+        dose: null,
+        kind: MedicationKind.medication,
+        minuteOfDay: null,
+      );
+      stored = await readStoredDay(database, day);
+      await edits();
+      await age();
+    });
+
+    test('gives a changed day a new time', () async {
+      await save(
+        stored.form.copyWith(log: stored.form.log.copyWith(pain: () => 2)),
+      );
+      await expectChanged({day});
+      await save(stored.form.copyWith(medications: const []));
+      await expectChanged({day});
+    });
+
+    test('gives none without a change', () async {
+      await save(stored.form);
+      await expectChanged({});
+    });
+
+    test('gives none for a draft', () async {
+      await database.writeLogDraft(day, 'draft');
+      await database.writeLogDraft(day.addDays(1), 'draft');
+      await expectChanged({});
+      await database.writeLogDraft(day, null);
+      await expectChanged({});
+    });
+
+    test('gives one for each change of a medication', () async {
+      final log = (await database.readDayMedications(day)).single.log.id;
+      await database.setMedicationLogTime(log, 0);
+      await expectChanged({day});
+      await database.setMedicationLogTime(log, 0);
+      await expectChanged({});
+      await database.addMedicationLog(
+        day.addDays(1),
+        name: 'm',
+        dose: null,
+        kind: MedicationKind.medication,
+        minuteOfDay: 5,
+      );
+      await expectChanged({day.addDays(1)});
+      await database.removeMedicationLog(log);
+      await expectChanged({day});
+    });
+  });
+
+  test('the diary refuses to write to a day outside a transaction', () async {
+    final file = tempDatabaseFile();
+    final diary = await RegulaDatabase.open(file, testKey());
+    addTearDown(diary.close);
+    await diary.setUpLabels({});
+    await diary.saveDayLog(DayLog(day: day, pain: 0));
+    await diary.addPeriod(day.addDays(9), day.addDays(9));
+    final refused = throwsFailure(DatabaseFailureKind.operation);
+    final log = DayLogsCompanion.insert(day: day.addDays(1));
+    final label = (await diary.readLabels()).first.id;
+    for (final write in <Future<Object?> Function()>[
+      () => diary.into(diary.dayLogs).insert(log),
+      () => diary.into(diary.dayLogs).insertReturning(log),
+      () => diary
+          .into(diary.dayLabels)
+          .insert(DayLabelsCompanion.insert(day: day, labelId: label)),
+      () => diary
+          .into(diary.medicationLogs)
+          .insert(MedicationLogsCompanion.insert(day: day, medicationId: 1)),
+      () => diary
+          .update(diary.dayLogs)
+          .write(const DayLogsCompanion(pain: Value(5))),
+      () => diary.delete(diary.dayLogs).go(),
+      () => diary.delete(diary.periodDays).go(),
+      () => diary.delete(diary.periodEntries).go(),
+      () => diary.customStatement('DELETE FROM day_logs'),
+    ]) {
+      await expectLater(write(), refused);
+    }
+    final content = await diary.readContent();
+    expect(content.dayLogs.single.pain, 0);
+    expect(content.periodDays, hasLength(1));
+    expect(content.editedAt.keys, {day, day.addDays(9)});
+
+    // A batch gets the transaction by itself.
+    final next = DayLogsCompanion.insert(day: day.addDays(2));
+    await diary.transaction(() => diary.into(diary.dayLogs).insert(log));
+    await diary.batch((batch) => batch.insert(diary.dayLogs, next));
+    final edited = await diary.select(diary.dayEdits).get();
+    expect([
+      for (final edit in edited) edit.day,
+    ], containsAll([log.day.value, next.day.value]));
   });
 
   test('a change that fails leaves the time', () async {

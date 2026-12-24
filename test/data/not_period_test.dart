@@ -139,9 +139,11 @@ void main() {
 
       test('the table refuses the mark with ${level?.name}', () async {
         await expectLater(
-          database.customStatement(
-            'INSERT INTO day_logs ("day", bleeding, not_period) '
-            "VALUES ('2026-12-03', ${level?.index ?? 'NULL'}, 1)",
+          database.transaction(
+            () => database.customStatement(
+              'INSERT INTO day_logs ("day", bleeding, not_period) '
+              "VALUES ('2026-12-03', ${level?.index ?? 'NULL'}, 1)",
+            ),
           ),
           throwsFailure(DatabaseFailureKind.operation),
         );

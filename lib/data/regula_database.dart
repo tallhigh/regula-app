@@ -121,7 +121,7 @@ class RegulaDatabase extends _$RegulaDatabase {
       NativeDatabase.createInBackground(
         file,
         setup: (database) => unlock(database, key),
-      ).interceptWith(FailureInterceptor());
+      ).interceptWith(DayWriteGuard()).interceptWith(FailureInterceptor());
 
   @override
   int get schemaVersion => 1;
@@ -167,6 +167,12 @@ class RegulaDatabase extends _$RegulaDatabase {
       zoneValues: {this: true},
     );
   }
+
+  /// Drift gives a batch a transaction of its own, which would not end with
+  /// [settleDayEdits].
+  @override
+  Future<void> batch(FutureOr<void> Function(Batch batch) runInBatch) =>
+      transaction(() => super.batch(runInBatch));
 
   Future<void> _settleDayEdits({bool stamp = true}) async {
     if ((await customSelect(anyTouchedDay).get()).isEmpty) return;

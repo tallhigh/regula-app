@@ -315,15 +315,17 @@ Future<void> writeEverything(RegulaDatabase diary, String word) async {
           kind: MedicationKind.medication,
         ),
       );
-  await diary
-      .into(diary.medicationLogs)
-      .insert(
-        MedicationLogsCompanion.insert(
-          day: day,
-          medicationId: medication,
-          minuteOfDay: const Value(615),
+  await diary.transaction(
+    () => diary
+        .into(diary.medicationLogs)
+        .insert(
+          MedicationLogsCompanion.insert(
+            day: day,
+            medicationId: medication,
+            minuteOfDay: const Value(615),
+          ),
         ),
-      );
+  );
   await diary.changeTrackingTopics({TrackingTopic.pcos});
   await diary.writeSetting('setting', word);
 }

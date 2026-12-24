@@ -9,6 +9,93 @@
 /// connection sees it: the file never tells that something was deleted.
 library;
 
+import 'package:drift/drift.dart';
+import 'package:regula/data/database_failure.dart';
+
+/// Refuses to write to a day outside a transaction.
+///
+/// Only the end of a transaction sets the time of the day. If the app was
+/// closed before the next one, the change would have none, and a merge could
+/// put an older record in its place. So a method that forgets the transaction
+/// fails the first time it runs, and nothing is written.
+class DayWriteGuard extends QueryInterceptor {
+  /// Deleting an entry deletes its marks.
+  static final _writesDay = RegExp(
+    r'^\s*(?:INSERT|UPDATE|DELETE|REPLACE|WITH)\b.*'
+    r'\b(?:day_logs|day_labels|medication_logs|period_days|period_entries)\b',
+    caseSensitive: false,
+    dotAll: true,
+  );
+
+  static void _check(QueryExecutor executor, String statement) {
+    if (executor is! TransactionExecutor && _writesDay.hasMatch(statement)) {
+      throw const DatabaseFailure(DatabaseFailureKind.operation);
+    }
+  }
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    _check(executor, statement);
+    return executor.runInsert(statement, args);
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    _check(executor, statement);
+    return executor.runUpdate(statement, args);
+  }
+
+  @override
+  Future<int> runDelete(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    _check(executor, statement);
+    return executor.runDelete(statement, args);
+  }
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    _check(executor, statement);
+    return executor.runCustom(statement, args);
+  }
+
+  /// `RETURNING` makes a write a query.
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    _check(executor, statement);
+    return executor.runSelect(statement, args);
+  }
+
+  @override
+  Future<void> runBatched(
+    QueryExecutor executor,
+    BatchedStatements statements,
+  ) async {
+    for (final statement in statements.statements) {
+      _check(executor, statement);
+    }
+    return executor.runBatched(statements);
+  }
+}
+
 /// The columns of `noted_days`:
 ///
 /// - `first`, `first_at`: content and time when a backup last read the diary,
@@ -53,7 +140,9 @@ const _empty = "'///'";
 String _content(String day) =>
     "ifnull((SELECT quote(bleeding) || ',' || not_period || ',' || "
     "quote(pain) || ',' || quote(mood) || ',' || quote(sleep_minutes) || ',' "
-    "|| quote(no_symptoms) || ',' || ifnull(hex(note), '-') "
+    "|| quote(no_symptoms) || ',' || "
+    // `hex(NULL)` is an empty text, the same as that of an empty note.
+    "CASE WHEN note IS NULL THEN '-' ELSE hex(note) END "
     'FROM day_logs WHERE "day" = $day), \'\') || \'/\' || '
     "ifnull((SELECT group_concat(label_id || ',' || quote(severity) || ',' || "
     "quote(duration_minutes), ';') FROM (SELECT * FROM day_labels "

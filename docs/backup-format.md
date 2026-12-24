@@ -167,7 +167,7 @@ Tablo `day_edits`: gün ve UTC saniye. Kod: `lib/data/day_edits.dart`.
 
 **Zaman yalnızca günün içeriği gerçekten değişince ilerler.** Bir regli uzatmak bütün işaretleri silip yeniden yazar, ama yalnızca eklenen günün zamanı değişir.
 
-- Geçici tetikleyiciler bir işlemin dokunduğu günleri ve ilk hallerini bellekteki bir tabloya yazar. İşlemin sonunda (`RegulaDatabase.transaction`) içerik karşılaştırılır. Dosyada bir iz kalmaz. Yazan yöntemin bir şey yapması gerekmez, yalnızca işlem içinde çalışmalıdır.
+- Geçici tetikleyiciler bir işlemin dokunduğu günleri ve ilk hallerini bellekteki bir tabloya yazar. İşlemin sonunda (`RegulaDatabase.transaction`) içerik karşılaştırılır. Dosyada bir iz kalmaz. Yazan yöntemin bir şey yapması gerekmez, yalnızca işlem içinde çalışmalıdır. Boş not ile hiç yazılmamış not ayrı içeriktir. İşlem dışında güne yazmayı `DayWriteGuard` reddeder, hiçbir şey yazılmaz. Yoksa uygulama hemen kapanınca değişiklik zamansız kalırdı.
 - Gün, son yedekten ya da açılıştan beri olan ilk haline dönerse (örneğin `Geri al`) eski zamanını da alır. Arada yedek alındıysa almaz, çünkü ara hal başka bir yerde olabilir.
 - Etiket listesindeki işlemler gün düzenlemesi değildir: özel etiketi silmek, adlandırmak, kapatmak, sıralamak ve yeni sürümün bir tetikleyiciyi belirtiye çevirmesi zamanı değiştirmez.
 - Hiç kaydı kalmayan günün satırı silinir.
@@ -198,6 +198,20 @@ Kaydı olan her gün bir satırdır, eskiden yeniye. Boş hücre "kayıt yok", `
 - `,` ya da `;` içeren hücre, ayırıcı hangisi olursa olsun tırnaklanır.
 - Uzun döngü yanıtları, konular ve kapalı etiketler CSV'de yoktur. CSV geri yüklenemez.
 - Bilinen sınır: liste ayırıcısı `;` olan Excel (Türkçe dahil) virgüllü dosyayı çift tıklayınca tek sütunda açabilir. `Veri > Metinden` ile doğru açılır.
+
+## Karar bekleyenler
+
+Aşağıdakiler bugün kodda olan davranıştır. **Hepsi insan kararı bekliyor**, karar verilmiş sayılmaz.
+
+| Konu | Bugünkü davranış |
+| --- | --- |
+| Birleştirme birimi | Gün değil, günün dört parçası. Ek iki kural: tek tarafta olan parça kalır, çelişen parçalarda yeni taraf geçerlidir |
+| Gün kaydının alanları | Gün kaydı tek parçadır. Ağrı bir taraftan, not öbür taraftan alınmaz |
+| Yeni regl işareti | Yeni olup olmadığına günün zamanıyla bakılır. İşaretin kendi zamanı yoktur |
+| Yeni telefonda ayarlar | Birleştirmede telefondaki ayar geçerlidir. Konular yalnızca telefonda hiç seçilmediyse dosyadan alınır |
+| Geri alınan değişiklik | Gün ilk haline dönerse eski zamanını alır |
+| CSV ayırıcısı | Varsayılan `,`. `;` seçilebilir |
+| Şifre | AES-256-GCM yerine XChaCha20-Poly1305 |
 
 ## Dosya adı
 
