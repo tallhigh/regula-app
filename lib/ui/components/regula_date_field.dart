@@ -4,13 +4,14 @@ import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-/// A date with its name above. Opens a date picker, which is up to [onTap].
-/// The screen reader reads both as one button.
+/// A date or a time with its name above. Opens a picker, which is up to
+/// [onTap]. The screen reader reads both as one button.
 class RegulaDateField extends StatelessWidget {
   const RegulaDateField({
     required this.label,
     required this.value,
     required this.onTap,
+    this.glyph = RegulaGlyph.calendar,
     super.key,
   });
 
@@ -20,6 +21,9 @@ class RegulaDateField extends StatelessWidget {
   final String value;
 
   final VoidCallback onTap;
+
+  /// A decoration, the label says what the field is.
+  final RegulaGlyph glyph;
 
   static const double _border = 1.5;
 
@@ -70,7 +74,7 @@ class RegulaDateField extends StatelessWidget {
                           ),
                         ),
                         RegulaIcon(
-                          RegulaGlyph.calendar,
+                          glyph,
                           semanticLabel: null,
                           size: 20,
                           color: colors.sub,

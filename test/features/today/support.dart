@@ -151,6 +151,7 @@ Future<TodayApp> pumpToday(
   bool settle = true,
   List<Override> overrides = const [],
   TodaySession Function(TestDiary diary)? makeSession,
+  TestDiary? using,
 }) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   tester.platformDispatcher.localesTestValue = [
@@ -159,7 +160,7 @@ Future<TodayApp> pumpToday(
         : tester.platformDispatcher.locale,
   ];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-  final diary = TestDiary();
+  final diary = using ?? TestDiary();
   await prepare?.call(diary);
   diary.logs.clear();
   diary.labelWrites.clear();
