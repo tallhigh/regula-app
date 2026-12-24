@@ -10,6 +10,7 @@
 library;
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:regula/data/database_failure.dart';
 
 /// Refuses to write to a day outside a transaction.
@@ -19,16 +20,26 @@ import 'package:regula/data/database_failure.dart';
 /// put an older record in its place. So a method that forgets the transaction
 /// fails the first time it runs, and nothing is written.
 class DayWriteGuard extends QueryInterceptor {
-  /// Deleting an entry deletes its marks.
+  /// A space or a comment.
+  static const _gap = r'(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)';
+
+  /// A statement that writes and names one of the tables as its target. `WITH`
+  /// can also begin a query, which has no target. Deleting an entry deletes its
+  /// marks.
   static final _writesDay = RegExp(
-    r'^\s*(?:INSERT|UPDATE|DELETE|REPLACE|WITH)\b.*'
-    r'\b(?:day_logs|day_labels|medication_logs|period_days|period_entries)\b',
+    '^$_gap*(?=(?:INSERT|UPDATE|DELETE|REPLACE|WITH)\\b)(?:.*\\b)?'
+    '(?:INTO|UPDATE(?:$_gap+OR$_gap+\\w+)?|DELETE$_gap+FROM)$_gap*'
+    '(?:["`\\[]?main["`\\]]?$_gap*\\.$_gap*)?["`\\[]?'
+    r'(?:day_logs|day_labels|medication_logs|period_days|period_entries)\b',
     caseSensitive: false,
     dotAll: true,
   );
 
+  @visibleForTesting
+  static bool writesDay(String statement) => _writesDay.hasMatch(statement);
+
   static void _check(QueryExecutor executor, String statement) {
-    if (executor is! TransactionExecutor && _writesDay.hasMatch(statement)) {
+    if (executor is! TransactionExecutor && writesDay(statement)) {
       throw const DatabaseFailure(DatabaseFailureKind.operation);
     }
   }

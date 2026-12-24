@@ -39,7 +39,7 @@ final _texts = CsvTexts(
 /// Reads RFC 4180 the way a spreadsheet does.
 List<List<String>> _parse(
   String text, [
-  CsvSeparator separator = CsvSeparator.comma,
+  CsvSeparator separator = CsvSeparator.semicolon,
 ]) {
   final rows = <List<String>>[];
   var row = <String>[];
@@ -222,7 +222,7 @@ void main() {
     }
     expect(
       await service.exportCsv(diary, _texts),
-      await service.exportCsv(diary, _texts, separator: CsvSeparator.comma),
+      await service.exportCsv(diary, _texts, separator: CsvSeparator.semicolon),
     );
   });
 

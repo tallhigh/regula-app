@@ -2,7 +2,7 @@
 
 Kod: `lib/services/backup`, `lib/domain/{backup_rules,diary_content,diary_merge}.dart`. Veritabanı yöntemleri: `RegulaDatabase.readContent` ve `changeContent`.
 
-Yedek, geri yükleme ve CSV her zaman ücretsizdir. Bu dosyalar yetkiyi içe aktarmaz. Servis yalnızca bayt alır ve bayt verir. Dosya yazmaz, dosya seçmez, paylaşım açmaz.
+Yedek, geri yükleme ve CSV her zaman ücretsizdir. Bu dosyalar yetkiyi içe aktarmaz. Servis yalnızca bayt alır ve bayt verir. Dosya yazmaz, dosya seçmez, paylaşım açmaz. Ekranlar ve dosya geçidi: `docs/backup-screens.md`.
 
 ## Dosya düzeni, sürüm 1
 
@@ -29,7 +29,7 @@ Sayılar işaretsizdir ve büyük uçludur (big endian).
 
 ## AES-256-GCM neden kullanılmadı
 
-Görev AES-256-GCM ister. libsodium onu yalnızca donanım desteği olan işlemcide verir. Desteksiz telefonda yedek açılamazdı ve iki platform arasında taşıma güvenceye bağlanamazdı. Başka bir kripto paketi eklemek ya da şifreyi elle yazmak kural dışıdır. XChaCha20-Poly1305 her işlemcide çalışır, kasa da onu kullanır. 24 baytlık nonce rastgele seçilebilir. **Bu sapma insan onayı bekliyor.**
+Görev AES-256-GCM ister. libsodium onu yalnızca donanım desteği olan işlemcide verir. Desteksiz telefonda yedek açılamazdı ve iki platform arasında taşıma güvenceye bağlanamazdı. Başka bir kripto paketi eklemek ya da şifreyi elle yazmak kural dışıdır. XChaCha20-Poly1305 her işlemcide çalışır, kasa da onu kullanır. 24 baytlık nonce rastgele seçilebilir. **Karar:** onaylandı.
 
 ## Argon2id
 
@@ -124,9 +124,9 @@ Ayrılamayan durumlar:
 
 **Birleştir**
 
-**Karar (insan onayı bekliyor):** görevdeki "aynı gün iki yerde varsa en son düzenlenen kalır" kuralı günün parçalarına uygulanır. Gün bütün olarak alınsaydı, yalnızca regl işareti taşıyan yeni bir gün eski yedekteki notu ve ağrıyı silerdi.
+**Karar:** görevdeki "aynı gün iki yerde varsa en son düzenlenen kalır" kuralı günün parçalarına uygulanır. Gün bütün olarak alınsaydı, yeni telefonda yalnızca ruh hali girilen bir gün eski yedekteki notu ve ağrıyı silerdi.
 
-Günün dört parçası vardır: gün kaydı (kanama, "regl değil", ağrı, duygu, uyku, "belirti yok", not), etiketler, ilaçlar, elle girilen regl işareti.
+Günün parçaları: kanama ile "regl değil" (birlikte tek değer), ağrı, duygu, uyku, "belirti yok", not, etiketler, ilaçlar, elle girilen regl işareti. `0` ve boş metin doludur, `null` boştur.
 
 - Parça iki tarafta da varsa, günü daha yeni düzenleyen tarafın parçası bütünüyle kalır.
 - Parça tek tarafta varsa o kalır.
@@ -138,7 +138,7 @@ Birbiriyle çelişen iki parçada yeni taraf geçerlidir:
 | --- | --- | --- |
 | "Belirti yok" | Belirti etiketi | Etiket alınmaz, tetikleyiciler alınır |
 | Belirti etiketi | "Belirti yok" | Seçim alınmaz, günün öbür değerleri alınır |
-| Elle regl işareti, gün kaydı yok | Kanama `Yok` ya da "regl değil" | Yalnızca o değer alınmaz, regl görünür kalır |
+| Elle regl işareti, kanama yazılmamış | Kanama `Yok` ya da "regl değil" | Yalnızca o değer alınmaz, regl görünür kalır |
 | Kanama `Yok` ya da "regl değil" | Elle regl işareti | İşaret saklanır ama gizli kalır, günlükteki kural gibi |
 
 Zaman eşitse belirti etiketi "belirti yok"a üstün gelir, işaret ise gizli kalır.
@@ -157,8 +157,10 @@ Günün dışındakiler:
 
 Bilinen sınırlar:
 
-- **Silinen parça geri gelir.** Silme izi tutulmaz. Telefonda silinen gün ya da parça, kısaltılan reglin günü ya da silinen özel etiket, onu içeren eski yedekle birleştirilince geri gelir.
+- **Silinen parça geri gelir.** Silme izi tutulmaz. Telefonda silinen gün, parça ya da tek bir değer (ağrı, not), kısaltılan reglin günü ya da silinen özel etiket, onu içeren eski yedekle birleştirilince geri gelir.
 - **Saati ileride olan telefon kazanır.** Saati yanlışlıkla ileri alınmış telefonda yazılan eski kayıt, sonradan başka telefonda yazılan kaydın yerine geçer. Aynı telefonda yapılan her değişiklik ise saat geri alınsa da öncekinden yenidir.
+- **Regl işaretinin kendi zamanı yoktur.** Yeni olup olmadığına günün zamanıyla bakılır. Öteki telefonda aynı güne sonradan yazılan ilgisiz bir etiket, işaretli günde yapılmış `Yok` düzeltmesini düşürebilir.
+- **Geri alınan değişiklik eski zamanını alır.** Gün ilk haline dönünce zamanı da döner (aşağıda).
 - Ücretsiz plandaki özel etiket sınırı geri yüklemeyi engellemez.
 
 ### Düzenleme zamanı
@@ -177,7 +179,7 @@ Tablo `day_edits`: gün ve UTC saniye. Kod: `lib/data/day_edits.dart`.
 
 ## CSV
 
-UTF-8, BOM ile başlar. RFC 4180: çift tırnak, satır sonu CRLF. Ayırıcı `CsvSeparator` ile seçilir, varsayılanı virgüldür (**`;` kararı insan onayı bekliyor**). Şifresizdir, ekran bunu önceden söylemelidir. Yalnızca açık günlüğü içerir.
+UTF-8, BOM ile başlar. RFC 4180: çift tırnak, satır sonu CRLF. Ayırıcı `;` (**karar**). `CsvSeparator` virgülü de bilir, ekran onu sunmaz. Şifresizdir, ekran bunu önceden söylemelidir. Yalnızca açık günlüğü içerir.
 
 Kaydı olan her gün bir satırdır, eskiden yeniye. Boş hücre "kayıt yok", `0` sıfırdır. Başlıkları ve düzey adlarını çağıran verir (`CsvTexts`), servis metin içermez.
 
@@ -197,21 +199,19 @@ Kaydı olan her gün bir satırdır, eskiden yeniye. Boş hücre "kayıt yok", `
 - `=`, `+`, `-`, `@`, bunların tam genişlikli biçimleri (`＝＋－＠`), sekme ya da satır sonu ile başlayan hücrenin başına `'` konur. Baştaki boşluklar sayılmaz. Yoksa tablo programı onu formül olarak çalıştırabilir.
 - `,` ya da `;` içeren hücre, ayırıcı hangisi olursa olsun tırnaklanır.
 - Uzun döngü yanıtları, konular ve kapalı etiketler CSV'de yoktur. CSV geri yüklenemez.
-- Bilinen sınır: liste ayırıcısı `;` olan Excel (Türkçe dahil) virgüllü dosyayı çift tıklayınca tek sütunda açabilir. `Veri > Metinden` ile doğru açılır.
+- Bilinen sınır: liste ayırıcısı `,` olan Excel (İngilizce) dosyayı çift tıklayınca tek sütunda açabilir. `Veri > Metinden` ile doğru açılır.
 
-## Karar bekleyenler
+## Kararlar
 
-Aşağıdakiler bugün kodda olan davranıştır. **Hepsi insan kararı bekliyor**, karar verilmiş sayılmaz.
+İnsan onayladı:
 
-| Konu | Bugünkü davranış |
-| --- | --- |
-| Birleştirme birimi | Gün değil, günün dört parçası. Ek iki kural: tek tarafta olan parça kalır, çelişen parçalarda yeni taraf geçerlidir |
-| Gün kaydının alanları | Gün kaydı tek parçadır. Ağrı bir taraftan, not öbür taraftan alınmaz |
-| Yeni regl işareti | Yeni olup olmadığına günün zamanıyla bakılır. İşaretin kendi zamanı yoktur |
-| Yeni telefonda ayarlar | Birleştirmede telefondaki ayar geçerlidir. Konular yalnızca telefonda hiç seçilmediyse dosyadan alınır |
-| Geri alınan değişiklik | Gün ilk haline dönerse eski zamanını alır |
-| CSV ayırıcısı | Varsayılan `,`. `;` seçilebilir |
-| Şifre | AES-256-GCM yerine XChaCha20-Poly1305 |
+- Şifre AES-256-GCM yerine XChaCha20-Poly1305.
+- Birleştirme parça parçadır. Çelişen parçalardaki iki kural yukarıdadır.
+- Silinen gün ya da parça eski yedekle geri gelir. Zamanı olmayan her şeyde telefon geçerlidir.
+- İmzası bozuk dosya "bu uygulamanın dosyası değil", boy alanı büyüyen dosya "kesik" görünür.
+- Dosya sınırı 32 MiB.
+- CSV ayırıcısı `;`.
+- `hasEntries()` hayır derse ekran sormadan "yerine koy" kullanır.
 
 ## Dosya adı
 

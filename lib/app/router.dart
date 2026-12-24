@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:regula/app/fresh_screens.dart';
 import 'package:regula/app/main_shell.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/app/routes.dart';
@@ -56,12 +57,15 @@ final _openingProvider = Provider<(Object?, bool)>(
   ),
 );
 
-/// The navigator above the tabs, a new one for every opening and every lock.
+/// The navigator above the tabs, a new one for every opening, every lock and
+/// after a restore.
 ///
 /// Everything with a [GlobalKey] depends on it, also the tabs. With an old key
 /// Flutter would move the old screens into the new tree.
 final _rootKeyProvider = Provider<GlobalKey<NavigatorState>>((ref) {
-  ref.watch(_openingProvider);
+  ref
+    ..watch(_openingProvider)
+    ..watch(freshScreensProvider);
   return GlobalKey<NavigatorState>();
 });
 

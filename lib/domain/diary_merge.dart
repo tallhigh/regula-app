@@ -12,9 +12,9 @@ import 'package:regula/domain/records.dart';
 /// Puts a backup [file] and the diary on the [phone] together. The rules are
 /// explained in `docs/backup-format.md`.
 ///
-/// - A day has four parts: the day log, the labels, the medications and the mark
-///   of a period entered by hand. A part that both sides have comes from the
-///   side that changed the day last. A part that one side has stays.
+/// - A day has parts: each value of the day log, the labels, the medications and
+///   the mark of a period entered by hand. A part that both sides have comes
+///   from the side that changed the day last. A part that one side has stays.
 /// - Periods are worked out anew from the days. Notes of both sides stay.
 /// - What has no time of its own (settings, open and closed labels, answers
 ///   about long cycles) stays as it is on the phone.
@@ -149,7 +149,8 @@ Map<Day, _DayRecord> _days(
   return days;
 }
 
-/// The day with the parts of both sides, see [mergeDiaries].
+/// The day with the parts of both sides, see [mergeDiaries]. Zero is a value,
+/// null is none.
 ///
 /// Two pairs contradict each other, and the side that changed the day last
 /// decides between them:
@@ -174,12 +175,44 @@ _DayRecord _joined(
   T pick<T>(T newer, T older, String Function(T) text) =>
       tie && text(older).compareTo(text(newer)) > 0 ? older : newer;
 
-  final joined = _DayRecord(newer.day, newer.editedAt)
+  T? value<T extends Object>(T? Function(DayLog log) of) {
+    final (a, b) = (
+      newer.log == null ? null : of(newer.log!),
+      older.log == null ? null : of(older.log!),
+    );
+    return a == null || b == null ? a ?? b : pick<T>(a, b, (v) => '$v');
+  }
+
+  /// The level and [DayLog.notPeriod] are one value.
+  (int, bool)? bleeding(DayLog log) => switch (log.bleeding) {
+    null => null,
+    final level => (level.index, log.notPeriod),
+  };
+  final hidesNewerMark =
+      newer.marked &&
+      !tie &&
+      newer.log?.bleeding == null &&
+      older.log?.periodLevel == Bleeding.none;
+  final (level, notPeriod) = switch (value(bleeding)) {
+    null => (null, false),
+    (_, true) when hidesNewerMark => (older.log!.bleeding, false),
+    _ when hidesNewerMark => (null, false),
+    (final index, final notPeriod) => (Bleeding.values[index], notPeriod),
+  };
+  final log = DayLog(
+    day: newer.day,
+    bleeding: level,
+    notPeriod: notPeriod,
+    pain: value((log) => log.pain),
+    mood: value((log) => log.mood),
+    sleepMinutes: value((log) => log.sleepMinutes),
+    noSymptoms: value((log) => log.noSymptoms),
+    note: value((log) => log.note),
+  );
+
+  return _DayRecord(newer.day, newer.editedAt)
     ..marked = newer.marked || older.marked
-    ..log = newer.log == null || older.log == null
-        ? newer.log ??
-              (newer.marked && !tie ? _asPeriodDay(older.log) : older.log)
-        : pick<DayLog>(newer.log!, older.log!, _logText)
+    ..log = log.isEmpty ? null : log
     ..labels.addAll(
       newer.labels.isNotEmpty && older.labels.isNotEmpty
           ? pick<List<DayLabel>>(
@@ -205,33 +238,9 @@ _DayRecord _joined(
             )
           : [...newer.medicationLogs, ...older.medicationLogs],
     );
-  return joined;
-}
-
-/// Without "none" and [DayLog.notPeriod], which would hide a mark.
-DayLog? _asPeriodDay(DayLog? log) {
-  if (log == null || log.periodLevel != Bleeding.none) return log;
-  final cleared = log.notPeriod
-      ? log.copyWith(notPeriod: false)
-      : log.copyWith(bleeding: () => null);
-  return cleared.isEmpty ? null : cleared;
 }
 
 // The parts of a day as text without ids.
-
-/// A log with nothing but "no symptoms" loses to any other, and otherwise that
-/// value comes last. A merge can take it away again, and the next one has to
-/// decide the same.
-String _logText(DayLog log) => jsonEncode([
-  if (log.copyWith(noSymptoms: () => null).isEmpty) 0 else 1,
-  log.bleeding?.index,
-  log.notPeriod,
-  log.pain,
-  log.mood,
-  log.sleepMinutes,
-  log.note,
-  log.noSymptoms,
-]);
 
 String _labelText(List<DayLabel> records, Map<int, Label> labels) => ([
   for (final record in records)

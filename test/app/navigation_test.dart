@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/app/routes.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/features/backup/backup_screen.dart';
+import 'package:regula/features/backup/csv_export_screen.dart';
+import 'package:regula/features/backup/restore_screen.dart';
 import 'package:regula/features/calendar/calendar_screen.dart';
 import 'package:regula/features/guides/article_screen.dart';
 import 'package:regula/features/guides/guides_screen.dart';
@@ -61,7 +64,10 @@ final _anyScreen = find.byWidgetPredicate(
       widget is PlaceholderScreen ||
       widget is TodayScreen ||
       widget is LogScreen ||
-      widget is PatternsScreen,
+      widget is PatternsScreen ||
+      widget is BackupScreen ||
+      widget is RestoreScreen ||
+      widget is CsvExportScreen,
   skipOffstage: false,
 );
 

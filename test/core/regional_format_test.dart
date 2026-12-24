@@ -27,7 +27,13 @@ void main() {
     expect(arabic.weekdayDayMonth(2026, 12, 22), 'الثلاثاء، ٢٢ ديسمبر');
     expect(format('he', 'IL').dayMonthLong(11, 24), '24 בנובמבר');
 
+    expect(turkish.dateLong(2026, 12, 6), '6 Aralık 2026');
+    expect(english.dateLong(2026, 12, 6), 'December 6, 2026');
+
     // Both sides of a new year, and the leap day.
+    expect(turkish.dateLong(2026, 12, 31), '31 Aralık 2026');
+    expect(turkish.dateLong(2027, 1, 1), '1 Ocak 2027');
+    expect(turkish.dateLong(2028, 2, 29), '29 Şubat 2028');
     expect(turkish.weekdayDayMonth(2026, 12, 31), '31 Aralık Perşembe');
     expect(turkish.weekdayDayMonth(2027, 1, 1), '1 Ocak Cuma');
     expect(turkish.dayMonthLong(2, 29), '29 Şubat');
