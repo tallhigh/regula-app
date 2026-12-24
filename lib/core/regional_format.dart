@@ -40,6 +40,10 @@ class RegionalFormat {
   String weekdayDayMonth(int year, int month, int day) =>
       DateFormat.MMMMEEEEd(intlLocale).format(DateTime.utc(year, month, day));
 
+  /// For example `Monday, March 9, 2026`.
+  String weekdayDate(int year, int month, int day) =>
+      DateFormat.yMMMMEEEEd(intlLocale).format(DateTime.utc(year, month, day));
+
   /// For example `March 2026`.
   String monthYear(int year, int month) =>
       DateFormat.yMMMM(intlLocale).format(DateTime.utc(year, month));

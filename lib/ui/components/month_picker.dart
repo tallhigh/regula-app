@@ -10,7 +10,30 @@ import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
-/// One month on a card, to pick the day on which a period started.
+/// The short names of the days of the week, [firstWeekday] first.
+List<String> weekdayLabels(AppLocalizations l10n, int firstWeekday) {
+  final names = [
+    l10n.weekdayMonday,
+    l10n.weekdayTuesday,
+    l10n.weekdayWednesday,
+    l10n.weekdayThursday,
+    l10n.weekdayFriday,
+    l10n.weekdaySaturday,
+    l10n.weekdaySunday,
+  ];
+  return [for (var i = 0; i < 7; i++) names[(firstWeekday - 1 + i) % 7]];
+}
+
+/// The empty places before the first day of a month.
+int emptyDaysBefore(Day first, int firstWeekday) =>
+    (DateTime.utc(first.year, first.month).weekday - firstWeekday) % 7;
+
+/// The room beside seven columns of days on [width]. Touch targets come before
+/// the empty edge, which is [edge] where there is room for it.
+double weekEdge(double width, double edge) =>
+    math.max(0, math.min(edge, (width - 7 * RegulaSpace.touchTarget) / 2));
+
+/// One month on a card, to pick the first or last day of a period.
 ///
 /// The picked day is red, so this is only for days of bleeding.
 class PeriodDayPicker extends StatelessWidget {
@@ -22,6 +45,7 @@ class PeriodDayPicker extends StatelessWidget {
     required this.format,
     required this.onMonthChanged,
     required this.onSelected,
+    this.firstDay,
     super.key,
   });
 
@@ -32,6 +56,9 @@ class PeriodDayPicker extends StatelessWidget {
   final Day month;
 
   final Day? selected;
+
+  /// Earlier days and months cannot be chosen. Null for no limit.
+  final Day? firstDay;
 
   /// Later days and months cannot be chosen.
   final Day lastDay;
@@ -45,16 +72,6 @@ class PeriodDayPicker extends StatelessWidget {
 
   static const double _rowGap = 2;
 
-  static List<String> _weekdays(AppLocalizations l10n) => [
-    l10n.weekdayMonday,
-    l10n.weekdayTuesday,
-    l10n.weekdayWednesday,
-    l10n.weekdayThursday,
-    l10n.weekdayFriday,
-    l10n.weekdaySaturday,
-    l10n.weekdaySunday,
-  ];
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -66,9 +83,8 @@ class PeriodDayPicker extends StatelessWidget {
     final length = nextFirst.difference(first);
 
     final firstWeekday = format.firstDayOfWeek;
-    final empty =
-        (DateTime.utc(first.year, first.month).weekday - firstWeekday) % 7;
-    final names = _weekdays(l10n);
+    final empty = emptyDaysBefore(first, firstWeekday);
+    final firstDay = this.firstDay;
 
     Widget row(List<Widget> cells) =>
         Row(children: [for (final cell in cells) Expanded(child: cell)]);
@@ -84,14 +100,7 @@ class PeriodDayPicker extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: RegulaSpace.card),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Seven touch targets come before the empty edge.
-              final edge = math.max(
-                0.0,
-                math.min(
-                  RegulaSpace.card,
-                  (constraints.maxWidth - 7 * RegulaSpace.touchTarget) / 2,
-                ),
-              );
+              final edge = weekEdge(constraints.maxWidth, RegulaSpace.card);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -108,8 +117,11 @@ class PeriodDayPicker extends StatelessWidget {
                           glyph: RegulaGlyph.back,
                           semanticLabel: l10n.previousMonth,
                           onCard: true,
-                          onPressed: () =>
-                              onMonthChanged(Day(before.year, before.month, 1)),
+                          onPressed: firstDay != null && before < firstDay
+                              ? null
+                              : () => onMonthChanged(
+                                  Day(before.year, before.month, 1),
+                                ),
                         ),
                         Expanded(
                           child: Semantics(
@@ -140,11 +152,11 @@ class PeriodDayPicker extends StatelessWidget {
                     // Each day says its whole date.
                     child: ExcludeSemantics(
                       child: row([
-                        for (var i = 0; i < 7; i++)
+                        for (final name in weekdayLabels(l10n, firstWeekday))
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              names[(firstWeekday - 1 + i) % 7],
+                              name,
                               style: RegulaText.label.copyWith(
                                 color: colors.sub,
                               ),
@@ -180,7 +192,7 @@ class PeriodDayPicker extends StatelessWidget {
   Widget _day(BuildContext context, Day day) {
     final colors = context.colors;
     final picked = day == selected;
-    final open = day <= lastDay;
+    final open = day <= lastDay && (firstDay == null || day >= firstDay!);
     return Semantics(
       container: true,
       button: true,
