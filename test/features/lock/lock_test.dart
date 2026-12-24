@@ -352,11 +352,11 @@ void main() {
       List<String> tries,
     ) async {
       final seen = <List<String>>[];
-      void note() => seen.add(textsOn(app.tester));
+      void note() => seen.add(settingsTexts(app.tester));
       await app.openSettings();
       await app.until(
-        () => find.text(tr.settingOff).evaluate().isNotEmpty,
-        'the row says off',
+        () => find.text(tr.pinChange).evaluate().isNotEmpty,
+        'the settings',
       );
       note();
       await app.press(tr.screenOtherPin);
@@ -382,8 +382,8 @@ void main() {
       }
       await app.next(tr.done);
       await app.until(
-        () => find.text(tr.settingOn).evaluate().isNotEmpty,
-        'the row says on',
+        () => find.text(tr.screenOtherPin).evaluate().isNotEmpty,
+        'the settings again',
       );
       note();
       return seen;
@@ -408,7 +408,7 @@ void main() {
       felt.clear();
       final first = await app.io(() => dump(app.diary));
 
-      // The second diary. The row says off, although there are two PINs.
+      // The second diary.
       await app.lockNow();
       await app.unlock(otherPin);
       final files = {

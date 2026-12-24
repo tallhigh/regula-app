@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/label_catalog.dart';
@@ -314,22 +313,34 @@ void main() {
       if (fileLost) {
         File('${phone.root.path}/settings/onboarding').deleteSync();
       }
-      final seen = <List<String>>[];
-      for (final digits in [ownPin, otherPin]) {
+      final seen = <List<Object>>[];
+      for (final (digits, content) in [
+        // What Today shows once the diary has been read. Before that it is
+        // blank in both, and how long that takes depends on the machine.
+        (ownPin, tr.todayCycleDay),
+        (otherPin, tr.todayEmptyTitle),
+      ]) {
         app = await app.restart();
         await app.expectScreen(LockScreen);
         final session = app.container.read(sessionControllerProvider.notifier);
         await app.io(() => session.unlockWithPin(pin(digits)));
         await app.settle();
         await app.expectScreen(TodayScreen);
+        // A lost file is written again meanwhile.
+        await app.expectStored('done');
+        await app.until(
+          () => find.text(content).evaluate().isNotEmpty,
+          'the content of Today',
+        );
         seen.add([
           app.path,
           stored(),
-          for (final text in tester.widgetList<Text>(find.byType(Text)))
-            '${text.data}',
+          find.byType(WelcomeScreen).evaluate().length,
+          find.byType(TodayScreen).evaluate().length,
         ]);
       }
-      expect(seen.first, seen.last);
+      expect(seen.first, ['/', 'done', 0, 1]);
+      expect(seen.last, seen.first);
     }
   });
 

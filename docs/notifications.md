@@ -27,7 +27,7 @@ Ayar ekranı `remindersProvider` okur: `on`, `time`, `access`.
 - `loggedToday`: açık günlükte bugün kayıt var mı. Ekran bunu günlükten okur, servis günlüğe erişmez.
 - `on` açıkken `access` `granted` değilse hatırlatma görünmez. Ekran bunu göstermelidir. `access` açılışta ve her öne gelişte yeniden okunur.
 - **RG-17:** kayıt ekranı, bugüne yapılan her kayıttan sonra `noteLoggedToday()` çağırır. Ekran açıldığında açık günlükte bugün kayıt varsa da çağırır, çünkü bilgi süreçle birlikte kaybolabilir. Bugün ekranı da öyle yapar.
-- **RG-23:** sistem ayarlarını açan köprü yoktur. `deniedForGood` ve `switchedOff` için yönlendirme istenirse eklenmelidir.
+- **RG-23:** sistem ayarlarını açan köprü yoktur. `deniedForGood` ve `switchedOff` için yönlendirme istenirse eklenmelidir. Ayarlar şimdilik telefonun ayarlarını sözle gösterir.
 - İlk açılışta izin istenmez. İzni yalnızca `enableDailyReminder` ister.
 - iOS'ta ret ile ayarlardan kapatma ayırt edilemez, ikisi de `refused` olur. Apple soruyu bir kez sorar.
 - Android 13 ve üstünde sistemin yeniden soracağı ancak sorulunca anlaşılır. Kullanıcı ilk soruyu yanıtlamadan kapatırsa da `deniedForGood` dönebilir, sonraki deneme yine sorabilir.

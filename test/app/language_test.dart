@@ -6,6 +6,9 @@ import 'package:regula/app/app.dart';
 import 'package:regula/app/language.dart';
 import 'package:regula/core/app_locales.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
+import 'package:regula/services/device_settings.dart';
+
+import '../support/device_settings.dart';
 
 class _FakeStore implements LanguageStore {
   _FakeStore(this.tag);
@@ -33,6 +36,7 @@ void main() {
   ]) async {
     final container = ProviderContainer(
       overrides: [
+        deviceSettingsProvider.overrideWithValue(MemoryDeviceSettings()),
         if (store != null) languageStoreProvider.overrideWithValue(store),
       ],
     );

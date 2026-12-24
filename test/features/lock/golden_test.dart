@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/features/lock/broken_change.dart';
 import 'package:regula/features/lock/lock_screen.dart';
+import 'package:regula/features/settings/settings_screen.dart';
+import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/ui/components/list_group.dart';
 
@@ -18,10 +20,24 @@ void main() {
   final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
   const tr = Locale('tr', 'TR');
 
-  Future<void> openRow(WidgetTester tester, int row) async {
-    await tester.tap(find.byType(RegulaListRow).at(row));
+  Future<void> openRow(
+    WidgetTester tester,
+    List<String> Function(AppLocalizations l10n) titles,
+  ) async {
+    final shown = titles(
+      AppLocalizations.of(tester.element(find.byType(SettingsScreen))),
+    );
+    final row = find.byWidgetPredicate(
+      (widget) => widget is RegulaListRow && shown.contains(widget.title),
+    );
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
     await tester.pumpAndSettle();
   }
+
+  List<String> firstPin(AppLocalizations l10n) => [l10n.pinSet, l10n.pinChange];
+  List<String> otherPin(AppLocalizations l10n) => [l10n.screenOtherPin];
 
   Future<void> confirm(WidgetTester tester, String digits) async {
     // The digits of Arabic look different, their order is the same.
@@ -60,7 +76,7 @@ void main() {
     },
     'decoy': (tester) async {
       await pumpScripted(tester, ScriptedSession(open: true));
-      await openRow(tester, 1);
+      await openRow(tester, otherPin);
     },
     'decoy_needs_pin': (tester) async {
       await pumpScripted(
@@ -69,7 +85,7 @@ void main() {
           ..pinSet = false
           ..biometrics = BiometricState.available,
       );
-      await openRow(tester, 1);
+      await openRow(tester, otherPin);
     },
     'first_pin': (tester) async {
       await pumpScripted(
@@ -78,11 +94,11 @@ void main() {
           ..pinSet = false
           ..biometrics = BiometricState.available,
       );
-      await openRow(tester, 0);
+      await openRow(tester, firstPin);
     },
     'change_pin': (tester) async {
       await pumpScripted(tester, ScriptedSession(open: true));
-      await openRow(tester, 0);
+      await openRow(tester, firstPin);
     },
   };
 
@@ -122,7 +138,7 @@ void main() {
       final session = ScriptedSession(open: true)
         ..change = const ChangeNotAccepted(Duration.zero);
       await pumpScripted(tester, session);
-      await openRow(tester, 1);
+      await openRow(tester, otherPin);
       await tester.tap(find.text('Sahte PIN belirle'));
       await tester.pumpAndSettle();
       await confirm(tester, '1234');

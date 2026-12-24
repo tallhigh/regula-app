@@ -144,7 +144,7 @@ Future<TestApp> pumpNavigation(
     ],
   );
   addTearDown(container.dispose);
-  // As in `main.dart`.
+  // As in `start.dart`.
   takeSystemNavigation(container);
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const RegulaApp()),

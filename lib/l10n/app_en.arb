@@ -2301,5 +2301,260 @@
   "logTimeNone": "Leave out the time",
   "@logTimeNone": {
     "description": "The time a medication was taken stays not recorded."
+  },
+  "settingsPlanFree": "Free plan",
+  "@settingsPlanFree": {
+    "description": "Name of the plan on top of the settings"
+  },
+  "settingsPlanFreeDetail": "See what comes with Plus and Pro",
+  "@settingsPlanFreeDetail": {
+    "description": "Below the name of the free plan, opens the plans"
+  },
+  "settingsPlanPlus": "Plus plan",
+  "@settingsPlanPlus": {
+    "description": "Name of the plan on top of the settings"
+  },
+  "settingsPlanPlusDetail": "See what comes with Pro",
+  "@settingsPlanPlusDetail": {
+    "description": "Below the name of the Plus plan, opens the plans"
+  },
+  "settingsPlanPro": "Pro plan",
+  "@settingsPlanPro": {
+    "description": "Name of the plan on top of the settings"
+  },
+  "settingsPlanProDetail": "See what is in your plan",
+  "@settingsPlanProDetail": {
+    "description": "Below the name of the Pro plan, opens the plans"
+  },
+  "settingsManagePlan": "Manage subscription",
+  "@settingsManagePlan": {
+    "description": "Row that opens the subscriptions in the store"
+  },
+  "settingsManagePlanClosed": "Cannot be opened from here in this version. You can manage it in the store app on your phone.",
+  "@settingsManagePlanClosed": {
+    "description": "Below the row when the store cannot be opened"
+  },
+  "settingsManagePlanFailed": "The store could not be opened. Try again.",
+  "@settingsManagePlanFailed": {
+    "description": "Message after the store did not open"
+  },
+  "settingsTracking": "Tracking",
+  "@settingsTracking": {
+    "description": "Heading in the settings"
+  },
+  "settingsLabelCount": "{count, plural, one{{count} label} other{{count} labels}}",
+  "@settingsLabelCount": {
+    "description": "How many labels are shown on the record screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsTopicsNone": "None chosen",
+  "@settingsTopicsNone": {
+    "description": "No topic is tracked"
+  },
+  "settingsTopicsJoin": "{before}, {next}",
+  "@settingsTopicsJoin": {
+    "description": "Joins two names of a list",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTopicsNote": "Removing a topic does not hide its labels or delete your records.",
+  "@settingsTopicsNote": {
+    "description": "Below the list of topics"
+  },
+  "settingsData": "Data",
+  "@settingsData": {
+    "description": "Heading in the settings"
+  },
+  "settingsPrivacyDetail": "Lock, decoy PIN, backup",
+  "@settingsPrivacyDetail": {
+    "description": "What is behind the privacy row"
+  },
+  "settingsNotifications": "Notifications",
+  "@settingsNotifications": {
+    "description": "Heading in the settings"
+  },
+  "settingsReminderDetail": "The screen only says \"Your diary is ready\"",
+  "@settingsReminderDetail": {
+    "description": "Below the switch of the daily reminder. Quotes notificationDailyBody."
+  },
+  "settingsReminderTime": "Reminder time",
+  "@settingsReminderTime": {
+    "description": "Row and screen for the time of the daily reminder"
+  },
+  "settingsReminderDenied": "Notifications were not allowed. The reminder was not turned on.",
+  "@settingsReminderDenied": {
+    "description": "After the user refused the permission"
+  },
+  "settingsReminderBlocked": "Notifications of this app are off. You can turn them on in the settings of your phone.",
+  "@settingsReminderBlocked": {
+    "description": "The reminder cannot be shown"
+  },
+  "settingsReminderFailed": "The reminder could not be changed. Try again.",
+  "@settingsReminderFailed": {
+    "description": "Storing or planning the reminder failed"
+  },
+  "settingsDisplay": "Display",
+  "@settingsDisplay": {
+    "description": "Heading in the settings: language, appearance, first day of the week"
+  },
+  "settingsDeviceLanguage": "Device language ({language})",
+  "@settingsDeviceLanguage": {
+    "description": "The app follows the language of the phone",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "appearanceSystem": "System",
+  "@appearanceSystem": {
+    "description": "The app follows the light or dark mode of the phone"
+  },
+  "appearanceLight": "Light",
+  "@appearanceLight": {
+    "description": "Light mode"
+  },
+  "appearanceDark": "Dark",
+  "@appearanceDark": {
+    "description": "Dark mode"
+  },
+  "weekStartRegion": "By region ({day})",
+  "@weekStartRegion": {
+    "description": "The first day of the week follows the region of the phone",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAbout": "About",
+  "@settingsAbout": {
+    "description": "Heading in the settings"
+  },
+  "settingsReportDetail": "You see the report before you send it",
+  "@settingsReportDetail": {
+    "description": "Below the row that reports a problem"
+  },
+  "settingsLicenses": "Open source licenses",
+  "@settingsLicenses": {
+    "description": "Row that opens the licenses"
+  },
+  "settingsVersion": "Version",
+  "@settingsVersion": {
+    "description": "Row with the version of the app"
+  },
+  "settingsDisclaimer": "Regula is not a method of birth control and does not replace medical diagnosis or treatment.",
+  "@settingsDisclaimer": {
+    "description": "At the end of the settings"
+  },
+  "sourcesHeading": "Sources",
+  "@sourcesHeading": {
+    "description": "Heading"
+  },
+  "disclaimerHeading": "Medical notice",
+  "@disclaimerHeading": {
+    "description": "Heading"
+  },
+  "draftTitle": "Draft",
+  "@draftTitle": {
+    "description": "Marks a text that is not approved. Never shown in a release."
+  },
+  "sourcesDraft": "The list of sources comes here after a physician has approved it.",
+  "@sourcesDraft": {
+    "description": "DRAFT, never shown in a release"
+  },
+  "disclaimerDraft": "The full medical notice comes here after a physician has approved it.",
+  "@disclaimerDraft": {
+    "description": "DRAFT, never shown in a release"
+  },
+  "privacyPolicyDraft": "The privacy policy comes here after legal approval.",
+  "@privacyPolicyDraft": {
+    "description": "DRAFT, never shown in a release"
+  },
+  "textNotReady": "This text is not ready yet.",
+  "@textNotReady": {
+    "description": "In place of a text that is not approved"
+  },
+  "reportProblemIntro": "Only this text goes into the email. Your records, notes and labels are not in it.",
+  "@reportProblemIntro": {
+    "description": "Above the text of the report"
+  },
+  "reportProblemText": "Text of the report",
+  "@reportProblemText": {
+    "description": "Heading above the text of the report"
+  },
+  "reportProblemOpen": "Open the email app",
+  "@reportProblemOpen": {
+    "description": "Button"
+  },
+  "reportProblemClosed": "The email app cannot be opened from here in this version.",
+  "@reportProblemClosed": {
+    "description": "Below the button when it is off"
+  },
+  "reportProblemFailed": "The email app could not be opened. Try again.",
+  "@reportProblemFailed": {
+    "description": "Message"
+  },
+  "reportSubject": "Regula problem report",
+  "@reportSubject": {
+    "description": "Subject of the email"
+  },
+  "reportVersion": "Version: {version}",
+  "@reportVersion": {
+    "description": "Line of the report",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "reportBuild": "Build: {build}",
+  "@reportBuild": {
+    "description": "Line of the report",
+    "placeholders": {
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "reportPlatform": "Platform: {platform}",
+  "@reportPlatform": {
+    "description": "Line of the report, iOS or Android",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "reportModel": "Device model: {model}",
+  "@reportModel": {
+    "description": "Line of the report",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "reportModelUnknown": "Device model: unknown",
+  "@reportModelUnknown": {
+    "description": "Line of the report"
+  },
+  "reportTrace": "Error trace:",
+  "@reportTrace": {
+    "description": "Line of the report, places in the code follow"
+  },
+  "reportTraceNone": "Error trace: none",
+  "@reportTraceNone": {
+    "description": "Line of the report"
   }
 }

@@ -28,7 +28,7 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 - Aralığın son günü geçince çizgili alan kalır, ekran okuyucu artık `beklenen aralıkta` demez.
 - Tahminler kapalıyken aralık da açıklaması da yoktur.
 - Bugünden sonraki günler açılmaz. Telefonun saati geri alınmışsa oradaki kayıtlar yine çizilir: liste, kaydı olan en son aya kadar iner. Bu günü `readLastRecordedDay` verir.
-- Haftanın ilk günü telefonun bölgesinden gelir (`RegionalFormat.firstDayOfWeek`). Bunun için bir ayar henüz yoktur.
+- Haftanın ilk günü telefonun bölgesinden gelir (`RegionalFormat.firstDayOfWeek`). Ayarlar'da seçilen gün önce gelir.
 
 ## Regl yazma kuralları
 

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/theme/regula_colors.dart';
 import 'package:regula/ui/theme/regula_text.dart';
 
@@ -86,6 +87,12 @@ abstract final class RegulaTheme {
       textTheme: _textTheme.apply(
         bodyColor: colors.ink,
         displayColor: colors.ink,
+      ),
+      // The icon font of Material is not part of the app. The license page of
+      // Flutter has a back button.
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) =>
+            const RegulaIcon(RegulaGlyph.back, semanticLabel: null),
       ),
       extensions: [colors],
     );

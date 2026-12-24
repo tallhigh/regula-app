@@ -53,7 +53,7 @@ Noktanın büyüklüğü o günün en güçlü belirtisidir, düzeyi yazılmamı
 
 ### Motoru bağlamak
 
-1. `main.dart` içindeki `ProviderContainer`'a `findPatternsProvider.overrideWithValue(...)` ekle. `lib/features` ve `lib/app`, `lib/services/patterns` klasörünü içe aktaramaz (`role_access_test.dart`).
+1. `main.dart` içinde `startApp(overrides: [findPatternsProvider.overrideWithValue(...)])` yaz. `lib/features` ve `lib/app`, `lib/services/patterns` klasörünü içe aktaramaz (`role_access_test.dart`).
 2. İşlev `computePatterns` çağırır ve `PatternReport.patterns` listesini `FoundPattern` yapar. `factor` ve `outcome` birer `PatternSubject` olur, etiketin ve ilacın kaydı kimliğinden okunur, `Pattern.days` ise `days` olur.
 3. Aynı çift iki `lag` için de dönebilir. Listeye bir kez girmelidir, yoksa sayı yanlış olur.
 4. `number`, `/patterns/:pattern` yolundaki sayıdır. Ayrıntı ekranı aynı sayıdan aynı örüntüyü bulabilmelidir.

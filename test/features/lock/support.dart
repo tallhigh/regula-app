@@ -7,13 +7,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/app.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/data/regula_database.dart';
+import 'package:regula/domain/entitlement.dart';
 import 'package:regula/features/lock/lock_screen.dart';
+import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
+import 'package:regula/ui/components/list_group.dart';
+import 'package:regula/ui/components/regula_switch.dart';
 import 'package:regula/ui/components/regula_tab_bar.dart';
 
 import '../../services/session/support.dart';
 import '../onboarding/support.dart';
+import '../patterns/support.dart' show FixedEntitlement;
 
 /// Answers as told, without a vault.
 class ScriptedSession extends SessionController {
@@ -99,6 +104,9 @@ Future<void> pumpScripted(WidgetTester tester, ScriptedSession session) async {
     overrides: [
       sessionControllerProvider.overrideWith(() => session),
       onboardingDoneProvider.overrideWithValue(true),
+      entitlementProvider.overrideWith(
+        () => FixedEntitlement(Entitlement.free),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -187,4 +195,28 @@ Future<void> lifecycle(
     tester.binding.handleAppLifecycleStateChanged(state);
     await tester.pump();
   }
+}
+
+/// [textsOn], and what can be done with each row, without what belongs to this
+/// very diary: how many labels are open, which topics are chosen and whether
+/// predictions are shown. Everything else in the settings is the same in both.
+List<String> settingsTexts(WidgetTester tester) {
+  final texts = textsOn(tester);
+  return [
+    for (final (i, text) in texts.indexed)
+      if (i == 0 ||
+          !{tr.screenLabels, tr.screenTrackedTopics}.contains(texts[i - 1]) ||
+          // The value is not there until the diary has been read.
+          {tr.screenTrackedTopics, tr.settingsData}.contains(text))
+        text,
+    for (final row in tester.widgetList<RegulaListRow>(
+      find.byType(RegulaListRow),
+    ))
+      if (row.title != tr.showPredictions)
+        '${row.title}: ${row.onTap == null ? 'off' : 'on'}, '
+            '${switch (row.trailing) {
+              final RegulaSwitch control => control.value,
+              _ => row.trailing.runtimeType,
+            }}',
+  ];
 }
