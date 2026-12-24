@@ -15,6 +15,27 @@ Süre `null` ise yazılmamıştır, sıfır değildir. `duration` türünü tasa
 
 Türe uymayan kayıt `invalidInput` hatası verir. Bu denetim `saveDayLabel` içindedir, SQLite kısıtı değildir. Yedekten geri yükleme bu yöntemi kullanmalı ya da `LabelKind.allows` ile denetlemelidir.
 
+## "Belirti yok"
+
+`DayLog.noSymptoms`, sütunu `day_logs.no_symptoms`.
+
+| Değer | Anlamı |
+| --- | --- |
+| `true` (1) | Kullanıcı o gün için "belirti yok" seçti |
+| `null` | Dokunulmadı. Belirtiler hakkında bir şey bilinmiyor, etiket varsa etiket geçerlidir |
+
+`false` yoktur. `DayLog` onu `null` yapar, tablo kısıtı reddeder. Seçimi kaldırmak `copyWith(noSymptoms: () => null)` ile yapılır. Seçim tek başına bir gün kaydıdır.
+
+Bir günde hem bu seçim hem belirti etiketi olamaz. Belirtiyi etiketin grubu belirler: `trigger` dışındaki her grup belirtidir (`isSymptomGroup`), anahtara bakılmaz. Kullanıcının kendi etiketi şimdilik hep `custom` grubundadır, yani belirtidir. Etiket eklerken grup seçmek ayrı bir iştir, yazılmadı. `trigger` grubundaki etiket kimin olursa olsun tetikleyici sayılır. Tetikleyici ile seçim birlikte durabilir. Kuralı veritabanı yöntemleri korur, SQLite kısıtı değildir:
+
+- `saveDayLabel` belirti yazınca seçimi `null` yapar. Günün öbür değerleri kalır. Etiketi kaldırmak seçimi kendiliğinden geri getirmez. Ama etiketten önce okunmuş eski bir `DayLog` kopyası etiket kaldırıldıktan sonra kaydedilirse seçim yeniden yazılır, çünkü veritabanı kopyanın eski olduğunu bilemez.
+- `saveDayLog` belirti etiketi olan günde seçimi saklamaz, `null` yazar. Etiket silinmez, hata da dönmez. Böylece ekrandaki eski bir kopya kaydedilince kanama gibi değerler kaybolmaz.
+- Yeni sürüm hazır bir tetikleyiciyi belirti grubuna taşırsa `updateLabelCatalog` o etiketin yazıldığı günlerde seçimi kaldırır. Kullanıcı etiketinin grubunu değiştiren bir yöntem yoktur, eklenirse aynısını yapmalıdır.
+
+Kayıt ekranı (RG-17) etiketli günde "belirti yok" seçtirecekse önce etiketleri `removeDayLabel` ile kaldırmalı, sonra seçimi kaydetmelidir. Etiket ekledikten, kaldırdıktan ya da günü kaydettikten sonra elindeki `DayLog` kopyasını atıp günü yeniden okumalıdır, yoksa kaldırılmış bir seçimi geri yazar.
+
+Yedek ve CSV bu alanı da taşımalıdır. Geri yükleme `saveDayLog` ve `saveDayLabel` kullanmalı ya da kuralı kendisi denetlemelidir.
+
 ## Kataloğu değiştirmek
 
 - Yeni etiket: `BuiltInLabel` değerini grubunun içine ekle, iki ARB dosyasına adını yaz, `test/domain/label_catalog_test.dart` listesine satır ekle.

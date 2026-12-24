@@ -46,6 +46,46 @@ void main() {
     report('${result.found} of 200 diaries, each day 0.3 like the last');
     expect(result.found, lessThan(20));
   });
+
+  // Each rule that counted a symptom as absent because of "no symptoms" found
+  // relations that are not there. docs/patterns.md has the numbers.
+  test('"no symptoms" adds no pattern between unrelated symptoms', () {
+    int found({
+      required double form,
+      required double chosen,
+      int symptoms = 3,
+    }) {
+      var found = 0;
+      for (var seed = 1; seed <= 100; seed++) {
+        final result = findPatterns(
+          symptomDiary(seed, symptoms: symptoms, form: form, chosen: chosen),
+          Day(2026, 12, 23),
+        );
+        if (result.patterns.isNotEmpty) found++;
+      }
+      return found;
+    }
+
+    for (final (form, choices) in [
+      (1.0, [0.5, 1.0]),
+      (0.5, [0.5, 1.0]),
+      (0.2, [1.0]),
+      (0.0, [0.5, 1.0]),
+    ]) {
+      final never = found(form: form, chosen: 0);
+      report('form on $form of the days: $never of 100 diaries');
+      expect(never, lessThan(10));
+      for (final chosen in choices) {
+        expect(
+          found(form: form, chosen: chosen),
+          lessThanOrEqualTo(never),
+          reason: 'form $form, chosen $chosen',
+        );
+      }
+    }
+    // Only quick labels, the form was never filled in.
+    expect(found(form: 0, chosen: 0, symptoms: 2), 0);
+  });
 }
 
 /// Shows the measurement in the test output. The diaries are made up.

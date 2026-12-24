@@ -50,7 +50,7 @@ void main() {
       DayLog(day: day, bleeding: Bleeding.medium, pain: 0, note: 'secret'),
     );
     await database.saveDayLog(
-      DayLog(day: day.addDays(1), mood: 4, sleepMinutes: 345),
+      DayLog(day: day.addDays(1), mood: 4, sleepMinutes: 345, noSymptoms: true),
     );
     final added = await database.insertCustomLabel(
       'a label',
@@ -83,8 +83,10 @@ void main() {
     expect(logs.map((l) => l.pain), [0, null]);
     expect(logs.map((l) => l.mood), [null, 4]);
     expect(logs.map((l) => l.sleepMinutes), [null, 345]);
+    expect(logs.map((l) => l.noSymptoms), [null, true]);
     expect(logs.map((l) => l.note), [null, null]);
     expect(records.labels.single.id, label.id);
+    expect(records.labels.single.group, 'custom');
     expect(records.dayLabels.single.severity, 2);
     expect(records.medications.single.id, medication);
     expect(records.medicationLogs.single.day, day);

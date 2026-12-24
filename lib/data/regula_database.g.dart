@@ -783,6 +783,20 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _noSymptomsMeta = const VerificationMeta(
+    'noSymptoms',
+  );
+  @override
+  late final GeneratedColumn<bool> noSymptoms = GeneratedColumn<bool>(
+    'no_symptoms',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("no_symptoms" IN (0, 1))',
+    ),
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -800,6 +814,7 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
     pain,
     mood,
     sleepMinutes,
+    noSymptoms,
     note,
   ];
   @override
@@ -839,6 +854,12 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
           data['sleep_minutes']!,
           _sleepMinutesMeta,
         ),
+      );
+    }
+    if (data.containsKey('no_symptoms')) {
+      context.handle(
+        _noSymptomsMeta,
+        noSymptoms.isAcceptableOrUnknown(data['no_symptoms']!, _noSymptomsMeta),
       );
     }
     if (data.containsKey('note')) {
@@ -884,6 +905,10 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
         DriftSqlType.int,
         data['${effectivePrefix}sleep_minutes'],
       ),
+      noSymptoms: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}no_symptoms'],
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -912,6 +937,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   final Value<int?> pain;
   final Value<int?> mood;
   final Value<int?> sleepMinutes;
+  final Value<bool?> noSymptoms;
   final Value<String?> note;
   final Value<int> rowid;
   const DayLogsCompanion({
@@ -921,6 +947,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     this.pain = const Value.absent(),
     this.mood = const Value.absent(),
     this.sleepMinutes = const Value.absent(),
+    this.noSymptoms = const Value.absent(),
     this.note = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -931,6 +958,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     this.pain = const Value.absent(),
     this.mood = const Value.absent(),
     this.sleepMinutes = const Value.absent(),
+    this.noSymptoms = const Value.absent(),
     this.note = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : day = Value(day);
@@ -941,6 +969,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     Expression<int>? pain,
     Expression<int>? mood,
     Expression<int>? sleepMinutes,
+    Expression<bool>? noSymptoms,
     Expression<String>? note,
     Expression<int>? rowid,
   }) {
@@ -951,6 +980,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
       if (pain != null) 'pain': pain,
       if (mood != null) 'mood': mood,
       if (sleepMinutes != null) 'sleep_minutes': sleepMinutes,
+      if (noSymptoms != null) 'no_symptoms': noSymptoms,
       if (note != null) 'note': note,
       if (rowid != null) 'rowid': rowid,
     });
@@ -963,6 +993,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     Value<int?>? pain,
     Value<int?>? mood,
     Value<int?>? sleepMinutes,
+    Value<bool?>? noSymptoms,
     Value<String?>? note,
     Value<int>? rowid,
   }) {
@@ -973,6 +1004,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
       pain: pain ?? this.pain,
       mood: mood ?? this.mood,
       sleepMinutes: sleepMinutes ?? this.sleepMinutes,
+      noSymptoms: noSymptoms ?? this.noSymptoms,
       note: note ?? this.note,
       rowid: rowid ?? this.rowid,
     );
@@ -1003,6 +1035,9 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
     if (sleepMinutes.present) {
       map['sleep_minutes'] = Variable<int>(sleepMinutes.value);
     }
+    if (noSymptoms.present) {
+      map['no_symptoms'] = Variable<bool>(noSymptoms.value);
+    }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
@@ -1021,6 +1056,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
           ..write('pain: $pain, ')
           ..write('mood: $mood, ')
           ..write('sleepMinutes: $sleepMinutes, ')
+          ..write('noSymptoms: $noSymptoms, ')
           ..write('note: $note, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3097,6 +3133,7 @@ typedef $$DayLogsTableCreateCompanionBuilder = DayLogsCompanion Function({
   Value<int?> pain,
   Value<int?> mood,
   Value<int?> sleepMinutes,
+  Value<bool?> noSymptoms,
   Value<String?> note,
   Value<int> rowid,
 });
@@ -3107,6 +3144,7 @@ typedef $$DayLogsTableUpdateCompanionBuilder = DayLogsCompanion Function({
   Value<int?> pain,
   Value<int?> mood,
   Value<int?> sleepMinutes,
+  Value<bool?> noSymptoms,
   Value<String?> note,
   Value<int> rowid,
 });
@@ -3149,6 +3187,11 @@ class $$DayLogsTableFilterComposer
 
   ColumnFilters<int> get sleepMinutes => $composableBuilder(
     column: $table.sleepMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get noSymptoms => $composableBuilder(
+    column: $table.noSymptoms,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3197,6 +3240,11 @@ class $$DayLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get noSymptoms => $composableBuilder(
+    column: $table.noSymptoms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get note => $composableBuilder(
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
@@ -3229,6 +3277,11 @@ class $$DayLogsTableAnnotationComposer
 
   GeneratedColumn<int> get sleepMinutes => $composableBuilder(
     column: $table.sleepMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get noSymptoms => $composableBuilder(
+    column: $table.noSymptoms,
     builder: (column) => column,
   );
 
@@ -3270,6 +3323,7 @@ class $$DayLogsTableTableManager
                 Value<int?> pain = const Value.absent(),
                 Value<int?> mood = const Value.absent(),
                 Value<int?> sleepMinutes = const Value.absent(),
+                Value<bool?> noSymptoms = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayLogsCompanion(
@@ -3279,6 +3333,7 @@ class $$DayLogsTableTableManager
                 pain: pain,
                 mood: mood,
                 sleepMinutes: sleepMinutes,
+                noSymptoms: noSymptoms,
                 note: note,
                 rowid: rowid,
               ),
@@ -3290,6 +3345,7 @@ class $$DayLogsTableTableManager
                 Value<int?> pain = const Value.absent(),
                 Value<int?> mood = const Value.absent(),
                 Value<int?> sleepMinutes = const Value.absent(),
+                Value<bool?> noSymptoms = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayLogsCompanion.insert(
@@ -3299,6 +3355,7 @@ class $$DayLogsTableTableManager
                 pain: pain,
                 mood: mood,
                 sleepMinutes: sleepMinutes,
+                noSymptoms: noSymptoms,
                 note: note,
                 rowid: rowid,
               ),

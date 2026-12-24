@@ -17,7 +17,7 @@ Motor saf işlevdir, ağ ve model kullanmaz. Aynı kayıtlar hep aynı sonucu ve
 | İlaç (her biri ayrı) | Alındı; alınmadı |
 | Etiket (her biri ayrı) | Var; yok |
 
-Sonuçlar ağrı (0 ile 5), ruh hali (1 ile 5) ve şiddeti olan her etikettir (0 ile 3). Yalnızca var ya da yok diye kaydedilen etiket sonuç olmaz, etken olur. Etiket kendisiyle karşılaştırılmaz. Her çift iki kez bakılır: aynı gün ve takvimdeki ertesi gün.
+Sonuçlar ağrı (0 ile 5), ruh hali (1 ile 5) ve şiddeti olan her etikettir (0 ile 3). Yalnızca var ya da yok diye kaydedilen etiket sonuç olmaz, etken olur. Etiket kendisiyle karşılaştırılmaz. Uyku dışında her çifte iki kez bakılır: aynı gün ve takvimdeki ertesi gün.
 
 **Döngü günü.** Yalnızca kayıtlı regller kullanılır, döngü uzunluğu varsayılmaz.
 
@@ -26,12 +26,25 @@ Sonuçlar ağrı (0 ile 5), ruh hali (1 ile 5) ve şiddeti olan her etikettir (0
 - Son reglden sonraki günler hesaba girmez. Sonraki regl kaydedilmeden o günün regl öncesi olup olmadığı bilinmez. İlk reglden önceki günler de girmez.
 - `Tahmine katma` işareti ve uzun döngü yanıtı burada etkisizdir, ikisi yalnızca tahmin içindir.
 
+**Uyku gecesi.** Bir güne yazılan uyku, o günün sabahında biten geceye aittir. 23 Aralık kaydındaki uyku, 22 Aralık'ı 23 Aralık'a bağlayan gecedir. "Gecenin ertesi günü" bu yüzden kaydın kendi günüdür: 23 Aralık uykusu 23 Aralık ağrısıyla karşılaştırılır. Uyku yalnızca böyle karşılaştırılır ve `PatternLag.nextDay` ile döner, `sameDay` yoktur. Bir gün sonraki kayıt (24 Aralık) geceden iki takvim günü sonradır, hesaba girmez. Öbür etkenlerde `sameDay` aynı kayıt, `nextDay` takvimdeki sonraki gündür.
+
 ## Kayıt yok ile yok aynı değildir
 
 Günlükte "kramp yok" ya da "ilaç alınmadı" diye bir kayıt bulunmaz, yalnızca satır yoktur. Sıfır şöyle çıkarılır:
 
 - Ağrı, ruh hali ya da uykudan en az biri yazılmış gün **doldurulmuş** sayılır. Bu üç alan yalnızca kayıt ekranındadır, etiketler ve ilaçlar da aynı ekranda durur. Doldurulmuş günde satırı olmayan etiket "yok" (0), ilaç "alınmadı" sayılır.
-- Kanama, not ya da hızlı etiket günü doldurmaz. Böyle bir gün hesaba hiç girmez, o günkü etiketler de girmez. Yalnızca var olanlar alınsaydı günler belirtiye göre seçilmiş olurdu.
+- Kanama, not ya da hızlı etiket günü doldurmaz. Böyle bir gün hesaba hiç girmez, o günkü etiketler ve ilaçlar da girmez.
+- "Belirti yok" seçimi (`DayLog.noSymptoms`, `docs/labels.md`) saklanır ama hesapta **bilerek kullanılmaz**. Tek başına günü doldurmaz.
+
+**Kalıcı kurala RG-69'da insan karar verecek.** RG-70'te iki kural denendi, ikisi de olmayan ilişki ürettiği için bırakıldı. İkisinde de hangi günün hesaba girdiği o günün belirtilerine bağlıydı:
+
+| Denenen kural | Neden bırakıldı |
+| --- | --- |
+| A: 0, yalnızca "belirti yok" seçildiyse ya da o gün başka bir belirti varsa | Bir belirtinin olmadığı günler öbürünün olduğu günlerden seçilir, ilgisiz belirtiler ters ilişkili görünür |
+| B: doldurulmuş güne ek olarak "belirti yok" seçilmiş gün de bilinir | Eklenen günlerde bütün belirtiler birlikte 0'dır, ilgisiz belirtiler birlikte artıyor görünür |
+
+Her etken ve sonuç için:
+
 - Etiket ya da ilaç ilk kaydından önce "yok" sayılmaz. Kapatılmışsa son kaydından sonra da sayılmaz. O günlerde ekranda olmayabilirdi.
 - Uyku, ağrı ve ruh halinde `null` olan gün o karşılaştırmaya girmez.
 - Bugünden sonraki kayıtlar okunmaz.
@@ -51,13 +64,13 @@ Hiç eşleşen günü olmayan çift dönmez. Üç grubun her biri 5 gün ister: 
 2. Permütasyon testi: günler gruplara 2000 kez rastgele dağıtılır, tohum sabittir. p = (1 + en az bu kadar ayrışan dağıtım) / 2001. Ayrışma, gruplar arası kareler toplamıdır. Böylece üç grup tek testle sınanır.
 3. Benjamini-Hochberg düzeltmesinden sonra p 0,05'ten küçüktür.
 
-**Aile.** Düzeltme, günlüğün yeterli günü olan bütün karşılaştırmaları üzerinde bir kez yapılır: bütün etkenler, bütün sonuçlar, iki gün. Her etkene ayrı aile kurulsaydı etken arttıkça yanlış bulma olasılığı da artardı. Aileden yalnızca değerler nasıl dağıtılırsa dağıtılsın 0,8 ya da 0,5 farkına ulaşamayacak çiftler çıkar. Bu denetim hangi değerin hangi grupta olduğuna bakmaz, bu yüzden testi bozmaz.
+**Aile.** Düzeltme, günlüğün yeterli günü olan bütün karşılaştırmaları üzerinde bir kez yapılır: bütün etkenler, bütün sonuçlar, bütün günler. Her etkene ayrı aile kurulsaydı etken arttıkça yanlış bulma olasılığı da artardı. Aileden yalnızca değerler nasıl dağıtılırsa dağıtılsın 0,8 ya da 0,5 farkına ulaşamayacak çiftler çıkar. Bu denetim hangi değerin hangi grupta olduğuna bakmaz, bu yüzden testi bozmaz.
 
 **Hız.** Dağıtım günleri tek tek karıştırmaz, grup ve değer sayılarını aynı olasılıkla doğrudan çeker (hipergeometrik). p'nin 0,05'i aşacağı kesinleşince test durur. İkisi de sonucu değiştirmez, testler bunu denetler.
 
 ## Çıktı
 
-`Pattern`: etken, sonuç, `lag` (aynı gün ya da ertesi gün), `titleKey` (`patternSleepPain` gibi, 4 etken × 3 sonuç), grupların anahtarı, gün sayısı ve yuvarlanmamış ortalaması. Etiketin ve ilacın adı kimlikten bulunur. Örüntüler en büyük farktan küçüğe sıralıdır. Aynı çift iki `lag` için de dönebilir.
+`Pattern`: etken, sonuç, `lag` (aynı gün ya da ertesi gün, uykuda hep ertesi gün), `titleKey` (`patternSleepPain` gibi, 4 etken × 3 sonuç), grupların anahtarı, gün sayısı ve yuvarlanmamış ortalaması. Etiketin ve ilacın adı kimlikten bulunur. Örüntüler en büyük farktan küçüğe sıralıdır. Uyku dışında aynı çift iki `lag` için de dönebilir.
 
 Sonuç sağlık verisidir: saklanmaz, loga yazılmaz. Yalnızca okuduğu günlüğe aittir.
 
@@ -67,28 +80,42 @@ Sonuç sağlık verisidir: saklanmaz, loga yazılmaz. Yalnızca okuduğu günlü
 
 ## Ölçümler
 
-Günlükler üretilmiştir. Süreler geliştirme bilgisayarındadır, telefonda ölçülmedi.
+Günlükler üretilmiştir. Süreler geliştirme bilgisayarındadır, telefonda ölçülmedi. Tablolar RG-70 kurallarıyla ölçüldü.
 
 | Günlükler | Örüntü bulunan |
 | --- | --- |
 | İlişkisiz, günler birbirinden bağımsız, 200 (takımdaki test) | %2,0 |
 | Aynısı, başka tohumlarla 2000 | %1,6 |
-| Her gün öncekine 0,3 benzer, 400 | %4,8 |
+| Her gün öncekine 0,3 benzer, 400 | %4,5 |
 | 0,5 benzer, 400 | %9,3 |
-| 0,7 benzer, 400 | %32,3 |
-| 0,9 benzer, 400 | %87,8 |
+| 0,7 benzer, 400 | %30,5 |
+| 0,9 benzer, 400 | %86,0 |
 
 "Benzer", art arda iki günün değerleri arasındaki korelasyondur.
+
+İlgisiz belirtiler: 180 gün, her belirti her gün %30 olasılıkla, uyku ve ağrı yok, 200 günlük. Doldurulan günler rastgeledir. "Seçim", belirtisiz günlerin kaçında "belirti yok" dendiğidir. Sayılar örüntü bulunan günlük oranıdır.
+
+| Belirti | Doldurulan gün | Seçim | Şimdiki kural | RG-70 öncesi | Kural A | Kural B |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | Hiç | Hiç | %0 | %0 | %100 | %0 |
+| 3 | Hiç | Yarısı | %0 | %0 | %14 | %0 |
+| 3 | Hepsi | Hiç | %2 | %2 | %90,5 | %2 |
+| 3 | Hepsi | Yarısı | %2 | %2 | %9,5 | %2 |
+| 3 | Hepsi | Hepsi | %2 | %2 | %2 | %2 |
+| 3 | %80 | Hepsi | %3 | %3 | %3 | %2,5 |
+| 3 | Yarısı | Hiç | %3 | %3 | %90,5 | %3 |
+| 3 | Yarısı | Yarısı | %3 | %3 | %8,5 | %6 |
+| 3 | Yarısı | Hepsi | %3 | %3 | %2,5 | %14 |
+| 3 | %20 | Hepsi | %4 | %4 | %4,5 | %38,5 |
 
 ## Bilinen sınırlar
 
 `İnsan kararı bekliyor` yazan maddelerde kural bilerek değiştirilmedi.
 
-- **Birbirine benzeyen günler. İnsan kararı bekliyor.** Permütasyon testi günleri bağımsız sayar. Gerçek ağrı, uyku ve ruh hali günlerce sürebilir. O zaman ilişkisiz iki şey de örüntü gibi görünür. Bağımsız kontrol, ilişki içermeyen gerçekçi 180 günlük günlüklerin %69,5'inde örüntü buldu. Günler 14 günlük bloklar halinde dağıtılınca oran %27,5 oldu, yani blok tek başına yetmiyor. Yukarıdaki tablo daha yalın bir üreteçle ölçülmüştür.
-- **"Dolu gün" yanlış sıfır üretebilir. İnsan kararı bekliyor.** Yalnızca uykusunu yazıp belirtilere bakmayan kişinin o günkü bütün belirtileri 0, ilaçları "alınmadı" sayılır. Gerçekte bilinmiyordur. Bu, ortalamaları düşürür ve kayıt alışkanlığını örüntü gibi gösterebilir.
-- **Uyku gününün anlamı tanımsız. İnsan kararı bekliyor.** Bir güne yazılan uykunun o güne uyanılan gece mi, o günün akşamı başlayan gece mi olduğu hiçbir yerde yazmaz. "Ertesi gün" karşılaştırmasının anlamı buna bağlıdır: ilkinde uykunun üzerinden bir gün geçmiştir, ikincisinde hemen sonraki gündür.
+- **Birbirine benzeyen günler. İnsan kararı bekliyor.** Permütasyon testi günleri bağımsız sayar. Gerçek ağrı, uyku ve ruh hali günlerce sürebilir. O zaman ilişkisiz iki şey de örüntü gibi görünür. Bağımsız kontrol (RG-70 öncesi), ilişki içermeyen gerçekçi 180 günlük günlüklerin %69,5'inde örüntü buldu. Günler 14 günlük bloklar halinde dağıtılınca oran %27,5 oldu, yani blok tek başına yetmiyor. Yukarıdaki tablo daha yalın bir üreteçle ölçülmüştür.
+- **"Dolu gün" yanlış sıfır üretebilir. İnsan kararı bekliyor (RG-69).** Yalnızca uykusunu yazıp belirtilere bakmayan kişinin o günkü bütün belirtileri 0, ilaçları "alınmadı" sayılır. Gerçekte bilinmiyordur.
 - **90 günden uzun döngü. İnsan kararı bekliyor.** Ortadaki günler de "arası" grubuna girer. Arada kaydı unutulmuş bir regl varsa onun günleri ve öncesindeki günler yanlış gruptadır.
-- **Çok karşılaştırma. İnsan kararı bekliyor.** 2000 tekrarla en küçük p 1/2001'dir. Ailede 100'den çok karşılaştırma varsa tek başına duran bir örüntü, ne kadar belirgin olursa olsun düzeltmeden geçemez. Tasarımdaki uyku ve ağrı ilişkisi 180 günlük üretilmiş günlüklere konunca:
+- **Çok karşılaştırma. İnsan kararı bekliyor.** 2000 tekrarla en küçük p 1/2001'dir. Ailede 100'den çok karşılaştırma varsa tek başına duran bir örüntü, ne kadar belirgin olursa olsun düzeltmeden geçemez. Aşağıdaki sayılar RG-70 öncesindendir, uyku o zaman iki kez karşılaştırılıyordu. Tasarımdaki uyku ve ağrı ilişkisi 180 günlük üretilmiş günlüklere konunca:
 
   | Belirti etiketi | Ortalama karşılaştırma | 2000 tekrar | 20 000 tekrar |
   | --- | --- | --- | --- |

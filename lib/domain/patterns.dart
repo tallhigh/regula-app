@@ -29,6 +29,7 @@ class PatternLabel {
   const PatternLabel({
     required this.id,
     required this.key,
+    required this.group,
     required this.kind,
     required this.enabled,
   });
@@ -37,6 +38,9 @@ class PatternLabel {
 
   /// The key of a built-in label, null for a label the user made.
   final String? key;
+
+  /// [Label.group], which is no text of the user.
+  final String group;
   final LabelKind kind;
   final bool enabled;
 }
@@ -127,14 +131,11 @@ class PatternOutcome {
 }
 
 /// Which day the outcome is from, counted from the day of the factor.
-enum PatternLag {
-  sameDay(0),
-  nextDay(1);
-
-  const PatternLag(this.days);
-
-  final int days;
-}
+///
+/// Sleep belongs to the night that ended on the morning of its record. The day
+/// after that night is the day of the record, so for sleep [nextDay] is that
+/// day, and there is no [sameDay].
+enum PatternLag { sameDay, nextDay }
 
 enum PatternGroupKey {
   sleepUnder6Hours,
@@ -269,7 +270,7 @@ PatternReport findPatterns(PatternRecords records, Day today) {
           factor.factor.id == outcome.outcome.labelId) {
         continue;
       }
-      for (final lag in PatternLag.values) {
+      for (final lag in factor.offsets.keys) {
         final grouped = diary.group(factor, outcome, lag);
         if (_missingDays(grouped.sizes) <= 0) {
           enough.add(_Candidate(factor, outcome, lag, grouped));
@@ -356,11 +357,19 @@ class _Candidate {
 
 /// The group of every day, as a position in [groups]. Null if not known.
 class _FactorRow {
-  const _FactorRow(this.factor, this.groups, this.byDay);
+  const _FactorRow(
+    this.factor,
+    this.groups,
+    this.byDay, {
+    this.offsets = const {PatternLag.sameDay: 0, PatternLag.nextDay: 1},
+  });
 
   final PatternFactor factor;
   final List<PatternGroupKey> groups;
   final List<int?> byDay;
+
+  /// Days from the record of the factor to the record of the outcome.
+  final Map<PatternLag, int> offsets;
 }
 
 /// The value of every day. Null if not recorded.
@@ -401,6 +410,7 @@ class _Diary {
           PatternGroupKey.sleepOver7AndHalfHours,
         ],
         [for (final log in _logs) _sleepGroup(log.sleepMinutes)],
+        offsets: const {PatternLag.nextDay: 0},
       ),
     );
     factors.add(
@@ -468,6 +478,10 @@ class _Diary {
   /// Whether the daily form was filled in. Only then does a label or a
   /// medication without a record mean "not there" or "not taken". Bleeding and
   /// labels are not enough: the today screen records them without the form.
+  ///
+  /// [DayLog.noSymptoms] is left out on purpose. It would only add days on
+  /// which all symptoms are 0 together, and symptoms that have nothing to do
+  /// with each other would look related. See docs/patterns.md.
   static bool _isFilled(DayLog log) =>
       log.pain != null || log.mood != null || log.sleepMinutes != null;
 
@@ -527,13 +541,13 @@ class _Diary {
 
   GroupedDays group(_FactorRow factor, _OutcomeRow outcome, PatternLag lag) {
     final counts = [for (final _ in factor.groups) List.filled(6, 0)];
+    final offset = factor.offsets[lag]!;
     for (var i = 0; i < dayCount; i++) {
       final group = factor.byDay[i];
       if (group == null) continue;
-      final j = i + lag.days;
+      final j = i + offset;
       if (j >= dayCount ||
-          lag != PatternLag.sameDay &&
-              _logs[j].day.difference(_logs[i].day) != lag.days) {
+          offset != 0 && _logs[j].day.difference(_logs[i].day) != offset) {
         continue;
       }
       final value = outcome.byDay[j];
