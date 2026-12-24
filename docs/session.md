@@ -12,7 +12,7 @@ Kod: `lib/services/session`, `lib/app/{app,router,session_scope,privacy_cover}.d
 | `SessionErasing` | Onaylanan silme sürüyor. PIN ve biyometri istenmez, denense de çalışmaz. | `waitingRoutesProvider` |
 | `SessionFailed` | Açılış ya da silme olmadı, nedeni `problem` | `waitingRoutesProvider` |
 
-Kilit ekranı `lockControlsProvider` kullanır: `unlockWithPin`, `unlockWithBiometrics`, `biometricState`, `remainingWait`, `startOver`. `SessionFailed` ekranı aynı arayüzün `retry()` işlemini, `damaged` için ayrıca `startOver()` işlemini çağırır. Uygulama arka plandan dönünce de yeniden denenir.
+Kilit ekranı `lockControlsProvider` kullanır: `unlockWithPin`, `unlockWithBiometrics`, `biometricState`, `remainingWait`, `startOver`. `SessionFailed` ekranı aynı arayüzün `retry()` işlemini, `damaged` için ayrıca `startOver()` işlemini çağırır. Uygulama arka plandan dönünce de yeniden denenir. Kilit ekranı biyometriyi sormadan önce `lifecycleControlsProvider.appReturned()` sonucunu bekler: dönüşteki kilitleme kararı, ondan önce başlamış bir açmayı yarıda keser. PIN ekranları da aynı sonucu bekler, reddedilen PIN'in görülüp görülmediğini böyle anlar. Bu arayüzü uygulama örtüsü ve bu ekranlar dışında kimse kullanmaz.
 
 ## Bir açılıştan ötekine ne geçer
 
@@ -34,7 +34,7 @@ Kilitliyken günlük ekranları yol tablosunda yoktur.
 
 ## Hangi günlüğün açık olduğu
 
-Oturum bunu söylemez. Ekranlar `lib/services/session` içinden yalnızca `session.dart` dosyasını içe aktarır. Kasa, dosyalar ve denetleyici `session_controller.dart` içinde kalır. Gizlilik ve ayar ekranları `privacyControlsProvider` kullanır, örneğin `hasOtherPin()` ikinci günlükte `false` döner ve satır `Kapalı` yazar.
+Oturum bunu söylemez. Ekranlar `lib/services/session` içinden yalnızca `session.dart` dosyasını içe aktarır. Kasa, dosyalar ve denetleyici `session_controller.dart` içinde kalır. Gizlilik ve ayar ekranları `privacyControlsProvider` kullanır, örneğin `hasOtherPin()` ikinci günlükte `false` döner ve satır `Kapalı` yazar. `hasPin()` iki günlükte de `true` döner, çünkü ikinci günlük yalnızca PIN ile açılır.
 
 `role_access_test.dart` izin listesidir: `lib` altında her dosyanın içe aktarabileceği oturum dosyaları, `session.dart`'ın sunduğu bütün adlar ve her açık türün üyeleri sabittir. Oturum dosyalarını başka bir dosya dışa aktaramaz, oturum klasöründe `mixin`, `with` ve `extension` kullanılmaz, ekran klasörlerinde `dynamic` yazılmaz. Yeni bir ad ya da üye testi düşürür. Test kazara eklemeyi yakalar, bilerek dolanmayı inceleme yakalar. Bilinen yollar testin başındadır. Listeye eklemeden önce iki günlükte aynı tür yanıtı verdiğine bakılır.
 
@@ -203,7 +203,7 @@ Yayınlanmış sürüm yoktur, geçiş yazılmadı. Bu düzenden önce kurulmuş
 ## Ayar ekranı için kurallar
 
 - `biometricState()` cihazın gerçek durumunu verir. Biyometri asıl günlükte açıksa ikinci günlükte de `enabled` döner. Ekran değeri olduğu gibi gösterir, "bu günlükte açık değil" gibi bir metin yazmaz.
-- İkinci günlükte biyometri kapatılınca hiçbir şey değişmez ve durum `enabled` kalır. Açma `unavailable`, PIN kaldırma `ChangeNotAccepted` döner. Ekran iki günlükte de aynı genel metni kullanır (`docs/key-vault.md`).
+- Biyometri iki günlükten de kapanır ve durum `available` olur. İkinci günlükte açma `unavailable`, PIN kaldırma `ChangeNotAccepted` döner. Ekran iki günlükte de aynı genel metni kullanır (`docs/key-vault.md`).
 
 ## Klavye
 

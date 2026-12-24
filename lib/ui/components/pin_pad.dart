@@ -12,8 +12,11 @@ class PinDots extends StatelessWidget {
 
   final int entered;
 
-  /// Empty dots are drawn up to this number.
+  /// Empty dots are drawn up to this number. Zero where a PIN is asked for:
+  /// empty dots would tell how long it is.
   final int atLeast;
+
+  static const double _size = 14;
 
   @override
   Widget build(BuildContext context) {
@@ -22,25 +25,46 @@ class PinDots extends StatelessWidget {
       container: true,
       liveRegion: true,
       label: AppLocalizations.of(context).pinDigitsEntered(entered),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 18,
-        runSpacing: 18,
-        children: [
-          for (var i = 0; i < math.max(entered, atLeast); i++)
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i < entered ? ink : null,
-                border: Border.all(color: ink, width: 2),
+      // Nothing moves when the first digit comes.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _size),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 18,
+          runSpacing: 18,
+          children: [
+            for (var i = 0; i < math.max(entered, atLeast); i++)
+              Container(
+                width: _size,
+                height: _size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i < entered ? ink : null,
+                  border: Border.all(color: ink, width: 2),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// The key at the lower left of a [PinPad].
+class PinCorner {
+  /// Hands in the PIN.
+  const PinCorner.confirm({required this.label, required this.onTap})
+    : _glyph = RegulaGlyph.check;
+
+  /// Asks for the face or the finger.
+  const PinCorner.biometrics({required this.label, required this.onTap})
+    : _glyph = RegulaGlyph.face;
+
+  /// For the screen reader.
+  final String label;
+
+  final VoidCallback? onTap;
+  final RegulaGlyph _glyph;
 }
 
 /// The number keys of `Lock`.
@@ -51,6 +75,7 @@ class PinPad extends StatelessWidget {
   const PinPad({
     required this.onDigit,
     required this.onDelete,
+    this.corner,
     this.formatDigit = _latin,
     super.key,
   });
@@ -59,6 +84,9 @@ class PinPad extends StatelessWidget {
   final ValueChanged<int>? onDigit;
 
   final VoidCallback? onDelete;
+
+  /// Empty if null.
+  final PinCorner? corner;
 
   /// Writes a digit the way the language does.
   final String Function(int digit) formatDigit;
@@ -74,21 +102,35 @@ class PinPad extends StatelessWidget {
     Widget digit(int digit) => _PinKey(
       semanticLabel: formatDigit(digit),
       onTap: onDigit == null ? null : () => onDigit(digit),
+      isDigit: true,
       child: Text(formatDigit(digit)),
     );
     final rows = [
       for (var first = 1; first < 10; first += 3)
         [for (var i = first; i < first + 3; i++) digit(i)],
       [
-        const SizedBox.shrink(),
+        if (corner case final corner?)
+          _PinKey(
+            semanticLabel: corner.label,
+            onTap: corner.onTap,
+            child: RegulaIcon(
+              corner._glyph,
+              semanticLabel: null,
+              size: 30,
+              color: corner.onTap == null ? context.colors.sub : null,
+            ),
+          )
+        else
+          const SizedBox.shrink(),
         digit(0),
         _PinKey(
           semanticLabel: AppLocalizations.of(context).pinDeleteDigit,
           onTap: onDelete,
-          child: const RegulaIcon(
+          child: RegulaIcon(
             RegulaGlyph.backspace,
             semanticLabel: null,
             size: 26,
+            color: onDelete == null ? context.colors.sub : null,
           ),
         ),
       ],
@@ -124,10 +166,15 @@ class _PinKey extends StatelessWidget {
     required this.semanticLabel,
     required this.onTap,
     required this.child,
+    this.isDigit = false,
   });
 
   final String semanticLabel;
   final VoidCallback? onTap;
+
+  /// Makes it a key of a keyboard for the screen reader. What is spoken while
+  /// typing then follows the settings of the system.
+  final bool isDigit;
   final Widget child;
 
   @override
@@ -136,6 +183,7 @@ class _PinKey extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
+      keyboardKey: isDigit ? true : null,
       enabled: onTap != null,
       label: semanticLabel,
       child: Material(

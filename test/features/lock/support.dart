@@ -1,0 +1,190 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:regula/app/app.dart';
+import 'package:regula/app/onboarding.dart';
+import 'package:regula/data/regula_database.dart';
+import 'package:regula/features/lock/lock_screen.dart';
+import 'package:regula/services/session/session.dart';
+import 'package:regula/services/session/session_controller.dart';
+import 'package:regula/ui/components/regula_tab_bar.dart';
+
+import '../../services/session/support.dart';
+import '../onboarding/support.dart';
+
+/// Answers as told, without a vault.
+class ScriptedSession extends SessionController {
+  ScriptedSession({required this.open});
+
+  final bool open;
+  BiometricState biometrics = BiometricState.enabled;
+  BiometricOutcome face = BiometricOutcome.cancelled;
+  bool other = false;
+  bool pinSet = true;
+  bool broken = false;
+  Duration left = Duration.zero;
+  UnlockAttempt unlock = const UnlockWrongPin(Duration.zero);
+  VaultChange change = const ChangeDone();
+  bool failDisable = false;
+  int prompts = 0;
+  int disabled = 0;
+  final calls = <(String, String?)>[];
+
+  @override
+  SessionState build() => open
+      ? SessionOpen(RegulaDatabase.withExecutor(NativeDatabase.memory()))
+      : const SessionLocked();
+
+  @override
+  void appLeft() {}
+
+  @override
+  Future<void> appReturned() async {}
+
+  @override
+  Future<BiometricState> biometricState() async => biometrics;
+
+  @override
+  Future<UnlockAttempt> unlockWithBiometrics(BiometricPromptText text) async {
+    prompts++;
+    return UnlockNoBiometrics(face);
+  }
+
+  @override
+  Future<UnlockAttempt> unlockWithPin(Uint8List pin) async => unlock;
+
+  @override
+  Future<Duration> remainingWait() async => left;
+
+  @override
+  Future<bool> hasPin() async => pinSet;
+
+  @override
+  Future<bool> hasOtherPin() async =>
+      broken ? throw SessionProblem.storage : other;
+
+  VaultChange _noted(Uint8List pin, Uint8List? current) {
+    calls.add((
+      String.fromCharCodes(pin),
+      current == null ? null : String.fromCharCodes(current),
+    ));
+    return change;
+  }
+
+  @override
+  Future<VaultChange> setPin(Uint8List pin, {Uint8List? currentPin}) async =>
+      _noted(pin, currentPin);
+
+  @override
+  Future<VaultChange> setOtherPin(
+    Uint8List pin, {
+    Uint8List? currentPin,
+  }) async => _noted(pin, currentPin);
+
+  @override
+  Future<void> disableBiometrics() async {
+    disabled++;
+    if (failDisable) throw SessionProblem.storage;
+    biometrics = BiometricState.available;
+  }
+}
+
+/// The whole app on [session]: the lock screen, or the settings tab.
+Future<void> pumpScripted(WidgetTester tester, ScriptedSession session) async {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  final container = ProviderContainer(
+    overrides: [
+      sessionControllerProvider.overrideWith(() => session),
+      onboardingDoneProvider.overrideWithValue(true),
+    ],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const RegulaApp()),
+  );
+  await tester.pumpAndSettle();
+  if (session.open) {
+    await tester.tap(find.byType(RegulaTabButton).last);
+    await tester.pumpAndSettle();
+  }
+  expect(tester.takeException(), isNull);
+}
+
+/// A phone with both PINs and a locked app.
+Future<WelcomeApp> startWithTwoPins(WidgetTester tester) async {
+  final phone = TestPhone();
+  await tester.runAsync(() async {
+    final first = await phone.launchWithTwoPins();
+    first.container.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  });
+  return WelcomeApp.start(tester, phone);
+}
+
+Finder get confirmKey => find.bySemanticsLabel(tr.lockConfirm);
+
+extension LockSteps on WelcomeApp {
+  Future<void> enter(String digits) async {
+    await until(() => find.text('1').evaluate().isNotEmpty, 'the pad');
+    await tapDigits(tester, digits);
+    await tester.tap(confirmKey);
+    await tester.pump();
+  }
+
+  /// Until the pad takes digits again or shows the waiting time.
+  Future<void> enterWrong(String digits) async {
+    await enter(digits);
+    await until(
+      () =>
+          find.text(tr.lockWrongPin).evaluate().isNotEmpty ||
+          find.text(tr.pinWaitTitle).evaluate().isNotEmpty,
+      'the answer',
+    );
+  }
+
+  Future<void> unlock(String digits) async {
+    await enter(digits);
+    await until(() => container.read(sessionProvider) is SessionOpen, 'open');
+    await until(() => find.byType(LockScreen).evaluate().isEmpty, 'the diary');
+  }
+
+  Future<void> lockNow() async {
+    container.read(lockControlsProvider).lock();
+    await expectScreen(LockScreen);
+  }
+
+  Future<void> openSettings() => tap(find.text(tr.tabSettings).last);
+}
+
+/// Every vibration that is asked for.
+List<Object?> recordHaptics(WidgetTester tester) {
+  final felt = <Object?>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') felt.add(call.arguments);
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return felt;
+}
+
+/// What stands on the screen, in order.
+List<String> textsOn(WidgetTester tester) => [
+  for (final text in tester.widgetList<Text>(find.byType(Text)))
+    text.data ?? '',
+];
+
+Future<void> lifecycle(
+  WidgetTester tester,
+  List<AppLifecycleState> states,
+) async {
+  for (final state in states) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+    await tester.pump();
+  }
+}

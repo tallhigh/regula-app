@@ -37,7 +37,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sessionControllerProvider.overrideWith(
-          () => TodaySession(diary, hasPin: true),
+          () => TodaySession(diary, locksWithPin: true),
         ),
         onboardingDoneProvider.overrideWithValue(true),
         remindersProvider.overrideWith(CountingReminders.new),
