@@ -17,6 +17,7 @@ import 'package:regula/features/lock/lock_screen.dart';
 import 'package:regula/features/lock/waiting_screen.dart';
 import 'package:regula/features/log/log_screen.dart';
 import 'package:regula/features/onboarding/welcome_screen.dart';
+import 'package:regula/features/patterns/patterns_screen.dart';
 import 'package:regula/features/period/period_edit_screen.dart';
 import 'package:regula/features/privacy/privacy_screen.dart';
 import 'package:regula/features/settings/settings_screen.dart';
@@ -55,7 +56,10 @@ Set<String> _listed({required bool welcome}) => {
 };
 
 final _anyScreen = find.byWidgetPredicate(
-  (widget) => widget is PlaceholderScreen || widget is TodayScreen,
+  (widget) =>
+      widget is PlaceholderScreen ||
+      widget is TodayScreen ||
+      widget is PatternsScreen,
   skipOffstage: false,
 );
 

@@ -1017,4 +1017,126 @@ class PseudoLocalizations extends AppLocalizationsEn {
   @override
   String otherPinBiometricsFailed(String method) =>
       pseudo(super.otherPinBiometricsFailed(method));
+
+  @override
+  String get rulerContinues => pseudo(super.rulerContinues);
+
+  @override
+  String get rulerNotDrawn => pseudo(super.rulerNotDrawn);
+
+  @override
+  String rulerNotDrawnFrom(String startDate, String length) =>
+      pseudo(super.rulerNotDrawnFrom(startDate, length));
+
+  @override
+  String patternsRange(int min, int max) =>
+      pseudo(super.patternsRange(min, max));
+
+  @override
+  String patternsSameLength(int count, int days) =>
+      pseudo(super.patternsSameLength(count, days));
+
+  @override
+  String patternsLegend(int count) =>
+      pseudo(super.patternsLegend(count));
+
+  @override
+  String patternsCycleSpoken(String cycle, int symptomDays) =>
+      pseudo(super.patternsCycleSpoken(cycle, symptomDays));
+
+  @override
+  String patternsMonthSymptoms(String month) =>
+      pseudo(super.patternsMonthSymptoms(month));
+
+  @override
+  String patternsRecordedDays(int count) =>
+      pseudo(super.patternsRecordedDays(count));
+
+  @override
+  String get patternsMonthNoRecord => pseudo(super.patternsMonthNoRecord);
+
+  @override
+  String get patternsMonthNoSymptom => pseudo(super.patternsMonthNoSymptom);
+
+  @override
+  String get patternsFirstCycle => pseudo(super.patternsFirstCycle);
+
+  @override
+  String get patternsSecondCycle => pseudo(super.patternsSecondCycle);
+
+  @override
+  String patternsNeeds(int cycles, int days) =>
+      pseudo(super.patternsNeeds(cycles, days));
+
+  @override
+  String patternsNeedsDays(int days) =>
+      pseudo(super.patternsNeedsDays(days));
+
+  @override
+  String get patternsCompletedCycles => pseudo(super.patternsCompletedCycles);
+
+  @override
+  String get patternsSymptomRecord => pseudo(super.patternsSymptomRecord);
+
+  @override
+  String patternsProgress(int done, int total) =>
+      pseudo(super.patternsProgress(done, total));
+
+  @override
+  String patternsProgressDays(int done, int total) =>
+      pseudo(super.patternsProgressDays(done, total));
+
+  @override
+  String patternsProgressSpoken(String name, int done, int total) =>
+      pseudo(super.patternsProgressSpoken(name, done, total));
+
+  @override
+  String get patternsLogToday => pseudo(super.patternsLogToday);
+
+  @override
+  String get patternsAddPeriods => pseudo(super.patternsAddPeriods);
+
+  @override
+  String patternsSummaryTitle(String month) =>
+      pseudo(super.patternsSummaryTitle(month));
+
+  @override
+  String get patternsSummaryRecords => pseudo(super.patternsSummaryRecords);
+
+  @override
+  String get patternsSummaryBleeding => pseudo(super.patternsSummaryBleeding);
+
+  @override
+  String get patternsSummarySymptoms => pseudo(super.patternsSummarySymptoms);
+
+  @override
+  String patternsFound(String first, String second) =>
+      pseudo(super.patternsFound(first, second));
+
+  @override
+  String patternsFoundPaid(int days) =>
+      pseudo(super.patternsFoundPaid(days));
+
+  @override
+  String patternsFoundOpen(int days) =>
+      pseudo(super.patternsFoundOpen(days));
+
+  @override
+  String patternsFoundMore(int count) =>
+      pseudo(super.patternsFoundMore(count));
+
+  @override
+  String get patternsPro => pseudo(super.patternsPro);
+
+  @override
+  String get patternsSleep => pseudo(super.patternsSleep);
+
+  @override
+  String get patternsCycleDay => pseudo(super.patternsCycleDay);
+
+  @override
+  String get patternsPain => pseudo(super.patternsPain);
+
+  @override
+  String get patternsMood => pseudo(super.patternsMood);
 }

@@ -27,7 +27,20 @@ class CycleRuler extends StatelessWidget {
     this.showDayNumbers = true,
     this.formatDay = _latinDigits,
     super.key,
-  });
+  }) : _isEmpty = false;
+
+  /// Faint ticks in the place of a cycle that has not come yet, as in
+  /// `Patterns-Empty`. A screen reader skips it.
+  CycleRuler.empty({
+    required int dayCount,
+    required this.height,
+    this.scaleDays,
+    super.key,
+  }) : data = CycleRulerData(dayCount: dayCount),
+       semanticsLabel = null,
+       showDayNumbers = false,
+       formatDay = _latinDigits,
+       _isEmpty = true;
 
   final CycleRulerData data;
 
@@ -43,6 +56,7 @@ class CycleRuler extends StatelessWidget {
 
   final bool showDayNumbers;
   final RulerDayFormatter formatDay;
+  final bool _isEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -50,26 +64,30 @@ class CycleRuler extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final extra = showDayNumbers ? textScaler.scale(fontSize) - fontSize : 0;
 
+    final colors = context.colors;
+
+    final drawing = SizedBox(
+      width: double.infinity,
+      height: height + extra,
+      child: CustomPaint(
+        painter: CycleRulerPainter(
+          data: data,
+          colors: _isEmpty ? colors.copyWith(tick: colors.line) : colors,
+          textDirection: Directionality.of(context),
+          scaleDays: scaleDays,
+          textScaler: textScaler,
+          formatDay: showDayNumbers ? formatDay : null,
+        ),
+      ),
+    );
+    if (_isEmpty) return drawing;
     return Semantics(
       container: true,
       image: true,
       label:
           semanticsLabel?.call(data.summary) ??
           rulerSentence(AppLocalizations.of(context), data.summary),
-      child: SizedBox(
-        width: double.infinity,
-        height: height + extra,
-        child: CustomPaint(
-          painter: CycleRulerPainter(
-            data: data,
-            colors: context.colors,
-            textDirection: Directionality.of(context),
-            scaleDays: scaleDays,
-            textScaler: textScaler,
-            formatDay: showDayNumbers ? formatDay : null,
-          ),
-        ),
-      ),
+      child: drawing,
     );
   }
 }
