@@ -52,5 +52,12 @@ void main() {
           ),
         );
     expect(await database.countRecords(), (periods: 0, days: 3));
+    // A medication on a day that already counts.
+    await database
+        .into(database.medicationLogs)
+        .insert(
+          MedicationLogsCompanion.insert(day: day, medicationId: medication),
+        );
+    expect(await database.countRecords(), (periods: 0, days: 3));
   });
 }
