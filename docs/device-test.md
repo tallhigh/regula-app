@@ -171,3 +171,34 @@ Aşağıdaki adımlar ödeme ekranı eklendikten sonra yapılır.
 4. Çevrimdışıyken bir aylık Sandbox aboneliğinin süresi dolsun, uygulamayı aç. Beklenen: yetki sürer. Bağlantıyı aç. Beklenen: mağazanın durumu gelir.
 5. İade iste, aile paylaşımını kapat (açıksa) ve onay bekleyen satın almayı (Ask to Buy) dene. Beklenen: `docs/entitlement.md` tablosu.
 6. Pro'dan Plus'a in. Beklenen: sonuç `unconfirmed`, Pro yenileme gününe kadar sürer.
+
+## Dosya paylaşma ve seçme, iki platform
+
+Kurallar `docs/backup-screens.md` dosyasındadır. Hiçbiri simülatörde ya da emülatörde denenmedi. Aksi yazmıyorsa PIN kurulu, süre `1 dakika`.
+
+1. Birkaç kayıt gir, `Yedekle`. iOS'ta Dosyalar'a kaydet, Android'de bir klasör seç. Beklenen: başarı ekranı, dosya `regula-<tarih>.regula` adıyla orada, eklenmiş başka uzantı yok.
+2. O dosyayı geri yüklemede seç, parolayı yaz. Beklenen: ad ve boy doğru, kayıtlar gelir.
+3. CSV ver. Beklenen: dosya açılır, adı `regula-<tarih>.csv`.
+4. Menüyü ve seçiciyi açıp vazgeç. iOS'ta hem düğmeyle hem aşağı çekerek, iPad'de dışına dokunarak. Beklenen: hata yok, ekran yeniden kullanılabilir. Yedek parola sormadan yeniden verilebilir.
+5. 32 MB'tan büyük bir dosya seç, birini de bulut sürücüsünden. Beklenen: çok büyük uyarısı, uygulama kapanmaz. Sonra 25-32 MB arası bir dosya seç. Beklenen: yedek değil uyarısı ya da okunamadı, uygulama kapanmaz. Eski, az bellekli bir telefonda da yap.
+6. Bulutta duran ve telefona inmemiş bir yedeği seç, bir de uçak modunda. Beklenen: açılır ya da okunamadı der, ekran takılmaz.
+7. Menü ya da seçici açıkken ana ekrana git, 2 dakika bekle, dön. Beklenen: menü yok, kilit ekranı var. Öteki PIN ile gir, geri yüklemeyi ve CSV'yi aç. Beklenen: ilk durum, önceki dosyadan iz yok.
+8. Aynısını 5 sn sonra dönerek yap. Beklenen: menü durur ve çalışır.
+
+### iOS
+
+9. Süre `Hemen` iken 1 ve 2. adımları yap. Beklenen: menü ve seçici açıkken kilitlenmez.
+10. Süre `Hemen` iken menüden Mail, Mesajlar, AirDrop ve bir başka uygulamanın eklentisini dene. Beklenen: dosya bozulmadan ulaşır, eklenti ekranı kapanana kadar kilit gelmez. Menüde `Kopyala` yok.
+11. Geçici kopya: Xcode > Devices > Regula > Download Container. `tmp` klasörüne bak. Menü açıkken: bir `handover-*`. Kayıttan, vazgeçmeden ve 7. adımdan sonra: `handover-*` ve `-Inbox` yok ya da boş.
+12. Menü açıkken uygulamayı Xcode'dan durdur, yeniden aç, `tmp` klasörüne bak. Beklenen: boş.
+13. Menü açıkken bildirim merkezini indir ve kaldır. Beklenen: örtü gelir ve kalkar, menü yerinde. Önizleme, iOS 6. adımını da yap.
+14. Menü kapandıktan sonra bir parola alanına dokun. Beklenen: klavye gelir.
+
+### Android
+
+15. Süre `Hemen` iken yedek ver ve dosya seç. Bugünkü davranış: sistem ekranı hemen kapanır, kilit ekranı gelir. Karar bekliyor. PIN yokken beklenen: ikisi de çalışır.
+16. `Farklı kaydet` ekranında var olan, daha büyük bir yedeği seçip üzerine yaz, sonra onu geri yükle. Beklenen: açılır, sonunda eski dosyadan kalan yok.
+17. 15. adımdan sonra klasöre bak. Beklenen: boş ya da yarım dosya yok.
+18. Geliştirici seçeneklerinde `Etkinlikleri saklama` açıkken `Farklı kaydet` ile yer seç. Beklenen: uygulama baştan açılır, klasörde boş dosya kalmaz, var olan dolu dosyalar durur.
+19. `adb shell dumpsys package com.softxware.regula | grep -E "INTERNET|STORAGE"`. Beklenen: çıktı yok.
+20. `adb logcat` açıkken 1-4. adımları yap ve dosya adını ara. Beklenen: `com.softxware.regula` sürecinin satırlarında ad yok.
