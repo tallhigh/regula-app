@@ -16,6 +16,8 @@ import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_tab_bar.dart';
 
+import '../services/purchases/fake_store.dart';
+
 /// Behaves like a session with a PIN, without a vault or files.
 class FakeSession extends SessionController {
   @override
@@ -136,6 +138,9 @@ Future<TestApp> pumpNavigation(
   final container = ProviderContainer(
     overrides: [
       sessionControllerProvider.overrideWith(FakeSession.new),
+      // The screen about the plans asks a store.
+      storeGatewayProvider.overrideWithValue(FakeStore()),
+      entitlementStoreProvider.overrideWithValue(MemoryEntitlementStore()),
       entitlementProvider.overrideWith(_NoStore.new),
       if (onboardingDone != null)
         onboardingDoneProvider.overrideWith((ref) => onboardingDone()),

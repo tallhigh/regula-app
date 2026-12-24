@@ -23,6 +23,7 @@ import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 
+import '../../services/purchases/fake_store.dart';
 import '../../services/session/support.dart';
 import '../patterns/support.dart' show FixedEntitlement;
 
@@ -65,6 +66,9 @@ class WelcomeApp {
         sessionDeviceProvider.overrideWithValue(phone.device),
         notificationChannelProvider.overrideWithValue(phone.notifications),
         localNowProvider.overrideWithValue(now),
+        // The screen about the plans asks a store.
+        storeGatewayProvider.overrideWithValue(FakeStore()),
+        entitlementStoreProvider.overrideWithValue(MemoryEntitlementStore()),
         entitlementProvider.overrideWith(
           () => FixedEntitlement(Entitlement.free),
         ),
