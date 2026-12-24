@@ -1,11 +1,15 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
+import 'package:regula/features/period/period_changes.dart';
 
 /// The time of the last change of a day decides which record a merge keeps.
 void main() {
@@ -61,7 +65,7 @@ void main() {
     await database.saveDayLabel(DayLabel(day: day, labelId: label));
     await expectChanged({day});
     await database.saveDayLabel(DayLabel(day: day, labelId: label));
-    await expectChanged({day});
+    await expectChanged({});
     await database.removeDayLabel(day, label);
     await expectChanged({day});
 
@@ -102,5 +106,262 @@ void main() {
     expect(await edits(), hasLength(4));
     await database.deletePeriod((added as PeriodsSaved).periods.single.id);
     expect(await edits(), isEmpty);
+  });
+
+  group('a day whose content stays keeps its time', () {
+    late Period period;
+    setUp(() async {
+      final added = await database.addPeriod(day, day.addDays(3));
+      period = (added as PeriodsSaved).periods.single;
+      await database.saveDayLog(DayLog(day: day.addDays(1), note: 'n'));
+      await edits();
+      await age();
+    });
+
+    test('when a period gets longer or shorter', () async {
+      await database.editPeriod(period.id, day, day.addDays(4));
+      await expectChanged({day.addDays(4)});
+      await database.editPeriod(period.id, day.addDays(-1), day.addDays(4));
+      await expectChanged({day.addDays(-1)});
+      await database.editPeriod(period.id, day, day.addDays(3));
+      await expectChanged({});
+    });
+
+    test('when a period is entered inside or over it', () async {
+      await database.addPeriod(day.addDays(1), day.addDays(2));
+      await expectChanged({});
+      await database.addPeriod(day.addDays(-1), day.addDays(4));
+      await expectChanged({day.addDays(-1), day.addDays(4)});
+    });
+
+    test('when it is saved again as it is', () async {
+      await database.saveDayLog(DayLog(day: day.addDays(1), note: 'n'));
+      await database.savePeriodDetails(
+        period.id,
+        note: 'x',
+        excludedFromPrediction: true,
+      );
+      await expectChanged({});
+    });
+
+    test('when the calendar takes a change back', () async {
+      final undo = await PeriodUndo.delete(database, period.id);
+      await undo.restore(database);
+      expect(await edits(), {for (var i = 0; i < 4; i++) day.addDays(i): 1000});
+    });
+
+    test('but not once a backup has read the change', () async {
+      final undo = await PeriodUndo.delete(database, period.id);
+      await edits();
+      await undo.restore(database);
+      final now = await edits();
+      expect(now[day], greaterThan(1000));
+    });
+  });
+
+  test('a change of the label list is no change of a day', () async {
+    final label = await custom();
+    await database.saveDayLog(DayLog(day: day, pain: 1));
+    await database.saveDayLabel(DayLabel(day: day, labelId: label));
+    await database.saveDayLabel(DayLabel(day: day.addDays(1), labelId: label));
+    await edits();
+    await age();
+    await database.updateCustomLabelName(label, 'b', reservedNames: const []);
+    await database.setLabelEnabled(label, enabled: false);
+    await database.arrangeLabels([label]);
+    await database.deleteCustomLabel(label, recordedDays: 2);
+    // The second day has nothing left.
+    expect(await edits(), {day: 1000});
+  });
+
+  test('a trigger that becomes a symptom does not change the time', () async {
+    final cramps = (await database.readLabels()).firstWhere(
+      (label) => label.key == BuiltInLabel.cramps.name,
+    );
+    await database.customStatement(
+      "UPDATE labels SET \"group\" = 'trigger' WHERE id = ${cramps.id}",
+    );
+    await database.saveDayLog(DayLog(day: day, noSymptoms: true, mood: 3));
+    await database.saveDayLabel(
+      DayLabel(day: day, labelId: cramps.id, severity: 1),
+    );
+    await edits();
+    await age();
+    await database.updateLabelCatalog();
+    final content = await database.readContent();
+    expect(content.dayLogs.single.noSymptoms, isNull);
+    expect(content.editedAt, {day: 1000});
+  });
+
+  test('a new time is after the old one, whatever the clock says', () async {
+    await database.saveDayLog(DayLog(day: day, pain: 0));
+    for (final (pain, stored, expected) in [
+      (1, 4000000000, 4000000001),
+      (2, 253402300799, 253402300799),
+    ]) {
+      await database.customStatement(
+        'UPDATE day_edits SET edited_at = $stored',
+      );
+      await edits();
+      await database.saveDayLog(DayLog(day: day, pain: pain));
+      expect(await edits(), {day: expected});
+    }
+  });
+
+  test('a change that fails leaves the time', () async {
+    await database.saveDayLog(DayLog(day: day, pain: 0));
+    await edits();
+    await age();
+    await expectLater(
+      database.transaction(() async {
+        await database.saveDayLog(DayLog(day: day, pain: 1));
+        throw StateError('no');
+      }),
+      throwsStateError,
+    );
+    await expectChanged({});
+  });
+
+  test('random actions: only a changed day gets a new time', () async {
+    final random = Random(27);
+    Future<Map<Day, String>> contents() async {
+      final parts = <Day, List<String>>{};
+      void add(Day day, String part) => (parts[day] ??= []).add(part);
+      for (final log in await database.select(database.dayLogs).get()) {
+        add(
+          log.day,
+          'log ${log.bleeding} ${log.notPeriod} ${log.pain} ${log.mood} '
+          '${log.sleepMinutes} ${log.noSymptoms} ${log.note}',
+        );
+      }
+      for (final r in await database.select(database.dayLabels).get()) {
+        add(r.day, 'label ${r.labelId} ${r.severity} ${r.durationMinutes}');
+      }
+      for (final r in await database.select(database.medicationLogs).get()) {
+        add(r.day, 'medication ${r.medicationId} ${r.minuteOfDay}');
+      }
+      for (final r in await database.select(database.periodDays).get()) {
+        add(r.day, 'mark');
+      }
+      return {
+        for (final MapEntry(:key, :value) in parts.entries)
+          key: (value..sort()).join(';'),
+      };
+    }
+
+    Future<Map<Day, int>> times() async => {
+      for (final row in await database.select(database.dayEdits).get())
+        row.day: row.editedAt,
+    };
+
+    final labels = await database.readLabels();
+    final medication = await database
+        .into(database.medications)
+        .insert(
+          MedicationsCompanion.insert(
+            name: 'm',
+            kind: MedicationKind.medication,
+          ),
+        );
+    var (kept, changed) = (0, 0);
+    PeriodUndo? undo;
+
+    Future<void> act() async {
+      final some = day.addDays(random.nextInt(25));
+      final periods = await database.readPeriods();
+      final period = periods.isEmpty
+          ? null
+          : periods[random.nextInt(periods.length)];
+      switch (random.nextInt(10)) {
+        case 0:
+          await database.addPeriod(
+            some,
+            some.addDays(random.nextInt(6)),
+            confirmed: true,
+          );
+        case 1 || 2 when period != null:
+          final start = period.start.addDays(random.nextInt(3) - 1);
+          await database.editPeriod(
+            period.id,
+            start,
+            start.addDays(random.nextInt(7)),
+            confirmed: true,
+          );
+        case 3 when period != null:
+          undo = await PeriodUndo.delete(database, period.id);
+        case 4 when undo != null:
+          await undo!.restore(database);
+        case 5:
+          final label = labels[random.nextInt(2) == 0 ? 0 : labels.length - 1];
+          await database.saveDayLabel(
+            DayLabel(
+              day: some,
+              labelId: label.id,
+              severity: label.kind == LabelKind.severity ? 1 : null,
+            ),
+          );
+        case 6:
+          await database.removeDayLabel(some, labels.first.id);
+        case 7:
+          await database.transaction(
+            () => random.nextBool()
+                ? (database.delete(
+                    database.medicationLogs,
+                  )..where((t) => t.day.equalsValue(some))).go()
+                : database
+                      .into(database.medicationLogs)
+                      .insert(
+                        MedicationLogsCompanion.insert(
+                          day: some,
+                          medicationId: medication,
+                        ),
+                      ),
+          );
+        default:
+          await database.saveDayLog(
+            DayLog(
+              day: some,
+              bleeding: [null, ...Bleeding.values][random.nextInt(6)],
+              notPeriod: random.nextInt(4) == 0,
+              pain: random.nextBool() ? 0 : null,
+              noSymptoms: random.nextInt(4) == 0 ? true : null,
+            ),
+            confirmed: true,
+          );
+      }
+    }
+
+    for (var round = 0; round < 60; round++) {
+      await database.readContent();
+      await database.customStatement(
+        'UPDATE day_edits SET edited_at = 1000 + rowid',
+      );
+      final (startContent, startTimes) = (await contents(), await times());
+      expect(startTimes.keys.toSet(), startContent.keys.toSet());
+      for (var i = 0; i < 8; i++) {
+        final (before, timesBefore) = (await contents(), await times());
+        await act();
+        final (after, timesAfter) = (await contents(), await times());
+        expect(timesAfter.keys.toSet(), after.keys.toSet());
+        for (final day in after.keys) {
+          if (before[day] == after[day]) {
+            expect(timesAfter[day], timesBefore[day]);
+          }
+        }
+      }
+      final (endContent, endTimes) = (await contents(), await times());
+      for (final MapEntry(key: day, value: content) in endContent.entries) {
+        final start = startTimes[day];
+        if (content == startContent[day]) {
+          expect(endTimes[day], start);
+          kept++;
+        } else {
+          expect(endTimes[day], greaterThan(start ?? 1000000));
+          changed++;
+        }
+      }
+    }
+    expect(kept, greaterThan(200));
+    expect(changed, greaterThan(200));
   });
 }

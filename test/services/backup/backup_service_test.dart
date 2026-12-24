@@ -30,6 +30,9 @@ import 'support.dart';
 /// Every later version has to open it. Never make it again.
 const _vector = 'test/services/backup/vector_v1.regula';
 
+/// The same with the settings of the app, 3 passes and 64 MiB.
+const _standardVector = 'test/services/backup/vector_v1_standard.regula';
+
 void main() {
   late BackupService service;
   late SodiumSumo sodium;
@@ -137,8 +140,8 @@ void main() {
       expect(notes[Day(2026, 12, 20)], 'telefondaki');
       expect(notes[Day(2021, 12, 24)], noteOfTheDay);
       expect(content.periods.last.start, Day(2027, 1, 30));
-      // An unsaved draft belongs to the phone, the welcome is over.
-      expect(await diary.readSetting('log_draft/2026-12-20'), 'taslak');
+      // A draft from before could overwrite the restored day.
+      expect(await diary.readSetting('log_draft/2026-12-20'), isNull);
       expect(await diary.isWelcomeOpen(), isFalse);
 
       final once = await dump(diary);
@@ -513,6 +516,77 @@ void main() {
       }
     });
 
+    test('closing the diary stops a change that wrote nothing yet', () async {
+      final target = tempDatabaseFile();
+      final diary = await RegulaDatabase.open(target, testKey());
+      await diary.setUpLabels(const {});
+      await diary.saveDayLog(DayLog(day: Day(2026, 1, 1), note: 'eski'));
+      final old = await dump(diary);
+      late final Future<void> closing;
+      await expectLater(
+        diary.changeContent((stored) async {
+          closing = diary.close();
+          return const DiaryContent();
+        }, dropOtherSettings: true),
+        throwsFailure(DatabaseFailureKind.operation),
+      );
+      await closing;
+      final again = await RegulaDatabase.open(target, testKey());
+      addTearDown(again.close);
+      expect(await dump(again), old);
+    });
+
+    test('a diary that could not be restored gives no file', () async {
+      await phone
+          .into(phone.labels)
+          .insert(
+            LabelsCompanion.insert(
+              customName: Value('x' * 31),
+              group: LabelGroup.custom.name,
+              kind: LabelKind.presence,
+              position: 0,
+            ),
+          );
+      await expectLater(
+        service.create(phone, password()),
+        throwsA(BackupFailure.diaryNotReadable),
+      );
+    });
+
+    test('a file above the size limit, before any work', () async {
+      expect(const BackupLimits().maxFileBytes, 32 * 1024 * 1024);
+      expect(file.length * 50, lessThan(32 * 1024 * 1024));
+      // The app accepts no weak setting, so another error would show that the
+      // size is not looked at first.
+      final large = Uint8List(32 * 1024 * 1024 + 1)
+        ..setAll(0, BackupFile.signature);
+      expect(
+        () => BackupService(sodium).check(large),
+        throwsA(BackupFailure.tooLarge),
+      );
+
+      BackupService upTo(int bytes) => BackupService(
+        sodium,
+        kdf: fastKdf,
+        limits: BackupLimits(
+          minPasses: 1,
+          minMemoryKiB: 1024,
+          maxFileBytes: bytes,
+        ),
+      );
+      upTo(file.length).check(file);
+      await expectLater(
+        upTo(file.length - 1).open(file, password()),
+        throwsA(BackupFailure.tooLarge),
+      );
+      // Such a file could not be restored either.
+      await expectLater(
+        upTo(1000).create(phone, password()),
+        throwsA(BackupFailure.tooLarge),
+      );
+      expect(await dump(phone), before);
+    });
+
     test('closing the diary during a restore is all or nothing', () async {
       final target = tempDatabaseFile();
       final diary = await RegulaDatabase.open(target, testKey());
@@ -556,21 +630,78 @@ void main() {
     );
   });
 
-  test('the settings of the app open their own file', () async {
+  test('a file with the settings of the app opens with its limits', () async {
     final app = BackupService(sodium);
-    expect(app.kdf.memoryKiB, 64 * 1024);
-    expect(app.kdf.passes, 3);
-    final diary = await otherDiary();
-    final made = await app.create(diary, password());
-    final other = await newDiary();
+    final bytes = File(_standardVector).readAsBytesSync();
+    final header = ByteData.sublistView(bytes);
+    expect(header.getUint32(12), app.kdf.passes);
+    expect(header.getUint32(16), app.kdf.memoryKiB);
+    expect((app.kdf.passes, app.kdf.memoryKiB), (3, 64 * 1024));
+    final diary = await newDiary();
     await app.restore(
-      other,
-      await app.open(made, password()),
+      diary,
+      await app.open(bytes, password()),
       RestoreMode.replace,
     );
-    expect((await dump(other))['day_logs'], (await dump(diary))['day_logs']);
+    final content = await diary.readContent();
+    expect(content.dayLogs.single.note, noteOfTheDay);
+    expect(content.dayLogs.single.day, Day(2026, 12, 6));
+    expect(content.editedAt.values, [1796515200]);
     // The app refuses the weak setting of the other tests.
     expect(() => app.check(file), throwsA(BackupFailure.settingsOutOfRange));
+  });
+
+  test('the diary says whether a restore would overwrite something', () async {
+    Future<void> expectEntries(
+      Future<void> Function(RegulaDatabase diary) write, {
+      bool entries = true,
+    }) async {
+      final diary = await newDiary();
+      expect(await diary.hasEntries(), isFalse);
+      await write(diary);
+      expect(await diary.hasEntries(), entries);
+    }
+
+    final day = Day(2026, 12, 6);
+    await expectEntries(
+      (d) => d.changeTrackingTopics({TrackingTopic.pcos}),
+      entries: false,
+    );
+    await expectEntries((d) => d.writeShowPredictions(false), entries: false);
+    await expectEntries((d) => d.saveDayLog(DayLog(day: day, pain: 0)));
+    await expectEntries((d) => d.addPeriod(day, day));
+    await expectEntries(
+      (d) async => d.saveDayLabel(
+        DayLabel(
+          day: day,
+          labelId: (await d.readLabels()).first.id,
+          severity: 1,
+        ),
+      ),
+    );
+    await expectEntries(
+      (d) => d.insertCustomLabel(
+        'a',
+        LabelKind.presence,
+        maxCustom: null,
+        reservedNames: const [],
+      ),
+    );
+    await expectEntries(
+      (d) => d
+          .into(d.medications)
+          .insert(
+            MedicationsCompanion.insert(
+              name: 'm',
+              kind: MedicationKind.supplement,
+            ),
+          ),
+    );
+    await expectEntries((d) async {
+      await d.openToWelcome();
+      await d.saveWelcomePeriod(day, showPredictions: true);
+      await d.closeToWelcome();
+    });
   });
 
   test('a file made earlier opens with the same content', () async {

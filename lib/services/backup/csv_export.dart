@@ -164,13 +164,32 @@ String? _time(int? minuteOfDay) {
   return '${two(minuteOfDay ~/ 60)}:${two(minuteOfDay % 60)}';
 }
 
-/// RFC 4180 in UTF-8 with a byte order mark, which Excel needs to read UTF-8.
-Uint8List encodeCsv(List<List<String>> rows) => utf8.encode(
-  '\uFEFF${[for (final row in rows) '${row.map(_escape).join(',')}\r\n'].join()}',
-);
+/// A spreadsheet expects the list separator of its language on a double click.
+enum CsvSeparator {
+  comma(','),
+  semicolon(';');
 
-final _formula = RegExp(r'^[=+\-@\t\r\n]');
-final _special = RegExp('[",\r\n]');
+  const CsvSeparator(this.character);
+
+  final String character;
+}
+
+/// RFC 4180 in UTF-8 with a byte order mark, which Excel needs to read UTF-8.
+Uint8List encodeCsv(List<List<String>> rows, CsvSeparator separator) =>
+    utf8.encode(
+      [
+        '\uFEFF',
+        for (final row in rows)
+          '${row.map(_escape).join(separator.character)}\r\n',
+      ].join(),
+    );
+
+/// The wide forms are typed on Chinese and Japanese keyboards. Some programs
+/// read them, and signs after a space, as a formula too.
+final _formula = RegExp(r'^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])');
+
+/// Both separators, because a program can split at the other one.
+final _special = RegExp('[",;\r\n]');
 
 /// A cell that starts like a formula gets an apostrophe, so that a spreadsheet
 /// shows it as text and does not run it.

@@ -3,20 +3,24 @@ import 'dart:typed_data';
 import 'package:regula/services/backup/backup_crypto.dart';
 import 'package:regula/services/backup/backup_failure.dart';
 
-/// The key stretching that a backup may ask for. Without an upper limit a
-/// hostile file could take all memory of the phone.
+/// What a backup may ask for. Without upper limits a hostile file could take
+/// all memory of the phone.
 class BackupLimits {
   const BackupLimits({
     this.minPasses = 2,
     this.maxPasses = 10,
     this.minMemoryKiB = 19 * 1024,
     this.maxMemoryKiB = 64 * 1024,
+    this.maxFileBytes = 32 * 1024 * 1024,
   });
 
   final int minPasses;
   final int maxPasses;
   final int minMemoryKiB;
   final int maxMemoryKiB;
+
+  /// Five years with something on every day need less than 0.5 MB.
+  final int maxFileBytes;
 
   bool allow(BackupKdf params) =>
       params.passes >= minPasses &&
@@ -40,6 +44,7 @@ class BackupFile {
     for (var i = 0; i < file.length && i < signature.length; i++) {
       if (file[i] != signature[i]) throw BackupFailure.notABackup;
     }
+    if (file.length > limits.maxFileBytes) throw BackupFailure.tooLarge;
     if (file.length < headerLength + digestLength) {
       throw BackupFailure.truncated;
     }

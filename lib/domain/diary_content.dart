@@ -11,6 +11,9 @@ abstract final class DiarySettings {
   static const labelOrder = 'label_order';
   static const showPredictions = 'show_predictions';
 
+  /// Starts the key of an unsaved draft of a day. Never in a backup.
+  static const draftPrefix = 'log_draft/';
+
   static const all = {trackingTopics, labelOrder, showPredictions};
 }
 

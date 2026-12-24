@@ -24,6 +24,10 @@ enum BackupFailure implements Exception {
   /// The file asks for more or less key stretching than this app accepts.
   settingsOutOfRange,
 
+  /// The file is larger than this app accepts, or the diary would make such a
+  /// file.
+  tooLarge,
+
   /// The phone has too little free memory for the key stretching right now.
   outOfMemory,
 

@@ -37,7 +37,10 @@ final _texts = CsvTexts(
 );
 
 /// Reads RFC 4180 the way a spreadsheet does.
-List<List<String>> _parse(String text) {
+List<List<String>> _parse(
+  String text, [
+  CsvSeparator separator = CsvSeparator.comma,
+]) {
   final rows = <List<String>>[];
   var row = <String>[];
   final cell = StringBuffer();
@@ -55,7 +58,7 @@ List<List<String>> _parse(String text) {
       }
     } else if (char == '"') {
       quoted = true;
-    } else if (char == ',' || char == '\r') {
+    } else if (char == separator.character || char == '\r') {
       row.add('$cell');
       cell.clear();
       if (char == '\r') {
@@ -73,14 +76,16 @@ List<List<String>> _parse(String text) {
 
 void main() {
   group('cells', () {
-    String line(List<String> cells) =>
-        utf8.decode(encodeCsv([cells]).sublist(3));
+    String line(
+      List<String> cells, [
+      CsvSeparator separator = CsvSeparator.comma,
+    ]) => utf8.decode(encodeCsv([cells], separator).sublist(3));
 
     test('starts with the byte order mark, lines end with CRLF', () {
       final bytes = encodeCsv([
         ['ş', '0'],
         ['', ''],
-      ]);
+      ], CsvSeparator.comma);
       expect(bytes.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
       expect(utf8.decode(bytes.sublist(3)), 'ş,0\r\n,\r\n');
     });
@@ -93,6 +98,12 @@ void main() {
       expect(line(['\r=1']), '"\'\r=1"\r\n');
       expect(line(['\n=1']), '"\'\n=1"\r\n');
       expect(line(['=A1,"b"']), '"\'=A1,""b"""\r\n');
+      for (final start in [' =', '   +', '\u00A0-', '\u3000@', ' \u2003=']) {
+        expect(line(['${start}1']), "'${start}1\r\n");
+      }
+      for (final start in ['＝', '＋', '－', '＠', ' ＝']) {
+        expect(line(['${start}1']), "'${start}1\r\n");
+      }
       expect(line(['1-1', 'a=b', "'"]), "1-1,a=b,'\r\n");
     });
 
@@ -102,6 +113,22 @@ void main() {
         '"a,b","a""b","a\nb","a\r\nb",a b\r\n',
       );
     });
+  });
+
+  test('both separators give back the same cells', () {
+    final rows = [
+      ['a;b', 'a,b', 'a"b', '', '0', 'a\r\nb', '08:05; 21:30'],
+      ['x', ';', ',', '"', '\n', ' ', 'ş'],
+    ];
+    for (final separator in CsvSeparator.values) {
+      final text = utf8.decode(encodeCsv(rows, separator).sublist(3));
+      // A program that splits at the other one finds no cell to split.
+      expect(text, contains('"a;b"'));
+      expect(text, contains('"a,b"'));
+      rows[1][4] = "'\n";
+      expect(_parse(text, separator), rows);
+      rows[1][4] = '\n';
+    }
   });
 
   test('one row for each recorded day, empty is not zero', () async {
@@ -166,8 +193,7 @@ void main() {
     }
 
     final service = await fastService();
-    final bytes = await service.exportCsv(diary, _texts);
-    expect(_parse(utf8.decode(bytes.sublist(3))), [
+    final expected = [
       [
         'Gün', 'Regl', 'Kanama', 'Regl değil', 'Ağrı', 'Duygu', 'Uyku (dk)',
         'Belirti yok', 'Not', 'Regl notu', 'Tahmine katma', //
@@ -185,7 +211,19 @@ void main() {
       ],
       ['2026-12-14', '', 'Az', '1', ...List.filled(13, '')],
       ['2026-12-15', '', '', '', '', '', '', '1', ...List.filled(9, '')],
-    ]);
+    ];
+    for (final separator in CsvSeparator.values) {
+      final bytes = await service.exportCsv(
+        diary,
+        _texts,
+        separator: separator,
+      );
+      expect(_parse(utf8.decode(bytes.sublist(3)), separator), expected);
+    }
+    expect(
+      await service.exportCsv(diary, _texts),
+      await service.exportCsv(diary, _texts, separator: CsvSeparator.comma),
+    );
   });
 
   test('an empty diary gives only the head', () async {

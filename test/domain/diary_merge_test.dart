@@ -94,7 +94,7 @@ DiaryContent _diary({
 
 /// Everything that a merge must give in both directions.
 List<Object?> _shape(DiaryContent diary) => [
-  for (final log in diary.dayLogs) (log.day, log.bleeding, log.note),
+  for (final log in diary.dayLogs) (log.day, log.bleeding, log.pain, log.note),
   for (final p in diary.periods)
     (p.start, p.end, p.excludedFromPrediction, p.note),
   for (final e in diary.periodEntries) (e.start, e.end),
@@ -132,8 +132,8 @@ void main() {
       );
     });
 
-    test('a day is taken as a whole', () {
-      final phone = DiaryContent(
+    test('a part that only one side has stays', () {
+      final full = DiaryContent(
         labels: [_label(1, 'a')],
         medications: const [
           Medication(
@@ -151,13 +151,56 @@ void main() {
         ],
         editedAt: {_day: 1},
       );
-      final merged = _merge(phone, day(0, 2));
-      expect(merged.dayLogs.single.pain, 0);
-      expect(merged.dayLogs.single.note, isNull);
-      expect(merged.dayLabels, isEmpty);
-      expect(merged.medicationLogs, isEmpty);
-      expect(merged.labels, hasLength(1));
-      expect(merged.medications, hasLength(1));
+      // The newer log takes the place of the older one, all of it.
+      for (final merged in [_merge(full, day(0, 2)), _merge(day(0, 2), full)]) {
+        expect(merged.dayLogs.single.pain, 0);
+        expect(merged.dayLogs.single.note, isNull);
+        expect(merged.dayLabels, hasLength(1));
+        expect(merged.medicationLogs, hasLength(1));
+        expect(merged.editedAt, {_day: 2});
+      }
+      // A newer mark leaves the older log.
+      final marked = _diary(byHand: [(0, 0)], time: 2);
+      for (final merged in [_merge(full, marked), _merge(marked, full)]) {
+        expect(merged.dayLogs.single.note, 'eski');
+        expect(merged.periodDays, hasLength(1));
+        expect(merged.periods, hasLength(1));
+      }
+    });
+
+    test('the newer side decides between "no symptoms" and a symptom', () {
+      final labels = [
+        _builtIn(1, BuiltInLabel.cramps),
+        _builtIn(2, BuiltInLabel.stress),
+      ];
+      DiaryContent without(int time) => DiaryContent(
+        labels: labels,
+        dayLogs: [DayLog(day: _day, noSymptoms: true, mood: 3)],
+        editedAt: {_day: time},
+      );
+      final symptom = DiaryContent(
+        labels: labels,
+        dayLabels: [
+          DayLabel(day: _day, labelId: 1, severity: 2),
+          DayLabel(day: _day, labelId: 2),
+        ],
+        editedAt: {_day: 5},
+      );
+      for (final (time, noSymptoms, kept) in [
+        (9, true, [2]),
+        (1, null, [1, 2]),
+        // At the same time the label stays, as in the database.
+        (5, null, [1, 2]),
+      ]) {
+        for (final merged in [
+          _merge(without(time), symptom),
+          _merge(symptom, without(time)),
+        ]) {
+          expect(merged.dayLogs.single.mood, 3);
+          expect(merged.dayLogs.single.noSymptoms, noSymptoms);
+          expect([for (final r in merged.dayLabels) r.labelId], kept);
+        }
+      }
     });
 
     test('a trigger that is a symptom now takes "no symptoms" away', () {
@@ -210,7 +253,8 @@ void main() {
       expect([for (final p in merged.periods) p.note], ['n', null]);
       expect(merged.periods.every((p) => p.excludedFromPrediction), isTrue);
       expect(merged.periodEntries, hasLength(1));
-      expect(merged.periodDays, hasLength(5));
+      // The two marks below "none" stay hidden, as in the diary.
+      expect(merged.periodDays, hasLength(7));
       // An older one does not.
       expect(
         _merge(phone, _diary(levels: {3: none, 4: none}, time: 50)).periods,
@@ -218,8 +262,31 @@ void main() {
       );
     });
 
+    test('a newer mark is not hidden by an older "none"', () {
+      final phone = _diary(byHand: [(0, 1)], time: 200);
+      final file = DiaryContent(
+        dayLogs: [
+          DayLog(day: _day, bleeding: none, pain: 2),
+          DayLog(day: _day.addDays(1), bleeding: heavy, notPeriod: true),
+          DayLog(day: _day.addDays(2), bleeding: none),
+        ],
+        editedAt: {for (var i = 0; i < 3; i++) _day.addDays(i): 100},
+      );
+      for (final merged in [_merge(phone, file), _merge(file, phone)]) {
+        expect(merged.periods.single.range.days, hasLength(2));
+        final [first, second, third] = merged.dayLogs;
+        expect((first.bleeding, first.pain), (null, 2));
+        expect((second.bleeding, second.notPeriod), (heavy, false));
+        expect(third.bleeding, none);
+      }
+    });
+
     test('an entry without a mark and a period goes away', () {
-      final phone = _diary(byHand: [(0, 1)], notes: {0: 'n'});
+      final phone = _diary(
+        levels: {0: heavy, 1: heavy},
+        byHand: [(0, 1)],
+        notes: {0: 'n'},
+      );
       final file = _diary(levels: {0: none, 1: none}, time: 200);
       final merged = _merge(phone, file);
       expect(merged.periods, isEmpty);
@@ -310,6 +377,167 @@ void main() {
     });
   });
 
+  test('random days: no part is lost, whichever side is on the phone', () {
+    final random = Random(72);
+    final labels = [
+      _builtIn(1, BuiltInLabel.cramps),
+      _builtIn(2, BuiltInLabel.stress),
+      _label(3, 'a'),
+    ];
+    const medications = [
+      Medication(
+        id: 1,
+        name: 'm',
+        dose: null,
+        kind: MedicationKind.medication,
+        enabled: true,
+      ),
+    ];
+    DiaryContent make() {
+      final logs = <DayLog>[];
+      final records = <DayLabel>[];
+      final taken = <MedicationLog>[];
+      final entries = <PeriodEntry>[];
+      final marks = <PeriodDay>[];
+      final editedAt = <Day, int>{};
+      for (var i = 0; i < 12; i++) {
+        final day = _day.addDays(i);
+        final kinds = random.nextInt(16);
+        final symptoms = random.nextBool();
+        if (kinds & 1 != 0) {
+          records.addAll([
+            if (symptoms) DayLabel(day: day, labelId: 1, severity: 1),
+            if (!symptoms || random.nextBool()) DayLabel(day: day, labelId: 2),
+            if (symptoms && random.nextBool()) DayLabel(day: day, labelId: 3),
+          ]);
+        }
+        if (kinds & 2 != 0) {
+          final log = DayLog(
+            day: day,
+            bleeding: [null, ...Bleeding.values][random.nextInt(6)],
+            notPeriod: random.nextInt(3) == 0,
+            pain: random.nextBool() ? random.nextInt(3) : null,
+            noSymptoms: kinds & 1 != 0 && symptoms ? null : random.nextBool(),
+          );
+          if (!log.isEmpty) logs.add(log);
+        }
+        if (kinds & 4 != 0) {
+          taken.add(
+            MedicationLog(
+              id: taken.length + 1,
+              day: day,
+              medicationId: 1,
+              minuteOfDay: random.nextInt(3),
+            ),
+          );
+        }
+        if (kinds & 8 != 0) {
+          entries.add(PeriodEntry(id: i + 1, start: day, end: day));
+          marks.add(PeriodDay(day: day, entry: i + 1));
+        }
+        if (kinds & ~2 != 0 || logs.lastOrNull?.day == day) {
+          editedAt[day] = random.nextInt(4);
+        }
+      }
+      final ranges = periodRanges(
+        bleeding: {for (final log in logs) log.day: ?log.periodLevel},
+        marked: {for (final mark in marks) mark.day},
+      );
+      return DiaryContent(
+        labels: labels,
+        medications: medications,
+        dayLogs: logs,
+        dayLabels: records,
+        medicationLogs: taken,
+        periodEntries: entries,
+        periodDays: marks,
+        periods: [
+          for (final (i, range) in ranges.indexed)
+            Period(
+              id: i + 1,
+              start: range.start,
+              end: range.end,
+              excludedFromPrediction: false,
+              note: null,
+            ),
+        ],
+        editedAt: editedAt,
+      );
+    }
+
+    /// The parts of a day that hold something, as text.
+    Map<String, String> parts(DiaryContent diary, Day day) {
+      final log = diary.dayLogs.where((l) => l.day == day).firstOrNull;
+      final records = [
+        for (final r in diary.dayLabels)
+          if (r.day == day) '${r.labelId} ${r.severity}',
+      ]..sort();
+      final taken = [
+        for (final l in diary.medicationLogs)
+          if (l.day == day) '${l.minuteOfDay}',
+      ];
+      return {
+        if (log != null) 'log': '${log.bleeding} ${log.notPeriod} ${log.pain}',
+        if (log?.noSymptoms ?? false) 'none': 'true',
+        if (records.isNotEmpty) 'labels': '$records',
+        if (taken.isNotEmpty) 'medications': '$taken',
+        if (diary.periodDays.any((m) => m.day == day)) 'mark': 'true',
+      };
+    }
+
+    bool symptomatic(DiaryContent diary, Day day) =>
+        diary.dayLabels.any((r) => r.day == day && r.labelId != 2);
+
+    for (var n = 0; n < 1000; n++) {
+      final (a, b) = (make(), make());
+      final once = _merge(a, b);
+      bool periodDay(Day day) =>
+          once.periods.any((period) => period.range.contains(day));
+      List<Object?> shape(DiaryContent diary) => [
+        ..._shape(diary),
+        for (var i = 0; i < 12; i++) '${parts(diary, _day.addDays(i))}',
+      ];
+      expect(shape(_merge(b, a)), shape(once));
+      for (final again in [a, b, once]) {
+        expect(shape(_merge(once, again)), shape(once));
+        expect(shape(_merge(again, once)), shape(once));
+      }
+      expect(shape(_merge(a, a)), shape(a));
+
+      for (var i = 0; i < 12; i++) {
+        final day = _day.addDays(i);
+        final result = parts(once, day);
+        final hasNone = result.remove('none') != null;
+        expect(hasNone && symptomatic(once, day), isFalse);
+        for (final (own, other) in [(a, b), (b, a)]) {
+          final (mine, theirs) = (parts(own, day), parts(other, day));
+          final (time, otherTime) = (own.editedAt[day], other.editedAt[day]);
+          final otherIsNewer = (otherTime ?? -1) >= (time ?? -1);
+          for (final MapEntry(key: part, :value) in mine.entries) {
+            final kept = switch (part) {
+              // The two rules that take something away, both for the newer side.
+              'none' => hasNone || symptomatic(once, day) || otherIsNewer,
+              'labels' when otherIsNewer && theirs['none'] != null =>
+                hasNone || result['labels'] != null,
+              'log' when value == 'null false null' =>
+                result['log'] != null || symptomatic(once, day),
+              // A newer mark of the other side stands for the bleeding.
+              'log' when otherIsNewer && theirs['mark'] != null =>
+                result['log'] == value ||
+                    result['log'] == theirs['log'] ||
+                    periodDay(day) &&
+                        (result['log'] ?? '').endsWith(value.split(' ').last),
+              _ =>
+                result[part] == value ||
+                    otherIsNewer && result[part] == theirs[part],
+            };
+            expect(kept, isTrue, reason: '$n $part');
+          }
+        }
+      }
+    }
+  });
+
   group('labels', () {
     List<(String?, LabelKind, bool, int)> custom(DiaryContent diary) => [
       for (final l in diary.labels)
@@ -370,6 +598,30 @@ void main() {
       final merged = _merge(phone, file);
       expect(merged.labels, hasLength(2));
       expect(custom(_merge(merged, file)), custom(merged));
+    });
+
+    test('thousands of labels and medications take no time', () {
+      DiaryContent many(LabelKind kind) => DiaryContent(
+        labels: [
+          for (var i = 0; i < 8000; i++)
+            _label(i + 1, 'ad$i', kind: kind, position: i),
+        ],
+        medications: [
+          for (var i = 0; i < 8000; i++)
+            Medication(
+              id: i + 1,
+              name: 'm$i',
+              dose: null,
+              kind: MedicationKind.medication,
+              enabled: true,
+            ),
+        ],
+      );
+      final watch = Stopwatch()..start();
+      final merged = _merge(many(LabelKind.presence), many(LabelKind.severity));
+      expect(merged.labels, hasLength(16000));
+      expect(merged.medications, hasLength(8000));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
     });
 
     test('a built-in label is found by its key, an unknown one stays', () {

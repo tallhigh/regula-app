@@ -211,6 +211,49 @@ void main() {
       );
     }
   });
+
+  Map<String, Object?> labelled(Iterable<String> names) => {
+    ..._valid(),
+    'labels': [
+      ...(_valid()['labels']! as List<Object?>),
+      for (final name in names)
+        {
+          'name': name,
+          'group': 'custom',
+          'kind': 'presence',
+          'enabled': true,
+          'position': 1,
+        },
+    ],
+  };
+
+  test('two custom labels never have the same name', () {
+    // `özel` is there already. `I` is the same as `ı` and as `i`.
+    for (final names in [
+      ['özel'],
+      ['ÖZEL'],
+      ['a', 'A'],
+      ['ılık', 'ILIK'],
+      ['ilik', 'ILIK'],
+      ['ılık', 'x', 'İLİK', 'ilik'],
+    ]) {
+      expect(
+        () => decodeContent(utf8.encode(jsonEncode(labelled(names)))),
+        throwsA(BackupFailure.damaged),
+        reason: '$names',
+      );
+    }
+    decodeContent(utf8.encode(jsonEncode(labelled(['ılık', 'ilik', 'a']))));
+  });
+
+  test('thousands of labels are read in no time', () {
+    final json = utf8.encode(
+      jsonEncode(labelled([for (var i = 0; i < 8000; i++) 'ad$i'])),
+    );
+    final watch = Stopwatch()..start();
+    expect(decodeContent(json).labels, hasLength(8003));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+  });
 }
 
 const _remove = #remove;

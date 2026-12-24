@@ -64,7 +64,9 @@ class BackupService {
       final nonce = _crypto.randomBytes(BackupCrypto.nonceLength);
       final key = await _crypto.stretch(secret, kdf, salt);
       try {
-        return await _seal(_sodium, key, content, kdf, salt, nonce);
+        final file = await _seal(_sodium, key, content, kdf, salt, nonce);
+        if (file.length > limits.maxFileBytes) throw BackupFailure.tooLarge;
+        return file;
       } finally {
         key.dispose();
       }
@@ -109,7 +111,6 @@ class BackupService {
     final file = backup._content;
     final replace = mode == RestoreMode.replace;
     return diary.changeContent(
-      // An unsaved draft of the old diary must not end up in the new one.
       dropOtherSettings: replace,
       (stored) => _merge(replace ? const DiaryContent() : stored, file),
     );
@@ -117,10 +118,14 @@ class BackupService {
 
   /// All days of [diary] as a CSV file. It is not encrypted, and the screen has
   /// to say so before.
-  Future<Uint8List> exportCsv(RegulaDatabase diary, CsvTexts texts) async {
+  Future<Uint8List> exportCsv(
+    RegulaDatabase diary,
+    CsvTexts texts, {
+    CsvSeparator separator = CsvSeparator.comma,
+  }) async {
     // The texts come from the app's translations, which stay in this isolate.
     final rows = csvRows(await diary.readContent(), texts);
-    return _encodeCsv(rows);
+    return _encodeCsv(rows, separator);
   }
 
   BackupFile _read(Uint8List file) =>
@@ -133,8 +138,8 @@ class BackupService {
 Future<DiaryContent> _merge(DiaryContent phone, DiaryContent file) =>
     Isolate.run(() => mergeDiaries(phone: phone, file: file));
 
-Future<Uint8List> _encodeCsv(List<List<String>> rows) =>
-    Isolate.run(() => encodeCsv(rows));
+Future<Uint8List> _encodeCsv(List<List<String>> rows, CsvSeparator separator) =>
+    Isolate.run(() => encodeCsv(rows, separator));
 
 Future<Uint8List> _seal(
   SodiumSumo sodium,

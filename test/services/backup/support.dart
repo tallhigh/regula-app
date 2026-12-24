@@ -31,9 +31,11 @@ Uint8List password([String text = 'doğru parola']) => utf8.encode(text);
 
 const noteOfTheDay = 'gizli not: ağrı çoktu 🩸';
 
+QueryExecutor memoryExecutor() => NativeDatabase.memory();
+
 /// An empty diary as the app makes it.
 Future<RegulaDatabase> newDiary() async {
-  final diary = RegulaDatabase.withExecutor(NativeDatabase.memory());
+  final diary = RegulaDatabase.withExecutor(memoryExecutor());
   addTearDown(diary.close);
   await diary.setUpLabels(const {});
   return diary;
@@ -98,7 +100,15 @@ Future<Map<String, List<String>>> dump(RegulaDatabase diary) async {
 }
 
 /// Five years with something in every table and the limits of every column.
-Future<void> writeFiveYears(RegulaDatabase diary) =>
+Future<void> writeFiveYears(RegulaDatabase diary) async {
+  await _writeFiveYears(diary);
+  // Not the time of the test, so that a restore cannot get it by chance.
+  await diary.customStatement(
+    'UPDATE day_edits SET edited_at = 1600000000 + rowid * 977',
+  );
+}
+
+Future<void> _writeFiveYears(RegulaDatabase diary) =>
     diary.transaction(() async {
       final first = Day(2021, 12, 24);
       await diary.changeTrackingTopics({
@@ -257,10 +267,6 @@ Future<void> writeFiveYears(RegulaDatabase diary) =>
         if (i == 0) continue;
         await diary.saveLongCycleAnswer(cycle, LongCycleAnswer.values[i % 2]);
       }
-      // Not the time of the test, so that a restore cannot get it by chance.
-      await diary.customStatement(
-        'UPDATE day_edits SET edited_at = 1600000000 + rowid * 977',
-      );
     });
 
 DayLabel _record(Day day, Label label, int i) {

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:regula/data/cipher.dart';
 import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/database_key.dart';
+import 'package:regula/data/day_edits.dart';
 import 'package:regula/data/failure_interceptor.dart';
 import 'package:regula/data/tables.dart';
 import 'package:regula/domain/custom_labels.dart';
@@ -69,9 +70,9 @@ class MonthRecords {
     DayLabels,
     Medications,
     MedicationLogs,
+    DayEdits,
     Settings,
   ],
-  include: {'day_edits.drift'},
 )
 class RegulaDatabase extends _$RegulaDatabase {
   @visibleForTesting
@@ -133,8 +134,52 @@ class RegulaDatabase extends _$RegulaDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => transaction(m.createAll),
     onUpgrade: _upgrade,
-    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      for (final statement in setUpDayEdits) {
+        await customStatement(statement);
+      }
+      _notesDays = true;
+    },
   );
+
+  bool _notesDays = false;
+
+  /// The outermost transaction ends with [settleDayEdits].
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) {
+    if (Zone.current[this] != null) {
+      return super.transaction(action, requireNew: requireNew);
+    }
+    return runZoned(
+      () => super.transaction(() async {
+        final result = await action();
+        // Not in the transaction that creates or upgrades the tables.
+        if (_notesDays) await _settleDayEdits();
+        return result;
+      }, requireNew: requireNew),
+      zoneValues: {this: true},
+    );
+  }
+
+  Future<void> _settleDayEdits({bool stamp = true}) async {
+    if ((await customSelect(anyTouchedDay).get()).isEmpty) return;
+    for (final statement in settleDayEdits(stamp: stamp)) {
+      await customStatement(statement);
+    }
+  }
+
+  /// Runs a change of the label catalog. It can take something away from days,
+  /// but the user did not edit them, so they keep their times.
+  Future<T> _withoutDayEdits<T>(Future<T> Function() change) async {
+    await _settleDayEdits();
+    final result = await change();
+    await _settleDayEdits(stamp: false);
+    return result;
+  }
 
   /// All steps succeed together or the file stays at its old version.
   Future<void> _upgrade(Migrator m, int from, int to) async {
@@ -949,7 +994,7 @@ class RegulaDatabase extends _$RegulaDatabase {
         );
         if (becomesSymptom) {
           final days = await _symptomDays(dayLabels.labelId.equals(old.id));
-          await Future.forEach(days, _clearNoSymptoms);
+          await _withoutDayEdits(() => Future.forEach(days, _clearNoSymptoms));
         }
       }
     }
@@ -1093,6 +1138,7 @@ class RegulaDatabase extends _$RegulaDatabase {
   });
 
   /// Deletes a custom label with its records. This never depends on the plan.
+  /// The days keep the time of their last change.
   ///
   /// [recordedDays] is the number of days the user agreed to lose, see
   /// [countLabelDays]. If there are more, nothing is written.
@@ -1103,7 +1149,9 @@ class RegulaDatabase extends _$RegulaDatabase {
         }
         final records = await countLabelDays(id);
         if (records > recordedDays) return const LabelHasRecords();
-        await (delete(dayLabels)..where((t) => t.labelId.equals(id))).go();
+        await _withoutDayEdits(
+          () => (delete(dayLabels)..where((t) => t.labelId.equals(id))).go(),
+        );
         await (delete(labels)..where((t) => t.id.equals(id))).go();
         return const LabelDeleted();
       });
@@ -1212,6 +1260,21 @@ class RegulaDatabase extends _$RegulaDatabase {
   Future<void> writeShowPredictions(bool show) =>
       writeSetting(_predictionsKey, show ? null : 'off');
 
+  /// Whether the user entered anything that a restore could overwrite: a record
+  /// on any day, a period, or a label or medication of their own. The period
+  /// from the welcome counts. The choice of topics and the built-in labels do
+  /// not, unlike in [hasRecords].
+  ///
+  /// If not, a screen can restore with `RestoreMode.replace` without asking.
+  Future<bool> hasEntries() => _run(() async {
+    final row = await customSelect(
+      'SELECT $_anyEntry '
+      'OR EXISTS (SELECT 1 FROM periods) '
+      'OR EXISTS (SELECT 1 FROM period_days) AS used',
+    ).getSingle();
+    return row.read<bool>('used');
+  });
+
   /// Whether the diary holds anything of the user: a record on any day, a
   /// period, a label or medication of their own, or a choice of topics, even of
   /// none.
@@ -1257,9 +1320,9 @@ class RegulaDatabase extends _$RegulaDatabase {
   /// `mergeDiaries`. The ids in it only tie its lists together. The rows get
   /// new ids, so every screen has to read again.
   ///
-  /// The diary does not belong to the welcome screens afterwards. Other
-  /// settings that are not in [DiarySettings.all] stay, or go too with
-  /// [dropOtherSettings].
+  /// The diary does not belong to the welcome screens afterwards, and unsaved
+  /// drafts are gone: they could overwrite a restored day. Other settings that
+  /// are not in [DiarySettings.all] stay, or go too with [dropOtherSettings].
   ///
   /// [close] waits for the end. It stops the change if nothing is written yet.
   Future<void> changeContent(
@@ -1297,7 +1360,8 @@ class RegulaDatabase extends _$RegulaDatabase {
           .get();
     }
 
-    return DiaryContent(
+    await _settleDayEdits();
+    final content = DiaryContent(
       labels: await all(labels, [labels.id]),
       medications: await all(medications, [medications.id]),
       dayLogs: await all(dayLogs, [dayLogs.day]),
@@ -1317,9 +1381,12 @@ class RegulaDatabase extends _$RegulaDatabase {
       },
       editedAt: {
         for (final edit in await all(dayEdits, [dayEdits.day]))
-          Day.parse(edit.day): edit.editedAt,
+          edit.day: edit.editedAt,
       },
     );
+    // From here on a copy of the diary can be somewhere else.
+    await customStatement(forgetNotedDays);
+    return content;
   }
 
   Future<void> _writeContent(
@@ -1358,7 +1425,10 @@ class RegulaDatabase extends _$RegulaDatabase {
     await (delete(settings)..where(
           (t) => dropOtherSettings
               ? const Constant(true)
-              : t.key.isIn({...DiarySettings.all, _welcomeKey}),
+              : t.key.isIn({...DiarySettings.all, _welcomeKey}) |
+                    t.key
+                        .substr(1, DiarySettings.draftPrefix.length)
+                        .equals(DiarySettings.draftPrefix),
         ))
         .go();
 
@@ -1457,12 +1527,13 @@ class RegulaDatabase extends _$RegulaDatabase {
     // The backup can come from an app version with other built-in labels.
     await updateLabelCatalog();
 
-    // The triggers wrote the time of this change.
+    // The days keep the times that came with them.
+    await customStatement(forgetNotedDays);
     await delete(dayEdits).go();
     await batch(
       (batch) => batch.insertAll(dayEdits, [
         for (final MapEntry(key: day, value: time) in content.editedAt.entries)
-          DayEditsCompanion.insert(day: day.iso, editedAt: time),
+          DayEditsCompanion.insert(day: day, editedAt: time),
       ]),
     );
   }

@@ -301,7 +301,7 @@ final _identifier = RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,63}$');
 /// can have other built-in labels with the same schema. See `docs/labels.md`.
 List<Label> _labels(_Fields content) {
   final keys = <String>{};
-  final names = <String>[];
+  final (first, second) = (<String>{}, <String>{});
   final labels = <Label>[];
   for (final fields in content.list('labels', const {
     'key',
@@ -324,8 +324,10 @@ List<Label> _labels(_Fields content) {
     if (name != null) {
       _require(LabelGroup.values.asNameMap().containsKey(group));
       _require(cleanLabelName(name) == name && labelNameProblem(name) == null);
-      _require(!names.any((other) => isSameLabelName(other, name)));
-      names.add(name);
+      // As in `isSameLabelName`. Both sets have to grow.
+      final folds = labelNameFolds(name);
+      final isNew = first.add(folds.$1);
+      _require(second.add(folds.$2) && isNew);
     }
     labels.add(
       Label(
