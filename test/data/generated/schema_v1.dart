@@ -698,6 +698,57 @@ class MedicationLogs extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class DayEdits extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  DayEdits(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> editedAt = GeneratedColumn<int>(
+    'edited_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, editedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'day_edits';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  DayEdits createAlias(String alias) {
+    return DayEdits(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (day)',
+    'CHECK (day IS date(day))',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class Settings extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -757,6 +808,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
   late final DayLabels dayLabels = DayLabels(this);
   late final Medications medications = Medications(this);
   late final MedicationLogs medicationLogs = MedicationLogs(this);
+  late final DayEdits dayEdits = DayEdits(this);
   late final Settings settings = Settings(this);
   late final Index periodsStart = Index(
     'periods_start',
@@ -780,6 +832,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
     dayLabels,
     medications,
     medicationLogs,
+    dayEdits,
     settings,
     periodsStart,
     medicationLogsDay,

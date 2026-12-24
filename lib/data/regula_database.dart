@@ -7,11 +7,13 @@ import 'package:flutter/foundation.dart';
 import 'package:regula/data/cipher.dart';
 import 'package:regula/data/database_failure.dart';
 import 'package:regula/data/database_key.dart';
+import 'package:regula/data/day_edits.dart';
 import 'package:regula/data/failure_interceptor.dart';
 import 'package:regula/data/tables.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/diary_content.dart';
 import 'package:regula/domain/label_catalog.dart';
 import 'package:regula/domain/patterns.dart';
 import 'package:regula/domain/period_entries.dart';
@@ -71,6 +73,7 @@ typedef UsedMedication = ({Medication medication, Day lastDay});
     DayLabels,
     Medications,
     MedicationLogs,
+    DayEdits,
     Settings,
   ],
 )
@@ -118,7 +121,7 @@ class RegulaDatabase extends _$RegulaDatabase {
       NativeDatabase.createInBackground(
         file,
         setup: (database) => unlock(database, key),
-      ).interceptWith(FailureInterceptor());
+      ).interceptWith(DayWriteGuard()).interceptWith(FailureInterceptor());
 
   @override
   int get schemaVersion => 1;
@@ -134,8 +137,58 @@ class RegulaDatabase extends _$RegulaDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => transaction(m.createAll),
     onUpgrade: _upgrade,
-    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      for (final statement in setUpDayEdits) {
+        await customStatement(statement);
+      }
+      _notesDays = true;
+    },
   );
+
+  bool _notesDays = false;
+
+  /// The outermost transaction ends with [settleDayEdits].
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) {
+    if (Zone.current[this] != null) {
+      return super.transaction(action, requireNew: requireNew);
+    }
+    return runZoned(
+      () => super.transaction(() async {
+        final result = await action();
+        // Not in the transaction that creates or upgrades the tables.
+        if (_notesDays) await _settleDayEdits();
+        return result;
+      }, requireNew: requireNew),
+      zoneValues: {this: true},
+    );
+  }
+
+  /// Drift gives a batch a transaction of its own, which would not end with
+  /// [settleDayEdits].
+  @override
+  Future<void> batch(FutureOr<void> Function(Batch batch) runInBatch) =>
+      transaction(() => super.batch(runInBatch));
+
+  Future<void> _settleDayEdits({bool stamp = true}) async {
+    if ((await customSelect(anyTouchedDay).get()).isEmpty) return;
+    for (final statement in settleDayEdits(stamp: stamp)) {
+      await customStatement(statement);
+    }
+  }
+
+  /// Runs a change of the label catalog. It can take something away from days,
+  /// but the user did not edit them, so they keep their times.
+  Future<T> _withoutDayEdits<T>(Future<T> Function() change) async {
+    await _settleDayEdits();
+    final result = await change();
+    await _settleDayEdits(stamp: false);
+    return result;
+  }
 
   /// All steps succeed together or the file stays at its old version.
   Future<void> _upgrade(Migrator m, int from, int to) async {
@@ -912,7 +965,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     if (await readTrackingTopics() != null) await _syncCatalog(const {});
   });
 
-  static const _topicsKey = 'tracking_topics';
+  static const _topicsKey = DiarySettings.trackingTopics;
 
   /// Null before [setUpLabels]. Empty if the user chose no topic.
   Future<Set<TrackingTopic>?> readTrackingTopics() async {
@@ -954,14 +1007,14 @@ class RegulaDatabase extends _$RegulaDatabase {
         );
         if (becomesSymptom) {
           final days = await _symptomDays(dayLabels.labelId.equals(old.id));
-          await Future.forEach(days, _clearNoSymptoms);
+          await _withoutDayEdits(() => Future.forEach(days, _clearNoSymptoms));
         }
       }
     }
   }
 
   /// Built-in keys in the order the user gave them, only of arranged groups.
-  static const _orderKey = 'label_order';
+  static const _orderKey = DiarySettings.labelOrder;
 
   /// The place of each built-in label. The user can change it inside its group.
   /// A label that is new in this app version comes last in an arranged group.
@@ -1098,6 +1151,7 @@ class RegulaDatabase extends _$RegulaDatabase {
   });
 
   /// Deletes a custom label with its records. This never depends on the plan.
+  /// The days keep the time of their last change.
   ///
   /// [recordedDays] is the number of days the user agreed to lose, see
   /// [countLabelDays]. If there are more, nothing is written.
@@ -1108,7 +1162,9 @@ class RegulaDatabase extends _$RegulaDatabase {
         }
         final records = await countLabelDays(id);
         if (records > recordedDays) return const LabelHasRecords();
-        await (delete(dayLabels)..where((t) => t.labelId.equals(id))).go();
+        await _withoutDayEdits(
+          () => (delete(dayLabels)..where((t) => t.labelId.equals(id))).go(),
+        );
         await (delete(labels)..where((t) => t.id.equals(id))).go();
         return const LabelDeleted();
       });
@@ -1357,7 +1413,7 @@ class RegulaDatabase extends _$RegulaDatabase {
     );
   });
 
-  static const _predictionsKey = 'show_predictions';
+  static const _predictionsKey = DiarySettings.showPredictions;
 
   /// Whether the user wants to see predictions, the `enabled` of
   /// `predictIfEnabled`. True until it is switched off.
@@ -1366,6 +1422,21 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   Future<void> writeShowPredictions(bool show) =>
       writeSetting(_predictionsKey, show ? null : 'off');
+
+  /// Whether the user entered anything that a restore could overwrite: a record
+  /// on any day, a period, or a label or medication of their own. The period
+  /// from the welcome counts. The choice of topics and the built-in labels do
+  /// not, unlike in [hasRecords].
+  ///
+  /// If not, a screen can restore with `RestoreMode.replace` without asking.
+  Future<bool> hasEntries() => _run(() async {
+    final row = await customSelect(
+      'SELECT $_anyEntry '
+      'OR EXISTS (SELECT 1 FROM periods) '
+      'OR EXISTS (SELECT 1 FROM period_days) AS used',
+    ).getSingle();
+    return row.read<bool>('used');
+  });
 
   /// Whether the diary holds anything of the user: a record on any day, a
   /// period, a label or medication of their own, or a choice of topics, even of
@@ -1399,7 +1470,227 @@ class RegulaDatabase extends _$RegulaDatabase {
     }
   });
 
-  /// Waits until a running [readPatternRecords] has stopped, at most one query.
+  /// Everything the user recorded, from one moment. For the backup and the CSV
+  /// file.
+  ///
+  /// [close] ends the reading with a [DatabaseFailure].
+  Future<DiaryContent> readContent() => _beforeClosing(_run(_readContent));
+
+  /// Replaces everything the user recorded by what [change] makes of it. All of
+  /// it is written or nothing.
+  ///
+  /// [change] must return content that keeps the rules of this class, see
+  /// `mergeDiaries`. The ids in it only tie its lists together. The rows get
+  /// new ids, so every screen has to read again.
+  ///
+  /// The diary does not belong to the welcome screens afterwards, and unsaved
+  /// drafts are gone: they could overwrite a restored day. Other settings that
+  /// are not in [DiarySettings.all] stay, or go too with [dropOtherSettings].
+  ///
+  /// [close] waits for the end. It stops the change if nothing is written yet.
+  Future<void> changeContent(
+    Future<DiaryContent> Function(DiaryContent stored) change, {
+    required bool dropOtherSettings,
+  }) => _beforeClosing(
+    _run(() async {
+      final content = await change(await _readContent());
+      _stopIfClosing();
+      await _writeContent(content, dropOtherSettings: dropOtherSettings);
+    }),
+  );
+
+  Future<DiaryContent> _readContent() async {
+    Future<List<D>> all<T extends Table, D>(
+      TableInfo<T, D> table,
+      List<Expression<Object>> order,
+    ) {
+      _stopIfClosing();
+      return (select(table)..orderBy([
+            for (final column in order) (_) => OrderingTerm(expression: column),
+          ]))
+          .get();
+    }
+
+    await _settleDayEdits();
+    final content = DiaryContent(
+      labels: await all(labels, [labels.id]),
+      medications: await all(medications, [medications.id]),
+      dayLogs: await all(dayLogs, [dayLogs.day]),
+      dayLabels: await all(dayLabels, [dayLabels.day, dayLabels.labelId]),
+      medicationLogs: await all(medicationLogs, [
+        medicationLogs.day,
+        medicationLogs.id,
+      ]),
+      periodEntries: await all(periodEntries, [periodEntries.start]),
+      periodDays: await all(periodDays, [periodDays.day]),
+      periods: await all(periods, [periods.start]),
+      longCycleAnswers: await readLongCycleAnswers(),
+      settings: {
+        for (final setting in await all(settings, [settings.key]))
+          if (DiarySettings.all.contains(setting.key))
+            setting.key: setting.value,
+      },
+      editedAt: {
+        for (final edit in await all(dayEdits, [dayEdits.day]))
+          edit.day: edit.editedAt,
+      },
+    );
+    // From here on a copy of the diary can be somewhere else.
+    await customStatement(forgetNotedDays);
+    return content;
+  }
+
+  Future<void> _writeContent(
+    DiaryContent content, {
+    required bool dropOtherSettings,
+  }) async {
+    // A row must not get an id that an open screen still holds.
+    final used = {
+      for (final row in await customSelect(
+        'SELECT name, seq FROM sqlite_sequence',
+      ).get())
+        row.read<String>('name'): row.read<int>('seq'),
+    };
+    int Function(int) newId(TableInfo<Table, Object?> table) {
+      final base = used[table.actualTableName] ?? 0;
+      return (id) => base + id;
+    }
+
+    final labelId = newId(labels);
+    final medicationId = newId(medications);
+    final entryId = newId(periodEntries);
+
+    for (final table in <TableInfo<Table, Object?>>[
+      periodDays,
+      periodEntries,
+      periods,
+      longCycleAnswers,
+      dayLogs,
+      dayLabels,
+      labels,
+      medicationLogs,
+      medications,
+    ]) {
+      await delete(table).go();
+    }
+    await (delete(settings)..where(
+          (t) => dropOtherSettings
+              ? const Constant(true)
+              : t.key.isIn({...DiarySettings.all, _welcomeKey}) |
+                    t.key
+                        .substr(1, DiarySettings.draftPrefix.length)
+                        .equals(DiarySettings.draftPrefix),
+        ))
+        .go();
+
+    await batch((batch) {
+      batch
+        ..insertAll(labels, [
+          for (final label in content.labels)
+            LabelsCompanion.insert(
+              id: Value(labelId(label.id)),
+              key: Value(label.key),
+              customName: Value(label.customName),
+              group: label.group,
+              kind: label.kind,
+              enabled: Value(label.enabled),
+              position: label.position,
+            ),
+        ])
+        ..insertAll(medications, [
+          for (final medication in content.medications)
+            MedicationsCompanion.insert(
+              id: Value(medicationId(medication.id)),
+              name: medication.name,
+              dose: Value(medication.dose),
+              kind: medication.kind,
+              enabled: Value(medication.enabled),
+            ),
+        ])
+        ..insertAll(dayLogs, [
+          for (final log in content.dayLogs)
+            DayLogsCompanion.insert(
+              day: log.day,
+              bleeding: Value(log.bleeding),
+              notPeriod: Value(log.notPeriod),
+              pain: Value(log.pain),
+              mood: Value(log.mood),
+              sleepMinutes: Value(log.sleepMinutes),
+              noSymptoms: Value(log.noSymptoms),
+              note: Value(log.note),
+            ),
+        ])
+        ..insertAll(dayLabels, [
+          for (final record in content.dayLabels)
+            DayLabelsCompanion.insert(
+              day: record.day,
+              labelId: labelId(record.labelId),
+              severity: Value(record.severity),
+              durationMinutes: Value(record.durationMinutes),
+            ),
+        ])
+        ..insertAll(medicationLogs, [
+          for (final log in content.medicationLogs)
+            MedicationLogsCompanion.insert(
+              day: log.day,
+              medicationId: medicationId(log.medicationId),
+              minuteOfDay: Value(log.minuteOfDay),
+            ),
+        ])
+        ..insertAll(periodEntries, [
+          for (final entry in content.periodEntries)
+            PeriodEntriesCompanion.insert(
+              id: Value(entryId(entry.id)),
+              start: entry.start,
+              end: entry.end,
+            ),
+        ])
+        ..insertAll(periodDays, [
+          for (final mark in content.periodDays)
+            PeriodDaysCompanion.insert(
+              day: mark.day,
+              entry: entryId(mark.entry),
+            ),
+        ])
+        ..insertAll(periods, [
+          for (final period in content.periods)
+            PeriodsCompanion.insert(
+              start: period.start,
+              end: period.end,
+              excludedFromPrediction: Value(period.excludedFromPrediction),
+              note: Value(period.note),
+            ),
+        ])
+        ..insertAll(longCycleAnswers, [
+          for (final MapEntry(key: cycle, value: answer)
+              in content.longCycleAnswers.entries)
+            LongCycleAnswersCompanion.insert(
+              start: cycle.start,
+              nextStart: cycle.nextStart,
+              answer: answer,
+            ),
+        ])
+        ..insertAll(settings, [
+          for (final MapEntry(:key, :value) in content.settings.entries)
+            SettingsCompanion.insert(key: key, value: value),
+        ]);
+    });
+    // The backup can come from an app version with other built-in labels.
+    await updateLabelCatalog();
+
+    // The days keep the times that came with them.
+    await customStatement(forgetNotedDays);
+    await delete(dayEdits).go();
+    await batch(
+      (batch) => batch.insertAll(dayEdits, [
+        for (final MapEntry(key: day, value: time) in content.editedAt.entries)
+          DayEditsCompanion.insert(day: day, editedAt: time),
+      ]),
+    );
+  }
+
+  /// Waits until a running [readPatternRecords] has stopped, at most one query,
+  /// and for [readContent] and [changeContent].
   /// Closing in the middle of its transaction would raise an error in the
   /// isolate of the database, where nobody can catch it.
   @override

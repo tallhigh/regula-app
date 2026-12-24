@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:regula/data/day_edits.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/prediction.dart';
 import 'package:regula/domain/records.dart';
@@ -215,6 +216,37 @@ class MedicationLogs extends Table {
   List<String> get customConstraints => [
     'CHECK ("day" IS date("day"))',
     'CHECK (minute_of_day BETWEEN 0 AND 1439)',
+  ];
+}
+
+/// Has no `toString` on purpose, see `records.dart`.
+class DayEdit {
+  const DayEdit({required this.day, required this.editedAt});
+
+  final Day day;
+  final int editedAt;
+}
+
+/// When a day was last changed, in seconds since 1970 (UTC). A backup needs it
+/// to decide which of two records of the same day is newer.
+///
+/// `day_edits.dart` keeps it, so no method has to. A day without any record has
+/// no row: nothing here tells that something was deleted.
+@UseRowClass(DayEdit)
+class DayEdits extends Table {
+  TextColumn get day => text().map(const DayConverter())();
+  IntColumn get editedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {day};
+
+  @override
+  bool get isStrict => true;
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ("day" IS date("day"))',
+    'CHECK (edited_at BETWEEN 0 AND $maxEditTime)',
   ];
 }
 
