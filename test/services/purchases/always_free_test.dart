@@ -14,6 +14,8 @@ const _mayImport = <String>[
   'lib/features/labels/add_custom_label.dart',
   // Only the card about a found pattern. The rest of the screen is free.
   'lib/features/patterns/found_pattern_card.dart',
+  // Only the card with the plan. Every other row of the settings is free.
+  'lib/features/settings/plan_section.dart',
   // Only starts the service, so that a waiting payment is confirmed.
   'lib/main.dart',
   'lib/services/purchases/',

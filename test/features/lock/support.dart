@@ -7,13 +7,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/app.dart';
 import 'package:regula/app/onboarding.dart';
 import 'package:regula/data/regula_database.dart';
+import 'package:regula/domain/entitlement.dart';
 import 'package:regula/features/lock/lock_screen.dart';
+import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_tab_bar.dart';
 
 import '../../services/session/support.dart';
 import '../onboarding/support.dart';
+import '../patterns/support.dart' show FixedEntitlement;
 
 /// Answers as told, without a vault.
 class ScriptedSession extends SessionController {
@@ -99,6 +102,9 @@ Future<void> pumpScripted(WidgetTester tester, ScriptedSession session) async {
     overrides: [
       sessionControllerProvider.overrideWith(() => session),
       onboardingDoneProvider.overrideWithValue(true),
+      entitlementProvider.overrideWith(
+        () => FixedEntitlement(Entitlement.free),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -187,4 +193,18 @@ Future<void> lifecycle(
     tester.binding.handleAppLifecycleStateChanged(state);
     await tester.pump();
   }
+}
+
+/// [textsOn] without how many labels are open and which topics are chosen in
+/// this very diary. Everything else in the settings is the same in both.
+List<String> settingsTexts(WidgetTester tester) {
+  final texts = textsOn(tester);
+  return [
+    for (final (i, text) in texts.indexed)
+      if (i == 0 ||
+          !{tr.screenLabels, tr.screenTrackedTopics}.contains(texts[i - 1]) ||
+          // The value is not there until the diary has been read.
+          {tr.screenTrackedTopics, tr.settingsData}.contains(text))
+        text,
+  ];
 }

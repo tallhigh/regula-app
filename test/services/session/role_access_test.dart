@@ -25,6 +25,9 @@ const _controller = '${_session}session_controller.dart';
 const _cover = 'lib/services/native_cover.dart';
 const _reminders = 'lib/services/notifications/reminders.dart';
 const _notifications = 'lib/services/notifications/notification_channel.dart';
+const _deviceSettings = 'lib/services/device_settings.dart';
+const _outside = 'lib/services/outside.dart';
+const _errorTrace = 'lib/services/error_trace.dart';
 
 /// Screens and what is built around them.
 const _screens = ['lib/app/', 'lib/features/', 'lib/ui/'];
@@ -35,6 +38,9 @@ const _forScreens = {
   // Belong to the device and know no diary.
   _reminders,
   _notifications,
+  _deviceSettings,
+  _outside,
+  _errorTrace,
   // The step of the introduction, kept once for the device.
   'lib/services/onboarding/onboarding_store.dart',
 };
@@ -120,9 +126,9 @@ final _behind = <(String, String), Set<String>>{
 };
 const _coverSurface = {'answerNativeCover'};
 
-/// Everything in the two files about reminders. The same answers in both
+/// Everything in the files that belong to the device. The same answers in both
 /// diaries: a diary is told about, never asked.
-const _reminderSurface = <String, Map<String, Set<String>>>{
+const _deviceSurface = <String, Map<String, Set<String>>>{
   _reminders: {
     'DailyReminder': {'on', 'time', 'access'},
     'ReminderChange': {
@@ -146,13 +152,39 @@ const _reminderSurface = <String, Map<String, Set<String>>>{
     'PlatformNotificationChannel': _channelMembers,
     'notificationChannelProvider': {},
   },
+  _deviceSettings: {
+    'DeviceSetting': {'language', 'appearance', 'weekStart', 'file'},
+    'DeviceSettings': {'read', 'write'},
+    'FileDeviceSettings': {'onDevice', 'locate', 'read', 'write'},
+    'deviceSettingsProvider': {},
+  },
+  _outside: {
+    'OutsideApps': _outsideMembers,
+    'NoOutsideApps': _outsideMembers,
+    'outsideAppsProvider': {},
+    'PhoneInfo': {'model'},
+    'NoPhoneInfo': {'model'},
+    'phoneInfoProvider': {},
+  },
+  _errorTrace: {
+    'ErrorTrace': {'lines', 'note'},
+    'errorTraceProvider': {},
+    'keepErrorTrace': {},
+  },
+};
+const _outsideMembers = {
+  ...{'canWriteMail', 'writeMail'},
+  ...{'canManageSubscription', 'manageSubscription'},
 };
 const _channelMembers = {
   ...{'access', 'requestAccess', 'planned', 'plan', 'clear'},
 };
 
 /// What a type of the surface may build on, besides other listed types.
-const _supertypes = {'Exception', 'Notifier', 'NotificationChannel'};
+const _supertypes = {
+  ...{'Exception', 'Notifier', 'NotificationChannel'},
+  ...{'DeviceSettings', 'OutsideApps', 'PhoneInfo'},
+};
 
 /// Everything that is wrong with [lib], a map from the path to the source.
 List<String> findWaysToTheRole(Map<String, String> lib) => [
@@ -261,10 +293,10 @@ Iterable<String> _wrongSurface(Map<String, String> lib) sync* {
     yield* _strangeSupertypes(source(file)!, name);
   }
   yield* _difference(_cover, _topLevel(source(_cover)!), _coverSurface);
-  for (final MapEntry(key: file, value: types) in _reminderSurface.entries) {
+  for (final MapEntry(key: file, value: types) in _deviceSurface.entries) {
     yield* _difference(file, _topLevel(source(file)!), types.keys.toSet());
     for (final MapEntry(key: name, value: members) in types.entries) {
-      if (name.endsWith('Provider')) continue;
+      if (name.endsWith('Provider') || name == 'keepErrorTrace') continue;
       yield* _difference(name, _membersOf(source(file)!, name), members);
       yield* _strangeSupertypes(source(file)!, name);
     }
@@ -541,7 +573,7 @@ void main() {
     ]) {
       finds('in session.dart: ${line.split('\n').first}', _public, add(line));
       finds('in the types: ${line.split('\n').first}', _types, add(line));
-      for (final path in _reminderSurface.keys) {
+      for (final path in _deviceSurface.keys) {
         finds('in $path: ${line.split('\n').first}', path, add(line));
       }
     }
@@ -563,12 +595,13 @@ void main() {
       for (final (type, path) in [
         for (final MapEntry(key: type, value: (path, _)) in _surface.entries)
           (type, path),
-        for (final MapEntry(key: path, value: types)
-            in _reminderSurface.entries)
+        for (final MapEntry(key: path, value: types) in _deviceSurface.entries)
           for (final type in types.keys) (type, path),
       ]) {
         // The vault has its own review, but what it exports is watched too.
-        if (type.endsWith('Provider') || type == 'BiometricPromptText') {
+        if (type.endsWith('Provider') ||
+            type == 'keepErrorTrace' ||
+            type == 'BiometricPromptText') {
           continue;
         }
         finds('in $type: ${line.split('\n').last.trim()}', path, (source) {

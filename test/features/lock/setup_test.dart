@@ -15,6 +15,7 @@ void main() {
     tester.platformDispatcher.localesTestValue = const [Locale('tr', 'TR')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await pumpScripted(tester, session);
+    await tester.ensureVisible(find.text(row));
     await tester.tap(find.text(row));
     await tester.pumpAndSettle();
   }
