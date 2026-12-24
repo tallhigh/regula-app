@@ -32,14 +32,14 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 
 ## Regl yazma kuralları
 
-- Uzun basınca o gün başlayan regl hemen yazılır ve `Düzenle` ile `Geri al` düğmeli bir satır çıkar. Yandaki regle katıldıysa satır birleşen reglin tarihlerini söyler. Gün bir reglin içindeyse o regl açılır. Ekran okuyucuda aynı iş günün eylemler listesindedir: regl gününde `Regli düzenle`, öteki günlerde `Regl başlangıcı ekle`.
+- Uzun basınca o gün başlayan regl hemen yazılır ve `Düzenle` ile `Geri al` düğmeli bir satır çıkar. Başka bir regle katıldıysa satır birleşen reglin tarihlerini söyler. Yalnızca `Leke` günleri katıldıysa birleştirildi demez. Gün bir reglin içindeyse o regl açılır. Ekran okuyucuda aynı iş günün eylemler listesindedir: regl gününde `Regli düzenle`, öteki günlerde `Regl başlangıcı ekle`.
 - Başka bir reglle çakışan tarih kaydedilmez. Bugünden sonrası seçilemez, kaydederken yeniden denetlenir.
 - İki regl arasında en çok bir gün varsa veri katmanı onları tek regl yapar (`periodReach`). Ekran bunu önce sorar. Yanıt hayırsa hiçbir şey yazılmaz.
 - Tarih kısalınca düzeyi silinecek günler önce adıyla sorulur.
 - Bir kaydetme tek işlemdir. Hata olursa günlük eski halinde kalır.
 - Bir günün düzeyi değişince o günün öteki alanları korunur.
 - Döngünün iki tarihi de aynı kalıyorsa uzun döngü yanıtı korunur. Tarihi değişen döngünün yanıtı düşer.
-- Bütün günler `Yok` ise `Kaydet` kapalıdır ve nedeni yazar. Bir regli silmenin tek yolu `Bu regli sil` düğmesidir, çünkü onun `Geri al` seçeneği vardır.
+- Kaydedince geriye hiç regl günü kalmayacaksa `Kaydet` kapalıdır ve nedeni yazar. Ortadaki kayıtsız gün de `Yok` sayılır. Bir regli silmenin tek yolu `Bu regli sil` düğmesidir, çünkü onun `Geri al` seçeneği vardır. Kural: `hasPeriodDay`.
 - İlk günler `Yok` yapılıp başta `Leke` kalırsa regl silinmez, o günden başlar.
 
 ## Geri alma
@@ -49,9 +49,10 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 - Aynı anda tek geri alma vardır. İkinci bir silme ya da ekleme ilkinin yerini alır.
 - Ekran okuyucu açıkken satır kendiliğinden kapanmaz, `Kapat` düğmesi vardır. Uygulama kilitlenince satır gider.
 - Satır görünürken listenin altına onun yüksekliği kadar boşluk eklenir.
-- Geri alma tarihleri, düzeyleri, ara kanamayı, notu, `Tahmine katma` seçimini ve uzun döngü yanıtlarını geri getirir. Birleşen regller ayrılır.
-- Silmeden sonra yazılmış bir kanama düzeyi korunur. Eklenen regl sonradan değiştirildiyse o eklemenin geri alması kalkar.
-- Reglin satır numarası yenidir. `Yok` ya da ara kanama altında gizli kalmış elle işaretler geri gelmez.
+- Geri alma, işlemden önceki durumu aynen getirir: tarihler, düzeyler, ara kanama, elle girilen günler, not, `Tahmine katma` seçimi ve uzun döngü yanıtları. Birleşen regller ayrılır.
+- Bunun için işlemin dokunabileceği bütün günlerin önceki ve sonraki hali tutulur: gün aralığı ve ona kesintisiz bağlı bütün kanama günleri. Regl başlatmayan `Leke` günleri de buna girer, çünkü yeni bir regl onların üstünden bir sonrakine uzanabilir.
+- Arada herhangi bir regl, uzun döngü yanıtı ya da bu günlerin kanaması değiştiyse `Geri al` kalkar ve hiçbir şey yazmaz. Silme ve ekleme için aynıdır, ekran okuyucu açıkken de geçerlidir. Ağrı ve not gibi öteki değerler buna girmez, geri alınca da kalır.
+- Reglin satır numarası yenidir. `Yok` ya da ara kanama altında gizli kalmış elle işaretler geri gelmez. Başka fark yoktur, `undo_test.dart` bunu rastgele günlüklerde sınar.
 
 ## Yenilenme
 

@@ -269,8 +269,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       if (!mounted) return;
       final saved = _periodAt(day)?.range ?? range;
       _offerUndo(
-        saved.start == saved.end
-            ? l10n.calendarStartAdded(dateText(format, day, today))
+        // Spotting around it can make the new period longer. That joins none.
+        periodsIn(periods, saved).isEmpty
+            ? l10n.calendarStartAdded(dateText(format, saved.start, today))
             : l10n.calendarStartJoined(datesText(l10n, format, saved, today)),
         undo,
         editAt: day,

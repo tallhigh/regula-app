@@ -133,6 +133,30 @@ void main() {
       });
     }
 
+    testWidgets('that spotting made longer joined no period', (tester) async {
+      final app = await pumpCalendar(
+        tester,
+        prepare: (diary) => diary.saveDayLog(
+          DayLog(day: Day(2026, 12, 3), bleeding: Bleeding.spotting),
+        ),
+      );
+      final before = await diaryState(app.diary);
+      await longPress(tester, Day(2026, 12, 1));
+      expect((await app.diary.readPeriods()).single.end, Day(2026, 12, 3));
+      expect(find.text(tr.calendarStartAdded('1 Aralık')), findsOneWidget);
+      await app.press(tr.undo);
+      expect(await diaryState(app.diary), before);
+    });
+
+    testWidgets('that spotting joined to a period further on', (tester) async {
+      final app = await pumpCalendar(tester, prepare: addSpottingChain);
+      final before = await diaryState(app.diary);
+      await longPress(tester, Day(2026, 11, 4));
+      expect(find.text('Regl birleştirildi: 4-12 Kasım'), findsOneWidget);
+      await app.press(tr.undo);
+      expect(await diaryState(app.diary), before);
+    });
+
     testWidgets('is gone once the period was changed', (tester) async {
       final app = await pumpCalendar(tester);
       await longPress(tester, day);
@@ -200,6 +224,22 @@ void main() {
       expect(find.text(tr.undo), findsNothing);
     });
   });
+
+  for (final hasReader in [false, true]) {
+    testWidgets('no undo of a deletion once another period is written, '
+        'screen reader: $hasReader', (tester) async {
+      if (hasReader) useScreenReader(tester);
+      final app = await pumpCalendar(tester, prepare: addExample);
+      await longPress(tester, Day(2026, 11, 25));
+      await app.press(tr.periodDelete);
+      expect(find.text(tr.undo), findsOneWidget);
+      await openPath(tester, AppRoute.periodNew.path);
+      await app.diary.addPeriod(Day(2026, 11, 27), Day(2026, 11, 30));
+      await leave(tester, PeriodEditScreen);
+      expect(find.text(tr.undo), findsNothing);
+      expect((await app.diary.readPeriods()).last.start, Day(2026, 11, 27));
+    });
+  }
 
   testWidgets('nothing of the message goes into another diary', (tester) async {
     final app = await pumpCalendar(tester, prepare: addExample);

@@ -212,3 +212,16 @@ Future<void> tapLevel(WidgetTester tester, String name) async {
   expect(find.byType(FlowPicker), findsNothing);
   expect(tester.takeException(), isNull);
 }
+
+/// Spotting on 6 and 8 November, which starts no period, before one from 10 to
+/// 12 November. A period on 4 November reaches over all of them.
+Future<void> addSpottingChain(RegulaDatabase diary) async {
+  for (final day in [Day(2026, 11, 6), Day(2026, 11, 8)]) {
+    await diary.saveDayLog(DayLog(day: day, bleeding: Bleeding.spotting));
+  }
+  await addPeriodOn(diary, Day(2026, 11, 10), const [
+    Bleeding.medium,
+    Bleeding.medium,
+    Bleeding.medium,
+  ]);
+}

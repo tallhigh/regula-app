@@ -85,16 +85,28 @@ void main() {
       });
     }
 
-    test('nothing that was recorded since then is lost', () async {
+    test(
+      'nothing if a level was recorded since then, and loses none',
+      () async {
+        await addPeriodOn(diary, start);
+        final deleted = await PeriodUndo.delete(diary, (await last()).id);
+        await diary.saveDayLog(
+          DayLog(day: start, bleeding: Bleeding.heavy, pain: 3),
+        );
+        final now = await diaryState(diary);
+        await deleted.restore(diary);
+        expect(await diaryState(diary), now);
+      },
+    );
+
+    test('and other values recorded since then stay', () async {
       await addPeriodOn(diary, start);
       final deleted = await PeriodUndo.delete(diary, (await last()).id);
-      await diary.saveDayLog(
-        DayLog(day: start, bleeding: Bleeding.heavy, pain: 3),
-      );
+      await diary.saveDayLog(DayLog(day: start, pain: 3));
       await deleted.restore(diary);
       final log = (await logOf(start))!;
-      expect((log.bleeding, log.pain), (Bleeding.heavy, 3));
-      expect((await last()).range.end, range.end);
+      expect((log.bleeding, log.pain), (designLevels.first, 3));
+      expect((await last()).end, range.end);
     });
   });
 
@@ -236,6 +248,45 @@ void main() {
       expect((period.start, period.end), (old.end, old.end));
     });
 
+    test('also with spotting written on that empty day', () async {
+      await addPeriodOn(diary, start, const [Bleeding.heavy]);
+      await addPeriodOn(diary, start.addDays(2), const [Bleeding.heavy]);
+      final old = await last();
+      await savePeriod(
+        diary,
+        id: old.id,
+        range: old.range,
+        levels: {
+          start: Bleeding.none,
+          start.addDays(1): Bleeding.spotting,
+          start.addDays(2): Bleeding.none,
+        },
+        excluded: null,
+        agree: _never,
+      );
+      final period = (await diary.readPeriods()).single;
+      expect(period.start, start.addDays(1));
+      expect(period.end, start.addDays(1));
+    });
+
+    test('also with "no level" on that empty day', () async {
+      await addPeriodOn(diary, start, const [Bleeding.heavy]);
+      await diary.saveDayLog(
+        DayLog(day: start.addDays(2), bleeding: Bleeding.spotting),
+      );
+      final old = await last();
+      await savePeriod(
+        diary,
+        id: old.id,
+        range: old.range,
+        levels: {start: Bleeding.none, start.addDays(1): null},
+        excluded: null,
+        agree: _never,
+      );
+      final period = (await diary.readPeriods()).single;
+      expect((period.start, period.end), (old.end, old.end));
+    });
+
     test('an answer goes with a date that really changes', () async {
       for (final day in [Day(2026, 1, 1), Day(2026, 6, 1), Day(2026, 10, 1)]) {
         await addPeriodOn(diary, day);
@@ -282,6 +333,29 @@ void main() {
           (3, 2, 400, 'note'),
         );
       }
+    });
+
+    test('a "none" that hides a day by hand between two periods', () async {
+      await diary.addPeriod(start.addDays(-1), start.addDays(-1));
+      await diary.saveDayLog(
+        DayLog(day: start.addDays(-1), bleeding: Bleeding.none),
+      );
+      await addPeriodOn(diary, start.addDays(-4), const [
+        Bleeding.medium,
+        Bleeding.medium,
+      ]);
+      await addPeriodOn(diary, start);
+      expect(await diary.readPeriods(), hasLength(2));
+      await savePeriod(
+        diary,
+        id: (await last()).id,
+        range: DayRange(start.addDays(-1), range.end),
+        levels: {start.addDays(-1): Bleeding.light},
+        excluded: null,
+        agree: _never,
+      );
+      final period = (await diary.readPeriods()).single;
+      expect((period.start, period.end), (start.addDays(-4), range.end));
     });
 
     test('nothing at all is written without agreement', () async {

@@ -150,12 +150,11 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
 
   MonthRecords? _monthOf(Day day) => _months[Day(day.year, day.month, 1)];
 
-  Bleeding? _levelOf(Day day) => _levels.containsKey(day)
-      ? _levels[day]
-      : _monthOf(day)?.dayLogs
-            .where((log) => log.day == day)
-            .firstOrNull
-            ?.bleeding;
+  DayLog? _logOf(Day day) =>
+      _monthOf(day)?.dayLogs.where((log) => log.day == day).firstOrNull;
+
+  Bleeding? _levelOf(Day day) =>
+      _levels.containsKey(day) ? _levels[day] : _logOf(day)?.bleeding;
 
   /// Null without a period, or if the ticks would run into each other.
   CycleRulerData? _ruler() {
@@ -196,17 +195,6 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
     return isEmptyDay ? null : RulerBleeding.spotting;
   }
 
-  /// Whether [day] would not count for the period. In a stored one that is also
-  /// a day with bleeding in between.
-  bool _isNone(Day day) {
-    if (_levels.containsKey(day)) return _levels[day] == Bleeding.none;
-    final log = _monthOf(day)?.dayLogs
-        .where((log) => log.day == day)
-        .firstOrNull;
-    return (_stored == null ? log?.bleeding : log?.periodLevel) ==
-        Bleeding.none;
-  }
-
   /// Why the period cannot be saved.
   String? _problem(AppLocalizations l10n) {
     final range = _range;
@@ -214,7 +202,14 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
     if (range == null) return null;
     // Nothing would be left of the period. Only the button for it deletes one,
     // because that can be undone.
-    if (_levels.isNotEmpty && range.days.every(_isNone)) {
+    if (_levels.isNotEmpty &&
+        !hasPeriodDay(
+          range: range,
+          stored: stored?.range,
+          levels: _levels,
+          logOf: _logOf,
+          isMarked: (day) => _monthOf(day)?.markedDays.contains(day) ?? false,
+        )) {
       return stored == null ? l10n.periodAllNone : l10n.periodAllNoneStored;
     }
     if (stored != null &&

@@ -1382,9 +1382,9 @@
   "@periodAllNone": {
     "description": "Why a new period cannot be saved. None is the bleeding level flowNone."
   },
-  "periodAllNoneStored": "Every day is set to None. To delete the period, use \"Delete this period\".",
+  "periodAllNoneStored": "No day has bleeding. To delete the period, use \"Delete this period\".",
   "@periodAllNoneStored": {
-    "description": "Why a stored period cannot be saved. Names flowNone and the button periodDelete."
+    "description": "Why a stored period cannot be saved. Names the button periodDelete."
   },
   "periodNotFound": "This entry was not found.",
   "@periodNotFound": {

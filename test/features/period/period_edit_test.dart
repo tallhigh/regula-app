@@ -142,7 +142,7 @@ void main() {
     expect(canPress(tester, tr.save), isFalse);
     expect(
       find.text(
-        'Bütün günler Yok. Regli silmek için "Bu regli sil" düğmesini kullan.',
+        'Hiçbir günde kanama yok. Regli silmek için "Bu regli sil" düğmesini kullan.',
       ),
       findsOneWidget,
     );
@@ -151,6 +151,26 @@ void main() {
     await app.press(tr.periodDelete);
     expect(await app.diary.readPeriods(), hasLength(6));
     expect(find.text(tr.undo), findsOneWidget);
+  });
+
+  testWidgets('an empty day in the middle does not keep a period', (
+    tester,
+  ) async {
+    final app = await pumpCalendar(
+      tester,
+      prepare: (diary) async {
+        await addPeriodOn(diary, Day(2026, 12, 1), const [Bleeding.medium]);
+        await addPeriodOn(diary, Day(2026, 12, 3), const [Bleeding.medium]);
+      },
+    );
+    await openLastPeriod(tester, app.diary);
+    await tapRow(tester, 0);
+    await tapLevel(tester, tr.flowNone);
+    expect(canPress(tester, tr.save), isTrue);
+    await tapRow(tester, 2);
+    await tapLevel(tester, tr.flowNone);
+    expect(canPress(tester, tr.save), isFalse);
+    expect(await app.diary.readPeriods(), hasLength(1));
   });
 
   group('dates', () {
