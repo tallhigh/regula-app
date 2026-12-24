@@ -1361,6 +1361,24 @@
       }
     }
   },
+  "periodMergeSpottingBody": "The spotting in between connects the chosen dates to this period: {dates}. Joined they are one period, and your notes stay.",
+  "@periodMergeSpottingBody": {
+    "description": "Below periodMergeTitle, instead of periodMergeBody if more than one day lies between.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodAnswersRemoved": "{count, plural, one{Your answer about {count} long cycle is removed.} other{Your answers about {count} long cycles are removed.}}",
+  "@periodAnswersRemoved": {
+    "description": "Below todayPeriodChangeTitle. The answer says whether a cycle of more than 90 days counts for the expected range.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calendarStartJoined": "Periods joined: {dates}",
   "@calendarStartJoined": {
     "description": "Shown after a long press on a day that joined a period next to it.",

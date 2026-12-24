@@ -61,6 +61,29 @@ void main() {
     isA<PeriodsSaved>(),
   );
 
+  /// Asks first and keeps the answers until the yes. [ended] is how many the
+  /// question names.
+  Future<void> confirm(
+    Future<PeriodResult> Function({required bool confirmed}) change, {
+    int ended = 1,
+  }) async {
+    final before = await stored();
+    final result = await change(confirmed: false);
+    expect((result as ConfirmationNeeded).endedCycles, hasLength(ended));
+    expect(await stored(), before);
+    expect(await change(confirmed: true), isA<PeriodsSaved>());
+    expect(await stored(), hasLength(before.length - ended));
+  }
+
+  Future<void> addAsked(int start, {int length = 3, int ended = 1}) => confirm(
+    ({required confirmed}) => database.addPeriod(
+      day(start),
+      day(start + length - 1),
+      confirmed: confirmed,
+    ),
+    ended: ended,
+  );
+
   Future<void> move(int from, int to) async => expect(
     await database.editPeriod(
       await idOf(from),
@@ -215,24 +238,32 @@ void main() {
     });
 
     test('a day before the period moves its start', () async {
-      await database.saveDayLog(
-        DayLog(day: day(150), bleeding: Bleeding.light),
+      await confirm(
+        ({required confirmed}) => database.saveDayLog(
+          DayLog(day: day(150), bleeding: Bleeding.light),
+          confirmed: confirmed,
+        ),
       );
       await expectAnswers(kept);
     });
 
     test('the first day of the period becomes "none"', () async {
-      await database.saveDayLog(DayLog(day: day(151), bleeding: Bleeding.none));
+      await confirm(
+        ({required confirmed}) => database.saveDayLog(
+          DayLog(day: day(151), bleeding: Bleeding.none),
+          confirmed: confirmed,
+        ),
+      );
       await expectAnswers(kept);
     });
 
     test('a new period cuts it in two', () async {
-      await add(75);
+      await addAsked(75);
       await expectAnswers(kept);
     });
 
     test('a new period leaves one part that is still long', () async {
-      await add(20);
+      await addAsked(20);
       expect(completedCycles(await periods())[1].length, 131);
       await expectAnswers(kept);
     });
@@ -251,15 +282,15 @@ void main() {
     });
 
     test('two periods join', () async {
-      await add(146);
+      await addAsked(146);
       await database.saveLongCycleAnswer(cycle(1, 146), include);
-      await add(149, 2);
+      await addAsked(149, length: 2, ended: 0);
       expect(await periods(), hasLength(4));
       await expectAnswers({cycle(1, 146): include, ...kept});
       // Now the first period of the long cycle joins the one before it.
       await add(296);
       await database.saveLongCycleAnswer(cycle(146, 296), include);
-      await add(299, 2);
+      await addAsked(299, length: 2);
       await expectAnswers({cycle(1, 146): include, cycle(146, 296): include});
     });
 
@@ -315,6 +346,7 @@ void main() {
       await expectLater(
         database.saveDayLog(
           DayLog(day: day(150), bleeding: Bleeding.medium, pain: 9),
+          confirmed: true,
         ),
         throwsFailure(DatabaseFailureKind.operation),
       );

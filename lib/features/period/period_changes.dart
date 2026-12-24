@@ -39,9 +39,130 @@ Day nextMonth(Day first) => first.month == 12
     ? Day(first.year + 1, 1, 1)
     : Day(first.year, first.month + 1, 1);
 
-/// Ends the transaction without a change. Never leaves [savePeriod].
+/// Ends the transaction without a change. Never leaves this file.
 class _NotAgreed implements Exception {
-  const _NotAgreed();
+  const _NotAgreed(this.needed);
+
+  final ConfirmationNeeded needed;
+}
+
+/// Asks the user whether to go on although [needed] says what is lost.
+typedef Agree = Future<bool> Function(ConfirmationNeeded needed);
+
+/// Runs [write] as a whole or not at all. Without an answer it throws
+/// [_NotAgreed] for what has to be asked. Null if the user said no.
+Future<T?> _asking<T>(
+  RegulaDatabase diary,
+  Agree agree,
+  Future<T> Function({required bool agreed}) write,
+) async {
+  try {
+    return await diary.transaction(() => write(agreed: false));
+  } on _NotAgreed catch (stopped) {
+    if (!await agree(stopped.needed)) return null;
+  }
+  return diary.transaction(() => write(agreed: true));
+}
+
+/// Several writes that are one change for the user, inside a transaction.
+/// Collects what would be asked, so that there is one question about the
+/// result and none about a state in the middle.
+class PeriodSteps {
+  PeriodSteps._(this._diary, this._periods, this._answers);
+
+  static Future<PeriodSteps> begin(RegulaDatabase diary) async => PeriodSteps._(
+    diary,
+    await diary.readPeriods(),
+    await diary.readLongCycleAnswers(),
+  );
+
+  final RegulaDatabase _diary;
+  final List<Period> _periods;
+  final Map<Cycle, LongCycleAnswer> _answers;
+  final _needed = <ConfirmationNeeded>[];
+
+  /// Writes [change] in any case.
+  Future<void> write(
+    Future<PeriodResult> Function({required bool confirmed}) change,
+  ) async {
+    final result = await change(confirmed: false);
+    if (result is! ConfirmationNeeded) return;
+    _needed.add(result);
+    await change(confirmed: true);
+  }
+
+  /// Call it after the last write. Returns what has to be asked, null for
+  /// nothing. The caller takes everything back until the user agrees.
+  ///
+  /// [range] are the days that were entered, for the period with the row number
+  /// [id] or for a new one. The levels of [chosenDays] are replaced on purpose.
+  Future<ConfirmationNeeded?> end({
+    required DayRange range,
+    required int? id,
+    Set<Day> chosenDays = const {},
+  }) async {
+    await _keepAnswers(_diary, _answers);
+    final after = await _diary.readPeriods();
+    final cycles = completedCycles(after).toSet();
+    final before = [
+      for (final old in _periods)
+        old.id == id
+            ? Period(
+                id: old.id,
+                start: range.start,
+                end: range.end,
+                excludedFromPrediction: old.excludedFromPrediction,
+                note: old.note,
+              )
+            : old,
+    ];
+    final joined = joinedPeriods(
+      before,
+      after.map((period) => period.range),
+      entered: id == null ? range : null,
+    );
+    // A join in the middle that did not last still puts notes together.
+    final joinedIds = {for (final group in joined) ...group.map((p) => p.id)};
+    for (final group in _needed.expand((needed) => needed.merged)) {
+      if (!group.any((period) => period.hasDetails)) continue;
+      final ids = {for (final period in group) period.id};
+      final known = [
+        for (final period in before)
+          if (ids.contains(period.id)) period,
+      ];
+      if (known.any((period) => !joinedIds.contains(period.id))) {
+        joined.add(known);
+        joinedIds.addAll(ids);
+      }
+    }
+    final isKept = periodsIn(after, range).isNotEmpty;
+    final question = ConfirmationNeeded(
+      removed: [
+        for (final needed in _needed)
+          for (final period in needed.removed)
+            // The changed period gets its details back, see [_write].
+            if (period.id != id || !isKept) period,
+      ],
+      merged: joined,
+      clearedDays: [
+        for (final needed in _needed)
+          for (final day in needed.clearedDays)
+            if (!chosenDays.contains(day)) day,
+      ],
+      unflaggedDays: [for (final needed in _needed) ...needed.unflaggedDays],
+      endedCycles: [
+        for (final cycle in _answers.keys)
+          if (!cycles.contains(cycle)) cycle,
+      ],
+    );
+    return question.removed.isEmpty &&
+            question.merged.isEmpty &&
+            question.clearedDays.isEmpty &&
+            question.unflaggedDays.isEmpty &&
+            question.endedCycles.isEmpty
+        ? null
+        : question;
+  }
 }
 
 /// Enters a period, or changes the one with the row number [id].
@@ -49,56 +170,32 @@ class _NotAgreed implements Exception {
 /// [levels] holds only the days the user changed, null for "no level". Such a
 /// day stays a day of the period. [excluded] is null if it was not touched.
 ///
-/// Everything is written together or not at all. [agree] is asked before
-/// something the user recorded is lost. Null if the user did not agree,
-/// otherwise the way back.
+/// Everything is written together or not at all. [agree] is asked at most once,
+/// before something the user recorded is lost or periods become one. Null if the
+/// user did not agree, otherwise the way back.
 Future<PeriodUndo?> savePeriod(
   RegulaDatabase diary, {
   required int? id,
   required DayRange range,
   required Map<Day, Bleeding?> levels,
   required bool? excluded,
-  required Future<bool> Function(ConfirmationNeeded needed) agree,
-}) async {
-  for (var agreed = 0; ; agreed++) {
-    ConfirmationNeeded? needed;
-    try {
-      return await diary.transaction(() async {
-        final old = (await diary.readPeriods())
-            .where((period) => period.id == id)
-            .firstOrNull;
-        final touched = await _connected(
-          diary,
-          old?.range.span(range) ?? range,
-        );
-        final before = await _Snapshot.read(diary, touched);
-        var asked = 0;
-        await _write(diary, id, range, levels, excluded, (change) async {
-          final result = await change(confirmed: false);
-          if (result is! ConfirmationNeeded) return;
-          final question = _withoutDays(result, levels.keys.toSet());
-          if (question == null) {
-            await change(confirmed: true);
-            return;
-          }
-          if (asked++ == agreed) {
-            needed = question;
-            throw const _NotAgreed();
-          }
-          await change(confirmed: true);
-        });
-        await _keepAnswers(diary, before.answers);
-        return PeriodUndo._(
-          touched,
-          before,
-          await _Snapshot.read(diary, touched),
-        );
-      });
-    } on _NotAgreed {
-      if (!await agree(needed!)) return null;
-    }
-  }
-}
+  required Agree agree,
+}) => _asking(diary, agree, ({required agreed}) async {
+  final old = (await diary.readPeriods())
+      .where((period) => period.id == id)
+      .firstOrNull;
+  final touched = await _connected(diary, old?.range.span(range) ?? range);
+  final before = await _Snapshot.read(diary, touched);
+  final steps = await PeriodSteps.begin(diary);
+  await _write(diary, id, range, levels, excluded, steps.write);
+  final needed = await steps.end(
+    range: range,
+    id: id,
+    chosenDays: levels.keys.toSet(),
+  );
+  if (needed != null && !agreed) throw _NotAgreed(needed);
+  return PeriodUndo._(touched, before, await _Snapshot.read(diary, touched));
+});
 
 /// Every day that a change in [range] can touch: the days with bleeding or a
 /// mark that are connected to it, by the rule of the diary itself. That is more
@@ -162,26 +259,6 @@ Future<void> _keepAnswers(
       await diary.saveLongCycleAnswer(cycle, answer);
     }
   }
-}
-
-/// [needed] without the [days] whose level is replaced anyway, for example a
-/// "none". Null if no question is left.
-ConfirmationNeeded? _withoutDays(ConfirmationNeeded needed, Set<Day> days) {
-  final cleared = [
-    for (final day in needed.clearedDays)
-      if (!days.contains(day)) day,
-  ];
-  return cleared.isEmpty &&
-          needed.removed.isEmpty &&
-          needed.merged.isEmpty &&
-          needed.unflaggedDays.isEmpty
-      ? null
-      : ConfirmationNeeded(
-          removed: needed.removed,
-          merged: needed.merged,
-          clearedDays: cleared,
-          unflaggedDays: needed.unflaggedDays,
-        );
 }
 
 typedef _Change = Future<PeriodResult> Function({required bool confirmed});
@@ -380,21 +457,27 @@ class PeriodUndo {
   final _Snapshot _before;
   final _Snapshot _after;
 
-  /// Deletes the period with the row number [id].
-  static Future<PeriodUndo> delete(RegulaDatabase diary, int id) =>
-      diary.transaction(() async {
-        final period = (await diary.readPeriods()).singleWhere(
-          (period) => period.id == id,
-        );
-        final touched = await _connected(diary, period.range);
-        final before = await _Snapshot.read(diary, touched);
-        await diary.deletePeriod(id, confirmed: true);
-        return PeriodUndo._(
-          touched,
-          before,
-          await _Snapshot.read(diary, touched),
-        );
-      });
+  /// Deletes the period with the row number [id]. Its days, note and exclusion
+  /// go without a question, because that is what the user asked for and it can
+  /// be undone. [agree] is asked if the answer about a long cycle goes too.
+  /// Null if the user did not agree.
+  static Future<PeriodUndo?> delete(
+    RegulaDatabase diary,
+    int id, {
+    required Agree agree,
+  }) => _asking(diary, agree, ({required agreed}) async {
+    final period = (await diary.readPeriods()).singleWhere(
+      (period) => period.id == id,
+    );
+    final touched = await _connected(diary, period.range);
+    final before = await _Snapshot.read(diary, touched);
+    final result = await diary.deletePeriod(id, confirmed: agreed);
+    if (result is ConfirmationNeeded) {
+      if (result.endedCycles.isNotEmpty) throw _NotAgreed(result);
+      await diary.deletePeriod(id, confirmed: true);
+    }
+    return PeriodUndo._(touched, before, await _Snapshot.read(diary, touched));
+  });
 
   /// Whether something was written since then that going back would lose: any
   /// period, an answer, or bleeding in the touched days.

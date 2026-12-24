@@ -152,6 +152,7 @@ void main() {
       final app = await pumpCalendar(tester, prepare: addSpottingChain);
       final before = await diaryState(app.diary);
       await longPress(tester, Day(2026, 11, 4));
+      await app.press(tr.periodMerge);
       expect(find.text('Regl birleştirildi: 4-12 Kasım'), findsOneWidget);
       await app.press(tr.undo);
       expect(await diaryState(app.diary), before);

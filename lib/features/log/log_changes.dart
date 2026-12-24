@@ -3,6 +3,7 @@ import 'package:regula/domain/day.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/log/log_data.dart';
+import 'package:regula/features/period/period_changes.dart';
 import 'package:regula/features/today/today_changes.dart';
 import 'package:regula/features/today/today_data.dart';
 
@@ -50,8 +51,8 @@ Future<bool> startsPeriod(
 /// Writes [changes] on [day] and takes its draft away.
 ///
 /// [inBetween] says that the new bleeding is no period. Returns a question if
-/// details of a period would be lost and [confirmed] is false. Nothing was
-/// written then.
+/// [confirmed] is false and the diary has one, see [ConfirmationNeeded]. Nothing
+/// was written then.
 Future<ConfirmationNeeded?> saveLogChanges(
   RegulaDatabase diary,
   Day day,
@@ -142,14 +143,17 @@ Future<ConfirmationNeeded?> makePeriodOf(
   DayRange days, {
   required bool confirmed,
 }) => _together(diary, () async {
+  final steps = await PeriodSteps.begin(diary);
   for (final day in days.days) {
     final log = await readDayLog(diary, day);
     if (!log.notPeriod) continue;
-    _check(
-      await diary.saveDayLog(
+    await steps.write(
+      ({required confirmed}) => diary.saveDayLog(
         log.copyWith(notPeriod: false),
         confirmed: confirmed,
       ),
     );
   }
+  final needed = await steps.end(range: days, id: null);
+  if (needed != null && !confirmed) throw _Stopped(needed);
 });

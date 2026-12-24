@@ -11,6 +11,8 @@ import '../calendar/support.dart';
 Future<bool> _never(ConfirmationNeeded needed) async =>
     fail('no question expected');
 
+Future<bool> _yes(ConfirmationNeeded needed) async => true;
+
 void main() {
   late TestDiary diary;
   setUp(() => diary = TestDiary());
@@ -77,7 +79,11 @@ void main() {
         await diary.saveLongCycleAnswer(cycle, LongCycleAnswer.include);
         final before = await diaryState(diary);
 
-        final deleted = await PeriodUndo.delete(diary, (await last()).id);
+        final deleted = (await PeriodUndo.delete(
+          diary,
+          (await last()).id,
+          agree: _yes,
+        ))!;
         expect(await diary.readPeriods(), hasLength(1));
         expect(await diary.readLongCycleAnswers(), isEmpty);
         await deleted.restore(diary);
@@ -89,7 +95,11 @@ void main() {
       'nothing if a level was recorded since then, and loses none',
       () async {
         await addPeriodOn(diary, start);
-        final deleted = await PeriodUndo.delete(diary, (await last()).id);
+        final deleted = (await PeriodUndo.delete(
+          diary,
+          (await last()).id,
+          agree: _yes,
+        ))!;
         await diary.saveDayLog(
           DayLog(day: start, bleeding: Bleeding.heavy, pain: 3),
         );
@@ -101,7 +111,11 @@ void main() {
 
     test('and other values recorded since then stay', () async {
       await addPeriodOn(diary, start);
-      final deleted = await PeriodUndo.delete(diary, (await last()).id);
+      final deleted = (await PeriodUndo.delete(
+        diary,
+        (await last()).id,
+        agree: _yes,
+      ))!;
       await diary.saveDayLog(DayLog(day: start, pain: 3));
       await deleted.restore(diary);
       final log = (await logOf(start))!;
@@ -394,7 +408,10 @@ void main() {
         range: DayRange(october.start.addDays(-1), october.end),
         levels: {october.start.addDays(-1): Bleeding.spotting},
         excluded: null,
-        agree: _never,
+        agree: (needed) async {
+          expect(needed.endedCycles, [cycles.last]);
+          return true;
+        },
       );
       expect((await diary.readLongCycleAnswers()).keys, [cycles.first]);
     });
@@ -444,7 +461,12 @@ void main() {
         range: DayRange(start.addDays(-1), range.end),
         levels: {start.addDays(-1): Bleeding.light},
         excluded: null,
-        agree: _never,
+        agree: (needed) async {
+          // The chosen level replaces the "none", so only the join is asked.
+          expect(needed.merged.single, hasLength(2));
+          expect(needed.clearedDays, isEmpty);
+          return true;
+        },
       );
       final period = (await diary.readPeriods()).single;
       expect((period.start, period.end), (start.addDays(-4), range.end));

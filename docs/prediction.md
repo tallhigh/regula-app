@@ -35,7 +35,8 @@ Bir işaret tek döngü çıkarır, tasarımdaki "alışılmadık bir döngüyse
 
 - `saveLongCycleAnswer(döngü, yanıt)` yazar ya da eskisini değiştirir. Günlükte öyle bir döngü yoksa ya da 90 günü aşmıyorsa `invalidInput` hatası verir. Soru ekrandayken tarih değişmişse de böyle olur, ekran yeniden okur.
 - `readLongCycleAnswers()` motorun beklediği haritayı döndürür.
-- Regl değiştiren her işlem, iki tarihi artık art arda iki reglin ilk günü olmayan yanıtları aynı işlemde (transaction) siler. Silme, taşıma, birleşme, bölünme ve araya giren regl bunun içindedir. Onay beklenirken bir şey silinmez.
+- Regl değiştiren her işlem, iki tarihi artık art arda iki reglin ilk günü olmayan yanıtları aynı işlemde (transaction) siler. Silme, taşıma, birleşme, bölünme ve araya giren regl bunun içindedir.
+- Yanıt düşecekse önce sorulur: `ConfirmationNeeded.endedCycles` biten döngüleri verir (`cyclesEndedBy`). Not, `Tahmine katma` ve birleşme ile aynı sorudadır. Onay beklenirken bir şey silinmez, hayır denirse hiçbir şey yazılmaz.
 - Tarihler sonradan eski haline dönse de silinen yanıt geri gelmez, soru yeniden çıkar.
 - `Tahmine katma` işareti yanıtı silmez. İşaret kalkınca yanıt yeniden geçerlidir.
 - Yanıt da sağlık verisidir. Loga, hata metnine ve `toString` çıktısına girmez.
@@ -73,13 +74,19 @@ Reglleri gün kayıtları belirler. Kurallar `lib/domain/period_rules.dart` içi
 - İki regl günü arasında en çok bir kanamasız gün varsa ikisi aynı regldir. Yan yana iki kanamasız gün regli böler. Kayıt olmayan gün ile "yok" yazılan gün burada aynıdır.
 - `Leke` regl başlatmaz. Başlamış regle en çok bir gün arayla katılır, onu uzatır ve iki regli birleştirebilir. Elle girilen günde öbür düzeyler gibi sayılır.
 
+**Birleşme.** İki ayrı regl birleşecekse her zaman sorulur, notları olmasa da. Kural `joinedPeriods` içindedir, sonuç `ConfirmationNeeded.merged` olur.
+
+- Günlükteki iki regl bir günle ya da `Leke` günleriyle birleşiyorsa sorulur.
+- Yeni girilen regl günlükteki bir regle bağlanıyorsa sorulur. Tek bir günün kanaması, regle en çok bir boş gün arayla yazılıyorsa o regli uzatır ve sorulmaz. Daha uzaktan, yalnızca `Leke` günleri üzerinden bağlanıyorsa ayrı bir regldir ve sorulur. Bu durumda grupta tek regl vardır.
+- Tek bir reglin `Leke` gününe doğru uzaması birleşme değildir.
+
 **Ara kanama.** Kullanıcının regl saymadığı kanamadır. Bir eğilim ya da neden anlatmaz, yalnızca kullanıcının seçimini saklar. `DayLog.notPeriod` alanında, `day_logs.not_period` sütununda durur (0 ya da 1, varsayılan 0). 0, kararı kuralların verdiği anlamına gelir.
 
 - Düzey olduğu gibi saklanır. Kurallar o günü "yok" gibi görür: regller, işaretli günlere "yok" yazılmış günlüğün reglleriyle aynıdır.
 - İşaretli gün regl başlatmaz, bitirmez, uzatmaz ve iki regli birleştirmez. Bir reglin tarihleri arasında yalnızca ortadaki tek gün olarak kalabilir. Tek gün regli bölseydi kanamanın devamı yeni döngü başlangıcı sayılır ve aralık kayardı.
 - `Leke` ile işaretli `Leke` aynı değildir. İlki başlamış regli uzatır, ikincisi uzatmaz.
 - Kanama kaydı yoksa ya da "yok" ise işaret de yoktur. `DayLog` onu kendisi kaldırır, tablo da kabul etmez.
-- İşaret konunca ya da kalkınca regller aynı işlemde yeniden kurulur. Bir reglin notu ya da `Tahmine katma` işareti kaybolacaksa veya böyle regller birleşecekse önce onay istenir. Artık bir döngüye uymayan uzun döngü yanıtları silinir.
+- İşaret konunca ya da kalkınca regller aynı işlemde yeniden kurulur. Bir reglin notu, `Tahmine katma` işareti ya da uzun döngü yanıtı kaybolacaksa veya iki regl birleşecekse önce onay istenir.
 - Elle girilen ya da uzatılan regl, işaretli gün yüzünden kısalacak ya da bölünecekse onay istenir. Günler `ConfirmationNeeded.unflaggedDays` içindedir. Onaydan sonra yalnızca işaret kalkar, düzey kalır. Ortadaki tek işaretli gün için onay istenmez, işareti de kalır.
 - Regl silinince ya da kısalınca işaretli günün kaydı değişmez.
 - Motor yalnızca reglleri okur. Bu yüzden ara kanama döngü başlatmaz, uzun döngüyü bölmez ve aralığı değiştirmez.

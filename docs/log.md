@@ -32,11 +32,11 @@ Kod: `lib/features/log`. Tasarım: `Log` ve `Dark-Log`.
 
 ## Kanama
 
-Kurallar ve sorular Bugün ekranınınkilerdir (`docs/today.md`). Sorulup sorulmayacağına kaydederken, günlüğün o anki haline bakılarak karar verilir.
+Kurallar ve sorular Bugün ekranınınkilerdir (`docs/today.md`). Sorulup sorulmayacağına kaydederken, günlüğün o anki haline bakılarak karar verilir. Bir uzun döngü yanıtı düşecekse ya da iki regl birleşecekse de sorulur. Hayır denirse form ve taslak kalır, günlüğe bir şey yazılmaz.
 
 Ara kanama işaretli günde düzey değişirse işaret kalır ve yeniden sorulmaz. Kayıt kaldırılır ya da `Yok` olarak kaydedilirse düşer, sonraki kanamada sorulur. Kaydedene kadar yapılan ara dokunuşlar sayılmaz: Orta, kaldır, Yoğun ile Orta, Yoğun aynıdır.
 
-Art arda en az iki gün ara kanama varsa ve hepsi leke değilse kayıttan sonra bir kez "bunlar regl mi" diye sorulur. Evet denirse günler regl kurallarından yeniden geçer. Hayır yanıtı `in_between_answered` ayarında, dizinin ilk günüyle saklanır. Yalnız son hayır tutulur.
+Art arda en az iki gün ara kanama varsa ve hepsi leke değilse kayıttan sonra bir kez "bunlar regl mi" diye sorulur. Evet denirse günler regl kurallarından yeniden geçer. Bu sırada bir şey kaybolacaksa ya da başka bir regle bağlanacaklarsa bütün günler için tek soru daha çıkar. Hayır yanıtı `in_between_answered` ayarında, dizinin ilk günüyle saklanır. Yalnız son hayır tutulur.
 
 ## Belirtiler
 

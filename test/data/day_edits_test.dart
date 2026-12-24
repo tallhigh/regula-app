@@ -17,6 +17,8 @@ import 'package:regula/features/period/period_changes.dart';
 import 'support.dart';
 
 /// The time of the last change of a day decides which record a merge keeps.
+Future<bool> _yes(ConfirmationNeeded needed) async => true;
+
 void main() {
   late RegulaDatabase database;
   final day = Day(2028, 2, 29);
@@ -150,13 +152,13 @@ void main() {
     });
 
     test('when the calendar takes a change back', () async {
-      final undo = await PeriodUndo.delete(database, period.id);
+      final undo = (await PeriodUndo.delete(database, period.id, agree: _yes))!;
       await undo.restore(database);
       expect(await edits(), {for (var i = 0; i < 4; i++) day.addDays(i): 1000});
     });
 
     test('but not once a backup has read the change', () async {
-      final undo = await PeriodUndo.delete(database, period.id);
+      final undo = (await PeriodUndo.delete(database, period.id, agree: _yes))!;
       await edits();
       await undo.restore(database);
       final now = await edits();
@@ -456,7 +458,7 @@ void main() {
             confirmed: true,
           );
         case 3 when period != null:
-          undo = await PeriodUndo.delete(database, period.id);
+          undo = (await PeriodUndo.delete(database, period.id, agree: _yes))!;
         case 4 when undo != null:
           await undo!.restore(database);
         case 5:

@@ -135,7 +135,8 @@ void main() {
       await bleed(3, none);
       expect(await shown(), ['1..1', '4..5']);
       await bleed(2, null);
-      await bleed(3, null);
+      // Now the two parts become one again.
+      await bleed(3, null, confirmed: true);
       expect(await shown(), ['1..5']);
     });
 
@@ -184,10 +185,12 @@ void main() {
       expect(question.merged.single, hasLength(2));
     });
 
-    test('periods without anything join without a question', () async {
+    test('asks too when none of them has something', () async {
       await details(1);
       await details(5);
-      expect(await bleed(3, medium), isA<PeriodsSaved>());
+      final question = await expectQuestion(() => bleed(3, medium));
+      expect(question.merged.single, hasLength(2));
+      await bleed(3, medium, confirmed: true);
       expect(await shown(), ['1..5']);
     });
   });
@@ -484,7 +487,7 @@ void main() {
 
     test('a joined period takes the marks of both entries along', () async {
       await database.addPeriod(day(1), day(5));
-      await database.addPeriod(day(7), day(12));
+      await database.addPeriod(day(7), day(12), confirmed: true);
       expect(await shown(), ['1..12']);
       await bleed(1, none);
       await bleed(12, none);
@@ -494,7 +497,7 @@ void main() {
 
     test('entries that are apart again are deleted apart', () async {
       await database.addPeriod(day(1), day(3));
-      await database.addPeriod(day(5), day(7));
+      await database.addPeriod(day(5), day(7), confirmed: true);
       for (final number in [3, 4, 5]) {
         await bleed(number, none);
       }
@@ -541,7 +544,7 @@ void main() {
 
     test('a neighbour that does not overlap is an entry of its own', () async {
       await database.addPeriod(day(1), day(3));
-      await database.addPeriod(day(4), day(6));
+      await database.addPeriod(day(4), day(6), confirmed: true);
       expect(await shown(), ['1..6']);
       expect(await ranges(), [(1, 3), (4, 6)]);
       await database.addPeriod(day(3), day(4));
@@ -720,9 +723,13 @@ void main() {
           final numbers = [for (var i = 1; i <= days; i++) i]..shuffle(random);
           for (final number in numbers) {
             if (marked[number - 1]) {
-              await database.addPeriod(day(number), day(number));
+              await database.addPeriod(
+                day(number),
+                day(number),
+                confirmed: true,
+              );
             }
-            await bleed(number, levels[number - 1]);
+            await bleed(number, levels[number - 1], confirmed: true);
           }
           results.add(await stored());
           expect(results.last, await expected(), reason: 'seed $seed');
@@ -737,8 +744,10 @@ void main() {
         final random = Random(seed);
         await clear();
         for (var i = 1; i <= days; i++) {
-          if (random.nextInt(4) == 0) await database.addPeriod(day(i), day(i));
-          await bleed(i, level(random));
+          if (random.nextInt(4) == 0) {
+            await database.addPeriod(day(i), day(i), confirmed: true);
+          }
+          await bleed(i, level(random), confirmed: true);
         }
         for (var step = 0; step < 15; step++) {
           final number = random.nextInt(days) + 1;
@@ -746,8 +755,8 @@ void main() {
             database.dayLogs,
           )..where((t) => t.day.equalsValue(day(number)))).getSingleOrNull();
           final before = await stored();
-          await bleed(number, level(random));
-          await bleed(number, row?.bleeding);
+          await bleed(number, level(random), confirmed: true);
+          await bleed(number, row?.bleeding, confirmed: true);
           expect(await stored(), before, reason: 'seed $seed, step $step');
         }
       }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:regula/domain/cycle.dart';
 import 'package:regula/domain/day.dart';
 import 'package:regula/domain/period_rules.dart';
 import 'package:regula/domain/records.dart';
@@ -212,8 +213,8 @@ void main() {
       diary
         ..mark(1, 2)
         ..details(1, note: 'n', excluded: true);
-      expect(diary.set(3, medium).losesDetails, isFalse);
-      expect(diary.set(1, none).losesDetails, isFalse);
+      expect(diary.set(3, medium).mustAsk, isFalse);
+      expect(diary.set(1, none).mustAsk, isFalse);
       expect(diary.spans, [(2, 3)]);
       expect(diary.periods.single.id, 1);
       expect(diary.periods.single.excludedFromPrediction, isTrue);
@@ -241,11 +242,11 @@ void main() {
       expect(diary.set(1, none).removed.single.note, 'n');
     });
 
-    test('nothing is reported for periods without them', () {
+    test('without them only a join is reported', () {
       diary.setAll({1: medium, 5: medium});
-      expect(diary.set(3, medium).losesDetails, isFalse);
+      expect(diary.set(3, medium).merged.single, hasLength(2));
       diary.setAll({1: null, 3: null});
-      expect(diary.set(5, null).losesDetails, isFalse);
+      expect(diary.set(5, null).mustAsk, isFalse);
       expect(diary.periods, isEmpty);
     });
 
@@ -253,12 +254,119 @@ void main() {
       diary
         ..mark(1, 6)
         ..details(1, note: 'n', excluded: true);
-      expect(diary.set(3, none).losesDetails, isFalse);
-      expect(diary.set(4, none).losesDetails, isFalse);
+      expect(diary.set(3, none).mustAsk, isFalse);
+      expect(diary.set(4, none).mustAsk, isFalse);
       expect(diary.spans, [(1, 2), (5, 6)]);
       expect(diary.periods.map((p) => p.note), ['n', null]);
       expect(diary.periods.map((p) => p.excludedFromPrediction), [true, true]);
       expect(diary.periods.first.id, 1);
+    });
+  });
+
+  group('periods that become one', () {
+    DayRange range(int start, int end) =>
+        DayRange(Day(2026, 12, start), Day(2026, 12, end));
+    Period period(int id, int start, int end) => Period(
+      id: id,
+      start: Day(2026, 12, start),
+      end: Day(2026, 12, end),
+      excludedFromPrediction: false,
+      note: null,
+    );
+    List<List<int>> ids(List<List<Period>> groups) => [
+      for (final group in groups) [for (final p in group) p.id],
+    ];
+    final before = [period(1, 5, 7), period(2, 15, 17)];
+
+    test('two of the diary', () {
+      expect(ids(joinedPeriods(before, [range(5, 17)])), [
+        [1, 2],
+      ]);
+      expect(joinedPeriods(before, [range(5, 9), range(14, 17)]), isEmpty);
+    });
+
+    test('one of the diary and the entered one', () {
+      final after = [range(1, 7), range(15, 17)];
+      expect(ids(joinedPeriods(before, after, entered: range(1, 1))), [
+        [1],
+      ]);
+      // It lies inside the period, or stays apart.
+      expect(joinedPeriods(before, after, entered: range(4, 6)), isEmpty);
+      expect(
+        joinedPeriods(before, [
+          range(5, 7),
+          range(10, 10),
+          range(15, 17),
+        ], entered: range(10, 10)),
+        isEmpty,
+      );
+    });
+  });
+
+  group('answered cycles that end', () {
+    Period period(int id, Day start) => Period(
+      id: id,
+      start: start,
+      end: start,
+      excludedFromPrediction: false,
+      note: null,
+    );
+    // Over the new year, a leap day and both clock changes.
+    final starts = [Day(2027, 11, 30), Day(2028, 2, 29), Day(2028, 11, 1)];
+    final before = [for (final (i, day) in starts.indexed) period(i + 1, day)];
+    final cycles = completedCycles(before);
+
+    List<Cycle> ended({
+      List<NewPeriod> inserted = const [],
+      List<Period> updated = const [],
+      List<int> deletedIds = const [],
+    }) => cyclesEndedBy(
+      PeriodPlan(
+        inserted: inserted,
+        updated: updated,
+        deletedIds: deletedIds,
+        removed: const [],
+        merged: const [],
+      ),
+      answered: cycles,
+      before: before,
+    );
+
+    test('none without a change of a first day', () {
+      expect(ended(), isEmpty);
+      expect(
+        ended(
+          updated: [
+            Period(
+              id: 2,
+              start: starts[1],
+              end: starts[1].addDays(3),
+              excludedFromPrediction: true,
+              note: null,
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('both beside a period that goes or moves', () {
+      expect(ended(deletedIds: [2]), cycles);
+      expect(ended(updated: [period(2, Day(2028, 3, 1))]), cycles);
+    });
+
+    test('the one that a new period cuts', () {
+      expect(
+        ended(
+          inserted: [
+            NewPeriod(
+              range: DayRange(Day(2028, 1, 1), Day(2028, 1, 1)),
+              excludedFromPrediction: false,
+            ),
+          ],
+        ),
+        [cycles.first],
+      );
     });
   });
 
