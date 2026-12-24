@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/database_failure.dart';
+import 'package:regula/data/day_edits.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/custom_labels.dart';
 import 'package:regula/domain/day.dart';
@@ -376,6 +377,52 @@ void main() {
     expect([
       for (final edit in edited) edit.day,
     ], containsAll([log.day.value, next.day.value]));
+  });
+
+  test('the guard sees the target of a statement', () {
+    for (final statement in [
+      'DELETE FROM day_logs',
+      ' \n-- a note\n/* and\nanother */ delete from "day_logs"',
+      'DELETE /* x */ FROM main.period_days WHERE 1',
+      'INSERT OR REPLACE INTO "main"."day_labels" VALUES (1)',
+      'REPLACE INTO day_logs VALUES (1)',
+      'UPDATE period_entries SET "end" = 1',
+      'UPDATE OR IGNORE medication_logs SET day = 1',
+      'WITH x AS (SELECT 1) DELETE FROM day_logs',
+      'WITH x AS (SELECT 1) INSERT INTO day_logs SELECT * FROM x',
+    ]) {
+      expect(DayWriteGuard.writesDay(statement), isTrue, reason: statement);
+    }
+    for (final statement in [
+      'SELECT * FROM day_logs',
+      '-- DELETE FROM day_logs\nSELECT 1',
+      'WITH x AS (SELECT * FROM day_logs) SELECT * FROM x JOIN day_labels',
+      'INSERT INTO noted SELECT day FROM day_logs',
+      'DELETE FROM settings WHERE EXISTS (SELECT 1 FROM day_logs)',
+      'UPDATE day_logs_copy SET day = 1',
+    ]) {
+      expect(DayWriteGuard.writesDay(statement), isFalse, reason: statement);
+    }
+  });
+
+  test('only the outermost transaction sets the time, once', () async {
+    await database.saveDayLog(DayLog(day: day, pain: 1));
+    await edits();
+    // In the future, so that every new time is exactly one second later.
+    const future = 9000000000;
+    await database.customStatement('UPDATE day_edits SET edited_at = $future');
+    await database.transaction(() async {
+      for (final pain in [2, 3, 4]) {
+        await database.transaction(
+          () => database.saveDayLog(DayLog(day: day, pain: pain)),
+        );
+        final row = await database
+            .customSelect('SELECT edited_at FROM day_edits')
+            .getSingle();
+        expect(row.read<int>('edited_at'), future);
+      }
+    });
+    expect((await edits()).values, [future + 1]);
   });
 
   test('a change that fails leaves the time', () async {

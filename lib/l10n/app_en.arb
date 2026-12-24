@@ -2574,5 +2574,350 @@
   "reportTraceNone": "Error trace: none",
   "@reportTraceNone": {
     "description": "Line of the report"
+  },
+  "backupIntro": "The file holds all your records, encrypted. Use it to move to another phone or to keep a copy.",
+  "@backupIntro": {
+    "description": "First text on the screen that makes a backup file."
+  },
+  "backupPassword": "Backup password",
+  "@backupPassword": {
+    "description": "Name of the password field."
+  },
+  "backupPasswordRepeat": "Type the password again",
+  "@backupPasswordRepeat": {
+    "description": "Name of the second password field."
+  },
+  "backupPasswordTooShort": "The password needs at least {min} characters.",
+  "@backupPasswordTooShort": {
+    "description": "Error below the password field.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "backupPasswordMismatch": "The two passwords are not the same.",
+  "@backupPasswordMismatch": {
+    "description": "Error below the second password field."
+  },
+  "backupForgetTitle": "Without the password the file cannot be opened",
+  "@backupForgetTitle": {
+    "description": "Heading of a notice before a backup is made."
+  },
+  "backupForgetBody": "The password is not stored anywhere and we cannot reset it. Write it down where you can find it.",
+  "@backupForgetBody": {
+    "description": "Below backupForgetTitle."
+  },
+  "backupWorking": "Making the backup",
+  "@backupWorking": {
+    "description": "Shown while the file is encrypted, about a second or two."
+  },
+  "backupReady": "The file is ready but not saved yet",
+  "@backupReady": {
+    "description": "The user left the share menu without choosing a place."
+  },
+  "backupHandOver": "Save or share",
+  "@backupHandOver": {
+    "description": "Button that opens the share menu of the phone."
+  },
+  "backupDone": "Backup file created",
+  "@backupDone": {
+    "description": "Heading after the file went to the share menu."
+  },
+  "backupDoneBody": "Keep a copy outside this phone too. If the phone is lost, this file brings your records back.",
+  "@backupDoneBody": {
+    "description": "Below backupDone."
+  },
+  "backupFailed": "The backup could not be made. Your records are still there. Try again.",
+  "@backupFailed": {
+    "description": "Any other error while making a backup."
+  },
+  "backupTooLarge": "Your diary does not fit into a backup file. Your records are still there.",
+  "@backupTooLarge": {
+    "description": "The backup would be larger than the app can restore."
+  },
+  "backupNotReadable": "No backup was made because one of the records could not be read. Your records are still there.",
+  "@backupNotReadable": {
+    "description": "The diary has a record that a restore would refuse."
+  },
+  "fileOutOfMemory": "The phone does not have enough free memory right now. Close other apps and try again.",
+  "@fileOutOfMemory": {
+    "description": "Encrypting or decrypting needs 64 MB of memory."
+  },
+  "fileHandOverFailed": "The file could not be passed to the share menu. Try again.",
+  "@fileHandOverFailed": {
+    "description": "Error on the backup and CSV screens."
+  },
+  "fileShareMissingTitle": "This version cannot save files yet",
+  "@fileShareMissingTitle": {
+    "description": "Notice when the phone part of the app has no share menu."
+  },
+  "filePickMissingTitle": "This version cannot open files yet",
+  "@filePickMissingTitle": {
+    "description": "Notice when the phone part of the app has no file picker."
+  },
+  "fileMissingBody": "Your records are still on this phone.",
+  "@fileMissingBody": {
+    "description": "Below fileShareMissingTitle and filePickMissingTitle."
+  },
+  "fileSizeKb": "{size} KB",
+  "@fileSizeKb": {
+    "description": "Size of a file.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "fileSizeMb": "{size} MB",
+  "@fileSizeMb": {
+    "description": "Size of a file.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "fileDateAndSize": "{date}, {size}",
+  "@fileDateAndSize": {
+    "description": "Below the name of a backup file: the day it was made and its size.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreIntroTitle": "Choose your backup file",
+  "@restoreIntroTitle": {
+    "description": "Heading of the first step."
+  },
+  "restoreIntroBody": "Its name ends with .regula. To open it you need the password you chose when you made the file.",
+  "@restoreIntroBody": {
+    "description": "Below restoreIntroTitle."
+  },
+  "restorePick": "Choose a file",
+  "@restorePick": {
+    "description": "Button that opens the file picker of the phone."
+  },
+  "restorePickOther": "Choose another file",
+  "@restorePickOther": {
+    "description": "Button."
+  },
+  "restoreOpening": "Opening the file",
+  "@restoreOpening": {
+    "description": "Shown while the file is decrypted, about a second or two."
+  },
+  "restoreWriting": "Writing the records",
+  "@restoreWriting": {
+    "description": "Shown while the backup is written into the diary."
+  },
+  "restoreUnchanged": "The records on your phone have not changed.",
+  "@restoreUnchanged": {
+    "description": "Shown with every error of a restore."
+  },
+  "restoreWrongPassword": "This password did not open the file. Check upper and lower case.",
+  "@restoreWrongPassword": {
+    "description": "Error below the password field."
+  },
+  "restoreForgotTitle": "If you do not remember the password",
+  "@restoreForgotTitle": {
+    "description": "Heading of a card after a wrong password."
+  },
+  "restoreForgotBody": "The file only opens with the password you chose when you made it. We cannot reset it. If you still have your old phone, make a new backup there.",
+  "@restoreForgotBody": {
+    "description": "Below restoreForgotTitle."
+  },
+  "restoreWhatNow": "What you can do",
+  "@restoreWhatNow": {
+    "description": "Heading of a card after an error with the file."
+  },
+  "restoreDamaged": "This file is damaged.",
+  "@restoreDamaged": {
+    "description": "Error."
+  },
+  "restoreDamagedHint": "It may have changed while it was moved. Copy it again from where you first saved it.",
+  "@restoreDamagedHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreTruncated": "The end of this file is missing.",
+  "@restoreTruncated": {
+    "description": "Error."
+  },
+  "restoreTruncatedHint": "Copying or downloading may have stopped halfway. Copy the file again.",
+  "@restoreTruncatedHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreNewer": "This file was made with a newer version of Regula.",
+  "@restoreNewer": {
+    "description": "Error."
+  },
+  "restoreNewerHint": "Update the app, then choose the file again.",
+  "@restoreNewerHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreNotABackup": "This file is not a Regula backup.",
+  "@restoreNotABackup": {
+    "description": "Error."
+  },
+  "restoreNotABackupHint": "The name of a backup file ends with .regula. A CSV file cannot be restored.",
+  "@restoreNotABackupHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreSettings": "This version cannot open the encryption setting of this file.",
+  "@restoreSettings": {
+    "description": "Error: the file asks for more or less key stretching than the app accepts."
+  },
+  "restoreSettingsHint": "Update the app. If you still have your old phone, make a new backup there.",
+  "@restoreSettingsHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreTooLarge": "This file is too large for a backup.",
+  "@restoreTooLarge": {
+    "description": "Error."
+  },
+  "restoreTooLargeHint": "A backup can be up to {size}. You may have chosen another file.",
+  "@restoreTooLargeHint": {
+    "description": "Below restoreWhatNow. size is for example 32 MB.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreUnreadable": "The file could not be read.",
+  "@restoreUnreadable": {
+    "description": "Error."
+  },
+  "restoreUnreadableHint": "Check that the file has been downloaded to this phone, then choose it again.",
+  "@restoreUnreadableHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreNotWritten": "The restore did not finish.",
+  "@restoreNotWritten": {
+    "description": "Error: the diary could not be read or written."
+  },
+  "restoreNotWrittenHint": "Check that the phone has free space, then try again.",
+  "@restoreNotWrittenHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreMemory": "The phone does not have enough free memory right now.",
+  "@restoreMemory": {
+    "description": "Error."
+  },
+  "restoreMemoryHint": "Close other apps, then try again.",
+  "@restoreMemoryHint": {
+    "description": "Below restoreWhatNow."
+  },
+  "restoreModeTitle": "Your diary already has records",
+  "@restoreModeTitle": {
+    "description": "Heading of a question before a restore."
+  },
+  "restoreModeBody": "If you merge, the records of both sides stay. Where something on the same day differs, the side edited last counts. A day or record you deleted earlier comes back if it is in the backup.\n\nIf you replace, the records in your diary are deleted and only those in the backup stay.",
+  "@restoreModeBody": {
+    "description": "Below restoreModeTitle."
+  },
+  "restoreMerge": "Merge",
+  "@restoreMerge": {
+    "description": "Button."
+  },
+  "restoreReplace": "Replace",
+  "@restoreReplace": {
+    "description": "Red button. Deletes the records in the diary."
+  },
+  "restoreReplaceTitle": "Delete the records in your diary?",
+  "@restoreReplaceTitle": {
+    "description": "Heading of the second question before replacing."
+  },
+  "restoreReplaceBody": "The records in the backup take their place. Your tracked topics, the order of your labels and the prediction setting also become those of the backup. This cannot be undone.",
+  "@restoreReplaceBody": {
+    "description": "Below restoreReplaceTitle."
+  },
+  "restoreReplaceConfirm": "Delete and replace",
+  "@restoreReplaceConfirm": {
+    "description": "Red button."
+  },
+  "restoreTryAgain": "Try again",
+  "@restoreTryAgain": {
+    "description": "Button after an error of a restore. The same file is opened again."
+  },
+  "restoreDone": "Your records are back",
+  "@restoreDone": {
+    "description": "Heading after a restore."
+  },
+  "restoreDoneBody": "You can keep the backup file.",
+  "@restoreDoneBody": {
+    "description": "Below restoreDone."
+  },
+  "csvIntro": "Each day is a row. You can open the file in a spreadsheet app. A CSV file cannot be restored.",
+  "@csvIntro": {
+    "description": "First text on the CSV screen."
+  },
+  "csvWarningTitle": "This file is not encrypted",
+  "@csvWarningTitle": {
+    "description": "Heading of a notice."
+  },
+  "csvWarningBody": "Anyone who gets the file can read all your records, your notes too.",
+  "@csvWarningBody": {
+    "description": "Below csvWarningTitle."
+  },
+  "csvCreate": "Create CSV file",
+  "@csvCreate": {
+    "description": "Button."
+  },
+  "csvConfirmTitle": "Create a file without encryption?",
+  "@csvConfirmTitle": {
+    "description": "Question before the CSV file is made."
+  },
+  "csvConfirm": "Yes, create it",
+  "@csvConfirm": {
+    "description": "Button."
+  },
+  "csvWorking": "Making the file",
+  "@csvWorking": {
+    "description": "Shown while the CSV file is made."
+  },
+  "csvFailed": "The file could not be made. Your records are still there. Try again.",
+  "@csvFailed": {
+    "description": "Error."
+  },
+  "csvDone": "CSV file created",
+  "@csvDone": {
+    "description": "Heading after the file went to the share menu."
+  },
+  "csvDoneBody": "When you no longer need the file, you can delete it from where you saved it.",
+  "@csvDoneBody": {
+    "description": "Below csvDone."
+  },
+  "csvDay": "Day",
+  "@csvDay": {
+    "description": "Column of the CSV file."
+  },
+  "csvPeriod": "Period",
+  "@csvPeriod": {
+    "description": "Column of the CSV file. 1 on a day of a period."
+  },
+  "csvNotPeriod": "Not a period",
+  "@csvNotPeriod": {
+    "description": "Column of the CSV file. 1 on a day with bleeding that is not a period."
+  },
+  "csvSleep": "Sleep (minutes)",
+  "@csvSleep": {
+    "description": "Column of the CSV file."
+  },
+  "csvPeriodNote": "Period note",
+  "@csvPeriodNote": {
+    "description": "Column of the CSV file. The note of the whole period."
+  },
+  "csvDuration": "{label} (minutes)",
+  "@csvDuration": {
+    "description": "Column of the CSV file: how long a symptom lasted.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
   }
 }

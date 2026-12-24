@@ -14,6 +14,8 @@ class RegulaTextField extends StatelessWidget {
     this.errorText,
     this.obscureText = false,
     this.multiline = false,
+    this.onSubmitted,
+    this.roomBelow = 0,
     super.key,
   }) : _search = false,
        assert(!(obscureText && multiline));
@@ -28,7 +30,9 @@ class RegulaTextField extends StatelessWidget {
        hint = null,
        errorText = null,
        obscureText = false,
-       multiline = false;
+       multiline = false,
+       onSubmitted = null,
+       roomBelow = 0;
 
   final String label;
   final TextEditingController controller;
@@ -42,6 +46,14 @@ class RegulaTextField extends StatelessWidget {
 
   /// Starts with two lines and grows with the text.
   final bool multiline;
+
+  /// The done key of the keyboard. Without it the key goes to the next field or
+  /// closes the keyboard.
+  final VoidCallback? onSubmitted;
+
+  /// Height that stays in view between this field and the keyboard, for a
+  /// button below it.
+  final double roomBelow;
 
   final bool _search;
 
@@ -98,7 +110,10 @@ class RegulaTextField extends StatelessWidget {
             child: TextField(
               controller: controller,
               textInputAction: _search ? TextInputAction.search : null,
+              onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
               obscureText: obscureText,
+              // No password manager is offered a password.
+              autofillHints: obscureText ? null : const [],
               autocorrect: !obscureText,
               enableSuggestions: !obscureText,
               // Keeps notes about health out of the keyboard's dictionary.
@@ -109,7 +124,7 @@ class RegulaTextField extends StatelessWidget {
               // Above the keyboard the line below the cursor stays in view.
               scrollPadding: multiline
                   ? const EdgeInsets.fromLTRB(20, 20, 20, 72)
-                  : const EdgeInsets.all(20),
+                  : EdgeInsets.fromLTRB(20, 20, 20, 20 + roomBelow),
               style: style.copyWith(color: colors.ink),
               decoration: InputDecoration(
                 hintText: hint,

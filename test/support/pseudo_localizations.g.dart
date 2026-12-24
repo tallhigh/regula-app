@@ -1587,4 +1587,244 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get reportTraceNone => pseudo(super.reportTraceNone);
+
+  @override
+  String get backupIntro => pseudo(super.backupIntro);
+
+  @override
+  String get backupPassword => pseudo(super.backupPassword);
+
+  @override
+  String get backupPasswordRepeat => pseudo(super.backupPasswordRepeat);
+
+  @override
+  String backupPasswordTooShort(int min) =>
+      pseudo(super.backupPasswordTooShort(min));
+
+  @override
+  String get backupPasswordMismatch => pseudo(super.backupPasswordMismatch);
+
+  @override
+  String get backupForgetTitle => pseudo(super.backupForgetTitle);
+
+  @override
+  String get backupForgetBody => pseudo(super.backupForgetBody);
+
+  @override
+  String get backupWorking => pseudo(super.backupWorking);
+
+  @override
+  String get backupReady => pseudo(super.backupReady);
+
+  @override
+  String get backupHandOver => pseudo(super.backupHandOver);
+
+  @override
+  String get backupDone => pseudo(super.backupDone);
+
+  @override
+  String get backupDoneBody => pseudo(super.backupDoneBody);
+
+  @override
+  String get backupFailed => pseudo(super.backupFailed);
+
+  @override
+  String get backupTooLarge => pseudo(super.backupTooLarge);
+
+  @override
+  String get backupNotReadable => pseudo(super.backupNotReadable);
+
+  @override
+  String get fileOutOfMemory => pseudo(super.fileOutOfMemory);
+
+  @override
+  String get fileHandOverFailed => pseudo(super.fileHandOverFailed);
+
+  @override
+  String get fileShareMissingTitle => pseudo(super.fileShareMissingTitle);
+
+  @override
+  String get filePickMissingTitle => pseudo(super.filePickMissingTitle);
+
+  @override
+  String get fileMissingBody => pseudo(super.fileMissingBody);
+
+  @override
+  String fileSizeKb(String size) =>
+      pseudo(super.fileSizeKb(size));
+
+  @override
+  String fileSizeMb(String size) =>
+      pseudo(super.fileSizeMb(size));
+
+  @override
+  String fileDateAndSize(String date, String size) =>
+      pseudo(super.fileDateAndSize(date, size));
+
+  @override
+  String get restoreIntroTitle => pseudo(super.restoreIntroTitle);
+
+  @override
+  String get restoreIntroBody => pseudo(super.restoreIntroBody);
+
+  @override
+  String get restorePick => pseudo(super.restorePick);
+
+  @override
+  String get restorePickOther => pseudo(super.restorePickOther);
+
+  @override
+  String get restoreOpening => pseudo(super.restoreOpening);
+
+  @override
+  String get restoreWriting => pseudo(super.restoreWriting);
+
+  @override
+  String get restoreUnchanged => pseudo(super.restoreUnchanged);
+
+  @override
+  String get restoreWrongPassword => pseudo(super.restoreWrongPassword);
+
+  @override
+  String get restoreForgotTitle => pseudo(super.restoreForgotTitle);
+
+  @override
+  String get restoreForgotBody => pseudo(super.restoreForgotBody);
+
+  @override
+  String get restoreWhatNow => pseudo(super.restoreWhatNow);
+
+  @override
+  String get restoreDamaged => pseudo(super.restoreDamaged);
+
+  @override
+  String get restoreDamagedHint => pseudo(super.restoreDamagedHint);
+
+  @override
+  String get restoreTruncated => pseudo(super.restoreTruncated);
+
+  @override
+  String get restoreTruncatedHint => pseudo(super.restoreTruncatedHint);
+
+  @override
+  String get restoreNewer => pseudo(super.restoreNewer);
+
+  @override
+  String get restoreNewerHint => pseudo(super.restoreNewerHint);
+
+  @override
+  String get restoreNotABackup => pseudo(super.restoreNotABackup);
+
+  @override
+  String get restoreNotABackupHint => pseudo(super.restoreNotABackupHint);
+
+  @override
+  String get restoreSettings => pseudo(super.restoreSettings);
+
+  @override
+  String get restoreSettingsHint => pseudo(super.restoreSettingsHint);
+
+  @override
+  String get restoreTooLarge => pseudo(super.restoreTooLarge);
+
+  @override
+  String restoreTooLargeHint(String size) =>
+      pseudo(super.restoreTooLargeHint(size));
+
+  @override
+  String get restoreUnreadable => pseudo(super.restoreUnreadable);
+
+  @override
+  String get restoreUnreadableHint => pseudo(super.restoreUnreadableHint);
+
+  @override
+  String get restoreNotWritten => pseudo(super.restoreNotWritten);
+
+  @override
+  String get restoreNotWrittenHint => pseudo(super.restoreNotWrittenHint);
+
+  @override
+  String get restoreMemory => pseudo(super.restoreMemory);
+
+  @override
+  String get restoreMemoryHint => pseudo(super.restoreMemoryHint);
+
+  @override
+  String get restoreModeTitle => pseudo(super.restoreModeTitle);
+
+  @override
+  String get restoreModeBody => pseudo(super.restoreModeBody);
+
+  @override
+  String get restoreMerge => pseudo(super.restoreMerge);
+
+  @override
+  String get restoreReplace => pseudo(super.restoreReplace);
+
+  @override
+  String get restoreReplaceTitle => pseudo(super.restoreReplaceTitle);
+
+  @override
+  String get restoreReplaceBody => pseudo(super.restoreReplaceBody);
+
+  @override
+  String get restoreReplaceConfirm => pseudo(super.restoreReplaceConfirm);
+
+  @override
+  String get restoreTryAgain => pseudo(super.restoreTryAgain);
+
+  @override
+  String get restoreDone => pseudo(super.restoreDone);
+
+  @override
+  String get restoreDoneBody => pseudo(super.restoreDoneBody);
+
+  @override
+  String get csvIntro => pseudo(super.csvIntro);
+
+  @override
+  String get csvWarningTitle => pseudo(super.csvWarningTitle);
+
+  @override
+  String get csvWarningBody => pseudo(super.csvWarningBody);
+
+  @override
+  String get csvCreate => pseudo(super.csvCreate);
+
+  @override
+  String get csvConfirmTitle => pseudo(super.csvConfirmTitle);
+
+  @override
+  String get csvConfirm => pseudo(super.csvConfirm);
+
+  @override
+  String get csvWorking => pseudo(super.csvWorking);
+
+  @override
+  String get csvFailed => pseudo(super.csvFailed);
+
+  @override
+  String get csvDone => pseudo(super.csvDone);
+
+  @override
+  String get csvDoneBody => pseudo(super.csvDoneBody);
+
+  @override
+  String get csvDay => pseudo(super.csvDay);
+
+  @override
+  String get csvPeriod => pseudo(super.csvPeriod);
+
+  @override
+  String get csvNotPeriod => pseudo(super.csvNotPeriod);
+
+  @override
+  String get csvSleep => pseudo(super.csvSleep);
+
+  @override
+  String get csvPeriodNote => pseudo(super.csvPeriodNote);
+
+  @override
+  String csvDuration(String label) =>
+      pseudo(super.csvDuration(label));
 }

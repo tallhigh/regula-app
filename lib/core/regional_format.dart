@@ -37,6 +37,10 @@ class RegionalFormat {
   String date(int year, int month, int day) =>
       DateFormat.yMMMd(intlLocale).format(DateTime.utc(year, month, day));
 
+  /// For example `March 9, 2026`.
+  String dateLong(int year, int month, int day) =>
+      DateFormat.yMMMMd(intlLocale).format(DateTime.utc(year, month, day));
+
   /// For example `Mar 9`.
   String dayMonth(int month, int day) =>
       // A leap year, so that February 29 stays February 29.

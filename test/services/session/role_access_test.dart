@@ -43,6 +43,13 @@ const _forScreens = {
   _errorTrace,
   // The step of the introduction, kept once for the device.
   'lib/services/onboarding/onboarding_store.dart',
+  // Work on the diary they are given and import neither the session nor the
+  // vault. `two_diaries_test.dart` compares the screens of both.
+  'lib/services/backup/backup_service.dart',
+  'lib/services/backup/backup_failure.dart',
+  'lib/services/backup/csv_export.dart',
+  // Bytes to and from the phone, knows no diary.
+  'lib/services/file_exchange.dart',
 };
 
 /// Everything `session.dart` offers, its exports included: the file that
