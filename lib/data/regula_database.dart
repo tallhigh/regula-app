@@ -45,6 +45,9 @@ class MonthRecords {
   final List<MedicationLog> medicationLogs;
 }
 
+/// A medication and the last day it is recorded on.
+typedef UsedMedication = ({Medication medication, Day lastDay});
+
 /// The encrypted diary.
 ///
 /// Use the methods declared in this class. They throw nothing but
@@ -1108,6 +1111,149 @@ class RegulaDatabase extends _$RegulaDatabase {
               ..where((t) => t.day.equalsValue(day))
               ..orderBy([(t) => OrderingTerm(expression: t.labelId)]))
             .get(),
+  );
+
+  /// The medications recorded on [day], by time. Those without a time come
+  /// last. Closed ones are in it too.
+  Future<List<({MedicationLog log, Medication medication})>> readDayMedications(
+    Day day,
+  ) => _run(() async {
+    final rows =
+        await (select(medicationLogs).join([
+                innerJoin(
+                  medications,
+                  medications.id.equalsExp(medicationLogs.medicationId),
+                ),
+              ])
+              ..where(medicationLogs.day.equalsValue(day))
+              ..orderBy([
+                OrderingTerm(expression: medicationLogs.minuteOfDay.isNull()),
+                OrderingTerm(expression: medicationLogs.minuteOfDay),
+                OrderingTerm(expression: medicationLogs.id),
+              ]))
+            .get();
+    return [
+      for (final row in rows)
+        (
+          log: row.readTable(medicationLogs),
+          medication: row.readTable(medications),
+        ),
+    ];
+  });
+
+  /// The open medications that are recorded on any day, the newest use first.
+  Future<List<UsedMedication>> readUsedMedications() => _run(() async {
+    final last = medicationLogs.day.max();
+    final rows =
+        await (select(medications).join([
+                innerJoin(
+                  medicationLogs,
+                  medicationLogs.medicationId.equalsExp(medications.id),
+                  useColumns: false,
+                ),
+              ])
+              ..where(medications.enabled)
+              ..addColumns([last])
+              ..groupBy([medications.id])
+              ..orderBy([
+                OrderingTerm.desc(last),
+                OrderingTerm.desc(medications.id),
+              ]))
+            .get();
+    return [
+      for (final row in rows)
+        (
+          medication: row.readTable(medications),
+          lastDay: Day.parse(row.read(last)!),
+        ),
+    ];
+  });
+
+  /// Records that a medication was taken on [day]. One with the same name, dose
+  /// and kind is used again, also if it was closed.
+  Future<void> addMedicationLog(
+    Day day, {
+    required String name,
+    required String? dose,
+    required MedicationKind kind,
+    required int? minuteOfDay,
+  }) => _run(() async {
+    if (name.trim().isEmpty) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final known =
+        await (select(medications)
+              ..where(
+                (t) =>
+                    t.name.equals(name) &
+                    t.dose.equalsNullable(dose) &
+                    t.kind.equalsValue(kind),
+              )
+              ..orderBy([(t) => OrderingTerm(expression: t.id)])
+              ..limit(1))
+            .getSingleOrNull();
+    final id =
+        known?.id ??
+        await into(medications).insert(
+          MedicationsCompanion.insert(
+            name: name,
+            dose: Value(dose),
+            kind: kind,
+          ),
+        );
+    await into(medicationLogs).insert(
+      MedicationLogsCompanion.insert(
+        day: day,
+        medicationId: id,
+        minuteOfDay: Value(minuteOfDay),
+      ),
+    );
+  });
+
+  /// Changes when a recorded medication was taken. Null for "not recorded".
+  Future<void> setMedicationLogTime(int id, int? minuteOfDay) => _run(
+    () => (update(medicationLogs)..where((t) => t.id.equals(id))).write(
+      MedicationLogsCompanion(minuteOfDay: Value(minuteOfDay)),
+    ),
+  );
+
+  /// Removes one record of a medication. A medication without any record left
+  /// goes too, so a name with a typing error does not stay in the diary.
+  Future<void> removeMedicationLog(int id) => _run(() async {
+    final log = await (select(
+      medicationLogs,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (log == null) return;
+    await (delete(medicationLogs)..where((t) => t.id.equals(id))).go();
+    final other =
+        await (select(medicationLogs)
+              ..where((t) => t.medicationId.equals(log.medicationId))
+              ..limit(1))
+            .getSingleOrNull();
+    if (other == null) {
+      await (delete(
+        medications,
+      )..where((t) => t.id.equals(log.medicationId))).go();
+    }
+  });
+
+  static String _draftKey(Day day) => 'log_draft/${day.iso}';
+
+  /// The unsaved changes of the record screen for [day], null if there are
+  /// none. They are no record: nothing else reads them. A backup and an
+  /// export must leave them out.
+  Future<String?> readLogDraft(Day day) => readSetting(_draftKey(day));
+
+  /// Keeps [draft] until the day is saved, null takes it away.
+  ///
+  /// A single statement on purpose, without a transaction around it: when the
+  /// app locks, it is on its way to the database before the closing is.
+  Future<void> writeLogDraft(Day day, String? draft) => guardFailures(
+    () => draft == null
+        ? (delete(settings)..where((t) => t.key.equals(_draftKey(day)))).go()
+        : into(settings).insertOnConflictUpdate(
+            SettingsCompanion.insert(key: _draftKey(day), value: draft),
+          ),
   );
 
   /// See [quickLabels].

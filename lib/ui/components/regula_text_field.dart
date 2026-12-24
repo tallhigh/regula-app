@@ -106,6 +106,10 @@ class RegulaTextField extends StatelessWidget {
               enableIMEPersonalizedLearning: false,
               minLines: multiline ? 2 : null,
               maxLines: multiline ? null : 1,
+              // Above the keyboard the line below the cursor stays in view.
+              scrollPadding: multiline
+                  ? const EdgeInsets.fromLTRB(20, 20, 20, 72)
+                  : const EdgeInsets.all(20),
               style: style.copyWith(color: colors.ink),
               decoration: InputDecoration(
                 hintText: hint,
