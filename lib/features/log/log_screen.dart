@@ -211,6 +211,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   }
 
   void _move(Day day) {
+    // A change that was taken back can still be in the draft.
+    _keepDraft();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isWaiting = true);
     unawaited(_read(day));
@@ -697,7 +699,8 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: _changes.isEmpty,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) unawaited(_alone(_close));
+      // As in [_move]. The screen is disposed only after the transition.
+      didPop ? _keepDraft() : unawaited(_alone(_close));
     },
     child: LogView(
       day: _day,

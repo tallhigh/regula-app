@@ -10,6 +10,7 @@ import 'package:regula/domain/reminder_schedule.dart';
 import 'package:regula/features/labels/labels_screen.dart';
 import 'package:regula/features/log/log_screen.dart';
 import 'package:regula/ui/components/list_group.dart';
+import 'package:regula/ui/components/pain_scale.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 import 'package:regula/ui/components/regula_switch.dart';
@@ -25,6 +26,10 @@ Future<void> _labelsOnly(RegulaDatabase diary) =>
 
 LocalMoment _at(Day day, [int hour = 9]) =>
     LocalMoment(day, ClockTime(hour, 10));
+
+Finder _iconButton(RegulaGlyph glyph) => find.byWidgetPredicate(
+  (widget) => widget is RegulaIconButton && widget.glyph == glyph,
+);
 
 void main() {
   setUpAll(loadAppFonts);
@@ -419,6 +424,26 @@ void main() {
       expect((await app.log(designDay))!.noSymptoms, isTrue);
     });
 
+    testWidgets('is forgotten when the labels are back as they were', (
+      tester,
+    ) async {
+      final app = await pumpLog(tester, prepare: prepare);
+      bool isOn() =>
+          tester.widget<RegulaSwitch>(find.byType(RegulaSwitch).first).value;
+      await app.noSymptoms();
+      await app.press(tr.logNoSymptomsYes);
+      expect(isOn(), isTrue);
+      await app.chip(tr.labelHeadache);
+      await app.chip(tr.labelHeadache);
+      // Nothing differs from the diary now, so nothing is left of the choice.
+      await app.chip(tr.labelHeadache);
+      await app.chip(tr.labelHeadache);
+      expect(isOn(), isFalse);
+      await app.save();
+      expect(await app.log(designDay), isNull);
+      expect(await app.labels(designDay), {'stress': null});
+    });
+
     testWidgets('goes when a symptom is chosen, not for a trigger', (
       tester,
     ) async {
@@ -470,6 +495,30 @@ void main() {
       expect(log.bleeding, Bleeding.medium);
       expect(log.pain, 2);
       expect(await app.diary.readPeriods(), hasLength(7));
+    });
+
+    testWidgets('next to a period belongs to it and asks nothing', (
+      tester,
+    ) async {
+      late Period last;
+      final app = await pumpLog(
+        tester,
+        prepare: (diary) async {
+          await addExample(diary);
+          last = (await diary.readPeriods()).last;
+        },
+      );
+      await app.icon(RegulaGlyph.close);
+      final next = last.end.addDays(1);
+      await openLog(tester, next);
+      await app.bleeding(tr.flowMedium);
+      await app.save();
+      expect(find.text(tr.todayNewPeriodTitle), findsNothing);
+      expect(app.isOpen, isFalse);
+      expect((await app.log(next))!.notPeriod, isFalse);
+      final periods = await app.diary.readPeriods();
+      expect(periods, hasLength(7));
+      expect((periods.last.start, periods.last.end), (last.start, next));
     });
 
     testWidgets('a new period', (tester) async {
@@ -826,6 +875,63 @@ void main() {
       await app.icon(RegulaGlyph.close);
       expect(app.isOpen, isFalse);
     });
+
+    // Everything within the time that the draft waits for.
+    const soon = Duration(milliseconds: 10);
+
+    for (final (name, change, undo) in [
+      (
+        'pain',
+        (TodayApp app) => app.pain(3),
+        (TodayApp app) => app.tester.tap(
+          find.descendant(of: find.byType(PainScale), matching: find.text('3')),
+        ),
+      ),
+      (
+        'a note',
+        (TodayApp app) => app.type(tr.logNote, 'word'),
+        (TodayApp app) => app.tester.enterText(app.field(tr.logNote), ''),
+      ),
+    ]) {
+      for (final (exit, button) in [
+        ('another day', _iconButton(RegulaGlyph.back)),
+        ('closing', _iconButton(RegulaGlyph.close)),
+        ('the labels', find.text(tr.edit)),
+      ]) {
+        testWidgets('goes with a change that is taken back: $name, $exit', (
+          tester,
+        ) async {
+          final app = await pumpLog(tester, prepare: _labelsOnly);
+          await change(app);
+          await app.draftTime();
+          expect(await app.diary.readLogDraft(designDay), isNotNull);
+          await undo(app);
+          await tester.pump(soon);
+          await tester.ensureVisible(button);
+          await tester.pump(soon);
+          await tester.tap(button);
+          await tester.pump(soon);
+          await tester.pump(soon);
+          expect(await app.diary.readLogDraft(designDay), isNull);
+          await tester.pumpAndSettle();
+          switch (exit) {
+            case 'another day':
+              expect(find.text('21 Aralık Pazartesi'), findsOneWidget);
+              await app.icon(RegulaGlyph.forward);
+            case 'closing':
+              expect(app.isOpen, isFalse);
+              await openLog(tester, designDay);
+            default:
+              await tester.tap(find.byType(RegulaIconButton).first);
+              await tester.pumpAndSettle();
+          }
+          expect(find.text('22 Aralık Salı'), findsOneWidget);
+          expect(find.text(tr.logDraftBack), findsNothing);
+          await app.save();
+          expect(await app.log(designDay), isNull);
+        });
+      }
+    }
 
     testWidgets('gives way to what was recorded later', (tester) async {
       final app = await pumpLog(tester, prepare: addLogDesign);

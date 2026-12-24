@@ -24,6 +24,7 @@ Kod: `lib/features/log`. Tasarım: `Log` ve `Dark-Log`.
 
 - Fark, son değişiklikten 300 ms sonra o günlüğün şifreli veritabanına yazılır: `settings` tablosu, `log_draft/<gün>` anahtarı. Uygulama öne ait olmaktan çıkarken (`inactive`, `hidden`), soru sorulmadan ve kaydetmeden önce beklemeden yazılır. Düz dosya ve `SharedPreferences` yoktur.
 - `RegulaDatabase.close()` süren taslak yazımını bekler. Kapanış başladıktan sonra gelen taslak `DatabaseFailure` ile reddedilir. `session_test.dart` kilidi gerçek oturum ve iki günlükle sınar.
+- Gün değişirken, ekran kapanırken ve Etiketler açılırken bekleyen yazım hemen yapılır. Net değişiklik kalmadıysa taslak silinir.
 - Yazılamayan taslak sonraki değişiklikte, uygulamadan çıkarken ve dakikada bir yeniden denenir.
 - Her değişiklik, yapıldığı andaki saklanan değerle birlikte tutulur. Günlükteki değer o zamandan beri değiştiyse taslağın o alanı uygulanmaz. Hiçbir alan uymuyorsa taslaktan söz edilmez. Bozuk ya da başka biçimdeki taslak sessizce atılır.
 - Gün yeniden açılınca taslak forma gelir ve ekranda söylenir. Kaydedilince ya da silinince taslak kalkar.

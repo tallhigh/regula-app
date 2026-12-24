@@ -464,8 +464,8 @@ class LogChanges {
     return const LogChanges();
   }
 
-  /// SQLite can use the number of a deleted record again, so a draft names the
-  /// whole record.
+  /// The stored records by number. A draft names the whole record, so that it
+  /// loses to a time that was changed elsewhere.
   static Map<int, MedicationEntry> _logs(StoredDay stored) => {
     for (final entry in stored.form.medications) ?entry.logId: entry,
   };
