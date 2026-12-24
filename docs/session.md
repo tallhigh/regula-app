@@ -84,7 +84,7 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 - Asıl günlükte iki günlük de silinir. Onay ekranındaki sayılar yalnızca açık günlüğü sayar. İki günlüğün toplamı ya da ikinci günlükten söz eden bir metin gösterilmez.
 - Kilit süresi ve yetki kalır. Hatırlatma iki günlükte de kapanır, bekleyen bildirim kalmaz (`docs/notifications.md`).
 - Silme `erasing` dosyasına yazılınca kesinleşir. Uygulama yarıda kapanırsa sonraki açılış dosyaları siler ve bildirimleri iptal eder, ilgili günlük açılınca boş hâli kurulur.
-- `erasing` içeriği tanınmıyorsa (boş dosya ve metin olmayan baytlar dahil) uygulama kilitli başlar ve her PIN `damaged` verir. PIN yoksa açılış `SessionFailed(damaged)` olur. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Çıkış yolu: Baştan başlama.
+- `erasing` içeriği tanınmıyorsa (`v` ile başlayan dışında, boş dosya ve metin olmayan baytlar dahil) uygulama kilitli başlar ve her PIN `damaged` verir. PIN yoksa açılış `SessionFailed(damaged)` olur. Bir silmeye karar verilmiştir ama hangisi olduğu bilinmez, silinmesi istenen günlük gösterilmemelidir. Dosya önce ikinci adla yazılıp adı değiştirildiği için bu durum beklenmez. Çıkış yolu: Baştan başlama.
 - Önce `n.key`, sonra adı `n.db` ile başlayan her dosya (`-journal`, `-wal`, `-shm`) silinir.
 
 ## Baştan başlama
@@ -97,6 +97,7 @@ Son satır yedek ve CSV görevini etkiler: `hemen` seçiliyken dosya seçici aç
 | --- | --- | --- |
 | Kilitli, günlük bozuk ya da kayıp, PIN doğru | `UnlockDone` | `SessionOpen`, `afterErasing: true` |
 | `SessionFailed(damaged)`, PIN yok | `UnlockDone` | `SessionOpen`, `afterErasing: true` |
+| `SessionFailed(damaged)`, PIN kurulu, `startOver()` | `UnlockInterrupted` | Değişmez, `retry()` kilit ekranına götürür |
 | Günlük açılıyor (sağlam ya da arada geri gelmiş) | `UnlockDone`, dosyaya dokunulmaz | `SessionOpen`, `afterErasing: false` |
 | PIN yanlış, bekleme sürüyor | `UnlockWrongPin`, `UnlockMustWait` | Değişmez |
 | `newerVersion`, `storage`, `deviceLocked` | `UnlockFailed`, dosyaya dokunulmaz | Aynı, `SessionFailed` ise yeni nedenle |
@@ -109,19 +110,38 @@ Hangi kayıpta ne olur:
 | --- | --- | --- | --- |
 | Var | Yok ya da boş | Herhangi | `damaged` |
 | Herhangi | Var | Yok ya da bozuk | `damaged` |
-| Herhangi | Bozuk | Herhangi | `damaged` |
+| Herhangi | Var | Yeni sürümün | `newerVersion` |
+| Herhangi | Bozuk | Sağlam | `damaged` |
 | Yok | Yok ya da boş | Herhangi | Sessizce boş günlük, yukarıdaki bilinen sınır |
 
-- Silme kararı önceki hatadan değil, o anda yeniden yapılan açma denemesinin `damaged` sonucundan doğar. Açılan günlük hiçbir yoldan silinmez.
-- Bozuk sayılanlar: SQLite'ın veritabanı saymadığı (`SQLITE_NOTADB`) ya da bozuk bulduğu (`SQLITE_CORRUPT`, örneğin kesilmiş) dosya ve açılmayan `n.key`.
+- Silme kararı önceki hatadan değil, o anda yeniden yapılan açma denemesinin `damaged` sonucundan doğar. Açılan günlük bu yoldan silinmez. Tek istisna tanınmayan `erasing` işaretidir (aşağıda): orada silmeye önceden karar verilmiştir ve sağlam günlükler de boşaltılır.
+- Bozuk sayılanlar: SQLite'ın veritabanı saymadığı (`SQLITE_NOTADB`) ya da bozuk bulduğu (`SQLITE_CORRUPT`, örneğin kesilmiş) dosya, 16 bayttan kısa dosya ve açılmayan `n.key`. 2-15 baytlık dosya `diaries_made` olmasa da `damaged` verir, sessizce yeniden kurulmaz.
 - Sıra silmeyle aynıdır: `erasing` işareti yalnızca bu yuvayla yazılır, `n.key`, sonra `n.db*` silinir, yenileri kurulur, işaret kalkar. İşaretten önce duran uygulama eski `damaged` hâline, sonra duran boş günlüğe döner.
 - Öteki günlüğün dosyalarına, kasadaki anahtarlara, hatırlatmaya ve kilit süresine dokunulmaz. Dosyalar ikisi için de kaybolduysa her PIN kendi günlüğünü kurar.
 - Bozuk dosya kenarda saklanmaz, orada sağlık verisi kalırdı.
 - Karşılama açılmaz. İkinci günlükte PIN'den hemen sonra gelen karşılama onu belli ederdi, iki günlük aynı davranmalıdır.
-- **Tanınmayan `erasing`:** karar verilmiş silme tamamlanır. Hangi PIN ile başlanırsa başlansın iki günlük de boşaltılır ve hatırlatma kapanır. İkinci günlükten yalnızca o günlük silinmek istenmişse asıl günlük de gider. İşaretten bunu öğrenmek mümkün değildir. Asıl günlüğün yeni dosyası, anahtarı ikinci günlükte olmadığı için ilk açılışında kurulur, `erasing` o zamana kadar kalır.
+- **Tanınmayan `erasing`:** karar verilmiş silme tamamlanır. Hangi PIN ile başlanırsa başlansın iki günlük de boşaltılır ve hatırlatma kapanır. İkinci günlükten yalnızca o günlük silinmek istenmişse asıl günlük de gider. İşaretten bunu öğrenmek mümkün değildir.
+- Silmeden önce yeni sürüm izi aranır: iki `n.key` dosyasının sürüm baytı ve PIN'in anahtarını bildiği günlüklerin `user_version` değeri. Biri yeniyse `newerVersion`, biri şu an okunamıyorsa `storage` döner ve hiçbir şey silinmez.
+- **Bilinen sınır:** ikinci günlük asıl günlüğün `user_version` değerini okuyamaz, anahtarı yoktur. Asıl günlüğün veritabanı yeni sürümden, iki `n.key` ve işaret eski biçimdeyse ikinci günlükten baştan başlamak onu siler. Bu yüzden veritabanı sürümünü yükselten her sürüm, yazdığı işaretin başına da `v` koymalıdır.
+- **Bilinen fark:** tanınmayan işarette asıl günlük iki `.db` ve iki `.key` kurar. İkinci günlük yalnızca kendi çiftini kurar, asılınki onun ilk açılışında kurulur ve `erasing` o zamana kadar kalır. Asıl günlükte işlem bu yüzden daha uzun sürer, `Tüm verileri sil` gibi. Dosyalara erişen ya da süreyi ölçen biri görür, ekran göstermez.
 - **Bilinen sınır:** ilk sayfası sağlam, sonraki sayfaları bozuk dosya açılır ve okurken hata verir. Baştan başlama buna dokunmaz, `Tüm verileri sil` çalışır.
 - **Bilinen sınır:** kasa bozuk ya da kayıpsa (`damaged`, `keyMissing`) çıkış yolu yoktur. PIN sınanamaz.
-- `n.key` biçimi değişirse yeni sürüm numarası `damaged` değil `newerVersion` vermelidir. Yoksa eski uygulama sağlam günlüğü silmeyi önerir.
+- **Bilinen sınır:** ikinci PIN kurulu değilken öteki günlüğün dosyası kaybolursa kimse fark etmez. Sonra kurulan ikinci PIN ilk açılışta `damaged` verir ve onunla baştan başlanır.
+- `SessionFailed(damaged)` sırasında PIN kurulu olabilir: `eraseData` başarısız olmuşsa. `startOver()` o zaman `UnlockInterrupted` döner ve hiçbir şey yapmaz. Ekran `retry()` çağırır, kilit ekranı gelir.
+
+### Yeni sürümün dosyaları
+
+Eski uygulama, yeni sürümün yazdığını bozuk sayıp silmemelidir. Yanıt `newerVersion` olur.
+
+| Dosya | Yeni sürüm sayılan | Bozuk sayılan |
+| --- | --- | --- |
+| `n.key` | İlk bayt 1'den büyük, boy ne olursa olsun | İlk bayt 0, boş, yanlış boy, açılmayan |
+| `n.db` | `user_version` daha büyük | Yukarıdaki liste |
+| `erasing` | `v` ile başlayan | Aşağıdaki biçime uymayan her şey, boş dosya dahil |
+
+Bugünkü işaret: `0`, `1`, `01`, `10`, `00`, `11`, isteğe bağlı `r`, ya da yalnızca `r`. Bugünkü sürüm `v` yazmaz. Sonraki her biçim `v` ile başlamalıdır.
+
+**Bilinen sınır:** ilk baytı rastgele 1'den büyük bir değere bozulan `n.key` de yeni sürüm sayılır, o günlükte baştan başlanamaz. Sağlam günlüğü silmemek için böyle seçildi.
 
 ## Silmede anahtar
 
