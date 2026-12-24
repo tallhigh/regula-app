@@ -6,16 +6,33 @@ import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/theme/regula_metrics.dart';
 
 /// The width of the longest part of [text] that cannot break across lines.
-double longestWordWidth(BuildContext context, String text, TextStyle style) {
+double longestWordWidth(BuildContext context, String text, TextStyle style) =>
+    _measure(
+      context,
+      text,
+      style,
+      (painter) => painter.minIntrinsicWidth,
+    ).ceilToDouble();
+
+/// The width of [text] on one line.
+double lineWidth(BuildContext context, String text, TextStyle style) =>
+    _measure(context, text, style, (painter) => painter.width);
+
+double _measure(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double Function(TextPainter painter) read,
+) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: style),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     locale: Localizations.maybeLocaleOf(context),
   )..layout();
-  final width = painter.minIntrinsicWidth;
+  final width = read(painter);
   painter.dispose();
-  return width.ceilToDouble();
+  return width;
 }
 
 /// A single choice between equally wide cells.
