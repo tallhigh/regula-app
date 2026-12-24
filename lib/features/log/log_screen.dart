@@ -564,7 +564,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       final needed = await write(confirmed: false);
       if (needed != null) {
         _isWriting = false;
-        if (!mounted || !await askPeriodChange(context, needed)) return false;
+        if (!mounted || !await _agree(needed)) return false;
         if (!mounted || !await _mayWrite()) return false;
         await write(confirmed: true);
       }
@@ -591,6 +591,13 @@ class _LogScreenState extends ConsumerState<LogScreen> {
       _isWriting = false;
     }
   }
+
+  Future<bool> _agree(ConfirmationNeeded needed) => askPeriodChange(
+    context,
+    needed,
+    format: ref.read(regionalFormatProvider),
+    today: _today,
+  );
 
   /// Bleeding between periods on several days in a row can be a period after
   /// all. The user decides, once for each stretch.
@@ -624,7 +631,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
     }
     final needed = await makePeriodOf(_diary, days, confirmed: false);
     if (!mounted) return;
-    if (needed != null && await askPeriodChange(context, needed)) {
+    if (needed != null && await _agree(needed)) {
       await makePeriodOf(_diary, days, confirmed: true);
     }
     _periodFailed = false;

@@ -64,6 +64,83 @@ void main() {
     expect(await app.diary.readLogDraft(designDay), isNull);
   });
 
+  group('the text about a join names', () {
+    /// A period of one day on 19 December, bleeding in between on the 21st.
+    Future<void> prepare(TestDiary diary, String? note) async {
+      await addPeriodOn(diary, Day(2026, 12, 19), const [Bleeding.medium]);
+      await diary.savePeriodDetails(
+        (await diary.readPeriods()).single.id,
+        note: note,
+        excludedFromPrediction: false,
+      );
+      await diary.saveDayLog(
+        DayLog(
+          day: Day(2026, 12, 21),
+          bleeding: Bleeding.light,
+          notPeriod: true,
+        ),
+      );
+    }
+
+    for (final (note, text) in [
+      (null, tr.periodDaysJoin('19 Aralık')),
+      ('note', tr.periodDaysJoinNote('19 Aralık')),
+    ]) {
+      testWidgets('the one period, note $note', (tester) async {
+        final app = await pumpLog(
+          tester,
+          prepare: (diary) => prepare(diary, note),
+        );
+        await app.bleeding(tr.flowMedium);
+        await app.save();
+        await app.press(tr.todayNewPeriodNo);
+        await app.press(tr.logInBetweenYes);
+        expect(find.text(text), findsOneWidget);
+        await app.press(tr.todayPeriodChange);
+        final period = (await app.diary.readPeriods()).single;
+        expect((period.start, period.end), (Day(2026, 12, 19), designDay));
+        expect(period.note, note);
+      });
+    }
+
+    testWidgets('the one period behind spotting, on Today', (tester) async {
+      // The clock of the phone was set back.
+      final app = await pumpToday(
+        tester,
+        day: Day(2026, 11, 4),
+        prepare: addSpottingChain,
+      );
+      await app.press(tr.flowMedium);
+      await app.press(tr.todayNewPeriodYes);
+      expect(find.text(tr.periodDaysJoin('10-12 Kasım')), findsOneWidget);
+    });
+
+    for (final (note, text) in [
+      (null, tr.periodsMergedNoNote),
+      ('note', tr.todayPeriodMerged),
+    ]) {
+      testWidgets('no dates for two periods, note $note', (tester) async {
+        final app = await pumpLog(
+          tester,
+          open: Day(2026, 12, 21),
+          prepare: (diary) async {
+            for (final day in [Day(2026, 12, 19), Day(2026, 12, 22)]) {
+              await addPeriodOn(diary, day, const [Bleeding.medium]);
+            }
+            await diary.savePeriodDetails(
+              (await diary.readPeriods()).last.id,
+              note: note,
+              excludedFromPrediction: true,
+            );
+          },
+        );
+        await app.bleeding(tr.flowMedium);
+        await app.save();
+        expect(find.text(text), findsOneWidget);
+      });
+    }
+  });
+
   testWidgets('calendar: a start between, and its undo', (tester) async {
     final app = await pumpCalendar(tester, prepare: addAnsweredToday);
     final day = Day(2026, 11, 10);

@@ -288,7 +288,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final result = await save(confirmed: false);
     if (result is ConfirmationNeeded) {
       if (!canAsk()) return false;
-      if (!await _ask(() => askPeriodChange(context, result))) return false;
+      final agreed = await _ask(
+        () => askPeriodChange(
+          context,
+          result,
+          format: ref.read(regionalFormatProvider),
+          today: day,
+        ),
+      );
+      if (!agreed) return false;
       if (today() != day) return false;
       await save(confirmed: true);
     }

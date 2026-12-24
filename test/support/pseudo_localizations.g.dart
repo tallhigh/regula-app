@@ -868,6 +868,17 @@ class PseudoLocalizations extends AppLocalizationsEn {
       pseudo(super.periodMergeSpottingBody(dates));
 
   @override
+  String periodDaysJoin(String dates) =>
+      pseudo(super.periodDaysJoin(dates));
+
+  @override
+  String periodDaysJoinNote(String dates) =>
+      pseudo(super.periodDaysJoinNote(dates));
+
+  @override
+  String get periodsMergedNoNote => pseudo(super.periodsMergedNoNote);
+
+  @override
   String periodAnswersRemoved(int count) =>
       pseudo(super.periodAnswersRemoved(count));
 

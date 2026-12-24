@@ -17,7 +17,8 @@ import 'package:regula/domain/records.dart';
 ///   from the side that changed the day last. A part that one side has stays.
 /// - Periods are worked out anew from the days. Notes of both sides stay.
 /// - What has no time of its own (settings, open and closed labels, answers
-///   about long cycles) stays as it is on the phone.
+///   about long cycles) stays as it is on the phone. An answer whose cycle is
+///   gone after that is dropped.
 ///
 /// Merging a diary with itself changes nothing, and neither does merging into
 /// an empty one. All ids in the result are new and count from 1.

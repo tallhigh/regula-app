@@ -1370,6 +1370,28 @@
       }
     }
   },
+  "periodDaysJoin": "This bleeding is joined with this period: {dates}. Together they are one period.",
+  "@periodDaysJoin": {
+    "description": "Below todayPeriodChangeTitle, if recorded days are joined with one period.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodDaysJoinNote": "This bleeding is joined with this period: {dates}. Together they are one period, and its note stays.",
+  "@periodDaysJoinNote": {
+    "description": "periodDaysJoin for a period with a note.",
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "periodsMergedNoNote": "Periods would become one.",
+  "@periodsMergedNoNote": {
+    "description": "todayPeriodMerged for periods without a note."
+  },
   "periodAnswersRemoved": "{count, plural, one{Your answer about {count} long cycle is removed.} other{Your answers about {count} long cycles are removed.}}",
   "@periodAnswersRemoved": {
     "description": "Below todayPeriodChangeTitle. The answer says whether a cycle of more than 90 days counts for the expected range.",

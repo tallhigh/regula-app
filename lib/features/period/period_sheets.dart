@@ -5,7 +5,6 @@ import 'package:regula/domain/day.dart';
 import 'package:regula/domain/records.dart';
 import 'package:regula/features/period/period_changes.dart';
 import 'package:regula/features/period/period_question.dart';
-import 'package:regula/features/period/period_texts.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/ui/components/flow_picker.dart';
 import 'package:regula/ui/components/month_picker.dart';
@@ -24,7 +23,6 @@ Future<PeriodUndo?> savePeriodAsking(
   Map<Day, Bleeding?> levels = const {},
   bool? excluded,
 }) {
-  final l10n = AppLocalizations.of(context);
   return savePeriod(
     diary,
     id: id,
@@ -36,11 +34,9 @@ Future<PeriodUndo?> savePeriodAsking(
         await askPeriodChange(
           context,
           needed,
-          chosen: (
-            range: range,
-            id: id,
-            list: (ranges) => dateListText(l10n, format, ranges, today),
-          ),
+          format: format,
+          today: today,
+          chosen: (range: range, id: id),
         ),
   );
 }

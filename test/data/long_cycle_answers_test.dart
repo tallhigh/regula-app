@@ -237,6 +237,28 @@ void main() {
       await expectAnswers(kept);
     });
 
+    test('a period with an answer moves: asked, then gone', () async {
+      // Nothing else is lost, so only the answer is a reason to ask.
+      final id = await idOf(151);
+      await database.editPeriod(id, day(151), day(160));
+      Future<PeriodResult> edit({required bool confirmed}) =>
+          database.editPeriod(id, day(153), day(160), confirmed: confirmed);
+      final before = await periods();
+      final result = await edit(confirmed: false);
+      expect((result as ConfirmationNeeded).endedCycles, [cycle(1, 151)]);
+      expect(result.merged, isEmpty);
+      expect(result.removed, isEmpty);
+      expect(result.clearedDays, isEmpty);
+      expect(
+        [for (final p in await periods()) (p.id, p.start, p.end)],
+        [for (final p in before) (p.id, p.start, p.end)],
+      );
+      await expectAnswers({cycle(1, 151): include, ...kept});
+      expect(await edit(confirmed: true), isA<PeriodsSaved>());
+      expect((await periods())[1].start, day(153));
+      await expectAnswers(kept);
+    });
+
     test('a day before the period moves its start', () async {
       await confirm(
         ({required confirmed}) => database.saveDayLog(
