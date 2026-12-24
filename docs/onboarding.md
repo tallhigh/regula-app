@@ -52,6 +52,10 @@ Karşılama yalnızca kendi yazdığını değiştirebilir. Bunu adım dosyası 
 - Koşul iki yazma yönteminin (`chooseWelcomeTopics`, `saveWelcomePeriod`) içinde, yazmayla aynı işlemdedir. Ekranlar ayrıca denetlemez. `lib/app/onboarding.dart` aynı soruyu adım açılmadan sorar.
 - Reddedilen adım karşılamayı bitirir ve Bugün açılır. Kullanılan bir günlükte sorulacak bir şey kalmamıştır.
 
+## Yedekten geri yükleme
+
+`intro` adımındaki `Yedekten geri yükle` ortak ekranı açar (`docs/backup-screens.md`). Geri yükleme `welcome` işaretini siler, `Tamam` karşılamayı bitirir ve Bugün açılır. Kalan adımlar sorulmaz: konular ve regller dosyadan gelir. PIN sorulmamış olur, Ayarlar'dan kurulur. Uygulama `Tamam`dan önce kapanırsa günlük karşılamaya kapalı olduğu için yine Bugün açılır.
+
 ## Bilinen davranışlar
 
 - `Devam` ya da `Hatırlamıyorum` denmeden geri gidilirse o adımda değiştirilen seçim saklanmaz. Onaylanmamış bir regl tarihi günlüğe yazılmaz.

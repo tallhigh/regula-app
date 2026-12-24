@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:regula/domain/backup_rules.dart';
 import 'package:regula/services/backup/backup_crypto.dart';
 import 'package:regula/services/backup/backup_failure.dart';
 
@@ -11,7 +12,7 @@ class BackupLimits {
     this.maxPasses = 10,
     this.minMemoryKiB = 19 * 1024,
     this.maxMemoryKiB = 64 * 1024,
-    this.maxFileBytes = 32 * 1024 * 1024,
+    this.maxFileBytes = maxBackupFileBytes,
   });
 
   final int minPasses;

@@ -1,6 +1,7 @@
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/backup_rules.dart';
 import 'package:regula/domain/diary_content.dart';
@@ -11,6 +12,11 @@ import 'package:regula/services/backup/backup_format.dart';
 import 'package:regula/services/backup/backup_json.dart';
 import 'package:regula/services/backup/csv_export.dart';
 import 'package:sodium/sodium_sumo.dart';
+
+/// Loads the service when a screen needs it. Tests put in a fast one.
+final backupLoaderProvider = Provider<Future<BackupService> Function()>(
+  (ref) => BackupService.load,
+);
 
 enum RestoreMode {
   /// The diary on the phone is deleted, the one from the file takes its place.

@@ -2,7 +2,7 @@
 
 Kod: `lib/services/backup`, `lib/domain/{backup_rules,diary_content,diary_merge}.dart`. Veritabanı yöntemleri: `RegulaDatabase.readContent` ve `changeContent`.
 
-Yedek, geri yükleme ve CSV her zaman ücretsizdir. Bu dosyalar yetkiyi içe aktarmaz. Servis yalnızca bayt alır ve bayt verir. Dosya yazmaz, dosya seçmez, paylaşım açmaz.
+Yedek, geri yükleme ve CSV her zaman ücretsizdir. Bu dosyalar yetkiyi içe aktarmaz. Servis yalnızca bayt alır ve bayt verir. Dosya yazmaz, dosya seçmez, paylaşım açmaz. Ekranlar ve dosya geçidi: `docs/backup-screens.md`.
 
 ## Dosya düzeni, sürüm 1
 

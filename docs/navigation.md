@@ -39,7 +39,7 @@ Ayarlar ve Gizlilik altındaki tasarımsız sayfalar ile rapor önizlemesi `Priv
 
 Kilitliyken öteki ekranlar tabloda yoktur, bu yüzden yönlendirme kuralı atlanamaz. Kilit karşılamadan önce gelir. Kilit ekranının ayrı bir yolu yoktur.
 
-Her açılışta ve kilitte yönlendirici, kök gezgin ve sekmeler yeni `GlobalKey` ile kurulur. Eski anahtar kullanılırsa Flutter eski ekranları yeni ağaca taşıyabilir. Yolları tutan sağlayıcılar bu yüzden `_rootKeyProvider`'ı izler.
+Her açılışta, kilitte ve geri yüklemeden sonra (`lib/app/fresh_screens.dart`) yönlendirici, kök gezgin ve sekmeler yeni `GlobalKey` ile kurulur. Eski anahtar kullanılırsa Flutter eski ekranları yeni ağaca taşıyabilir. Yolları tutan sağlayıcılar bu yüzden `_rootKeyProvider`'ı izler.
 
 ## Karşılama
 

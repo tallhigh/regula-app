@@ -1,0 +1,46 @@
+# Yedek, geri yükleme ve CSV ekranları
+
+Kod: `lib/features/backup`. Dosya geçidi: `lib/services/file_exchange.dart`. Çekirdek ve dosya biçimi: `docs/backup-format.md`. Tasarım: `Import-Error`. Öteki hallerin tasarımı yoktur, aynı kalıba uyarlar.
+
+Ekranlar yetkiye bağlı değildir, her zaman ücretsizdir.
+
+## Akışlar
+
+**Yedek:** parola iki kez sorulur, dosya oluşturulur, paylaşım menüsü açılır. Menü kapatılırsa dosya bellekte kalır ve parola yeniden sorulmadan bir daha verilebilir.
+
+**Geri yükleme:** dosya seçilir, parola sorulmadan denetlenir (`check`), parola sorulur, açılır. Günlükte kayıt yoksa sormadan yerine konur. Kayıt varsa birleştirme ya da yerine koyma sorulur. Yerine koymak kayıt siler: düğme kırmızıdır ve ikinci bir onay ister.
+
+**CSV:** şifresiz olduğu söylenir, ayrıca sorulur. Ayırıcı `;`.
+
+## Kurallar
+
+- **Yeniden okuma:** geri yüklemede bütün satırlar yeni numara alır. Başarı ekranından nasıl çıkılırsa çıkılsın `freshScreensProvider` yönlendiriciyi yeniden kurar, hiçbir eski ekran kalmaz.
+- **Kilit:** ekran kilitlenince parola alanları, dosya ve sonuç bırakılır, akış baştan başlar. Arka planda kilitlenince de öyledir, dönüş beklenmez. Kilitliyken bitmiş bir yedek için paylaşım menüsü açılmaz.
+- **Yazarken kilit:** ya hepsi yazılır ya hiçbiri. Başarı ekranı gösterilmez, günlük açılınca doğru hal görünür.
+- **Uzun iş:** çubuk gösterilir, geri dönülmez, ikinci dokunma yok sayılır.
+- **Parola:** öneri, düzeltme, klavye öğrenmesi ve parola yöneticisi teklifi kapalıdır. `TextEditingController` içindeki `String` sıfırlanamaz, yalnızca bırakılır.
+- **Yanlış parola:** bekleme ya da sayaç yoktur. Dosyayı elinde tutan kişi onu uygulama dışında da deneyebilir, sayaç yalnızca sahibini bekletirdi. Yavaşlatan Argon2id'dir.
+- **İki günlük:** metinler ve adımlar aynıdır, ekran yalnızca açık günlüğü bilir. "Günlüğündeki kayıtlar" denir, "telefondaki bütün kayıtlar" denmez.
+
+## Dosya geçidi
+
+`FileExchange` iki iş yapar. Bugünkü `NoFileExchange` "yapılamıyor" der, ekran bunu parola sormadan söyler. Yerel köprü RG-75'tir.
+
+| Üye | Anlamı |
+| --- | --- |
+| `isAvailable` | Bu derlemede köprü var mı |
+| `handOver(ad, bayt)` | Paylaşım menüsü. `done`, `cancelled`, `failed` |
+| `pick(maxBytes)` | Dosya seçici. `PickedFile`, `PickCancelled`, `PickTooLarge`, `PickFailed` |
+
+Hiçbiri hata fırlatmaz. Köprünün uyması gerekenler:
+
+1. **Geçici kopya:** sistem menüsü dosya yolu isterse kopya uygulamanın özel geçici klasörüne, iOS'ta `NSFileProtectionComplete` ile yazılır. Menü kapanınca silinir. Her açılışta klasör boşaltılır, çünkü uygulama menü açıkken sonlandırılabilir. CSV kopyası şifresizdir.
+2. **Baytlar:** çağıran, yanıt gelince baytları sıfırlar. Köprü onlara sonradan bakmaz.
+3. **`done`:** sistem dosyayı aldı demektir. Android paylaşım menüsü bunu kesin söylemez. "Farklı kaydet" (`ACTION_CREATE_DOCUMENT`) söyler, yedek için o önerilir.
+4. **İptal:** menüyü kapatmak hata değildir, `cancelled` ya da `PickCancelled` döner. Her çağrı mutlaka yanıtlanır.
+5. **Boy:** seçilen dosyanın boyu okumadan önce sorulur. Boy bilinmiyorsa okuma `maxBytes` aşılınca durur ve `PickTooLarge` döner.
+6. **Önde değilken:** uygulama arka plandaysa ya da örtülüyse menü açılmaz, `failed` döner.
+7. **Kilit:** kilitlenince açık menü kapatılır.
+8. Dosya adı ve içerik loga yazılmaz. Panoya bir şey konmaz.
+
+**Açık sorun, karar ister:** Android'de dosya seçici ayrı bir ekrandır ve uygulamayı `paused` yapar. Kilitlenme süresi `Hemen` ise uygulama dosya seçilirken kilitlenir ve akış baştan başlar, yani PIN'i olan kullanıcı geri yükleyemez. Aynısı `Farklı kaydet` için de geçerlidir. Öneri: oturum, köprünün açtığı sistem ekranı için kısa ve tek seferlik bir izin tanısın (örneğin en çok 2 dakika). `lib/services/session` bu görevde değiştirilmedi.
