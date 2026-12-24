@@ -47,10 +47,14 @@ void main() {
     expect(result.found, lessThan(20));
   });
 
-  // "No symptoms" must not change which days a symptom is compared on in a way
-  // that depends on the other symptoms. docs/patterns.md has the numbers.
-  test('unrelated symptoms, "no symptoms" chosen never, by half, always', () {
-    int found({required double chosen, double form = 1, int symptoms = 3}) {
+  // Each rule that counted a symptom as absent because of "no symptoms" found
+  // relations that are not there. docs/patterns.md has the numbers.
+  test('"no symptoms" adds no pattern between unrelated symptoms', () {
+    int found({
+      required double form,
+      required double chosen,
+      int symptoms = 3,
+    }) {
       var found = 0;
       for (var seed = 1; seed <= 100; seed++) {
         final result = findPatterns(
@@ -62,14 +66,25 @@ void main() {
       return found;
     }
 
-    final never = found(chosen: 0);
-    report('$never of 100 diaries with unrelated symptoms');
-    expect(never, lessThan(6));
-    expect(found(chosen: 0.5), lessThanOrEqualTo(never));
-    expect(found(chosen: 1), lessThanOrEqualTo(never));
+    for (final (form, choices) in [
+      (1.0, [0.5, 1.0]),
+      (0.5, [0.5, 1.0]),
+      (0.2, [1.0]),
+      (0.0, [0.5, 1.0]),
+    ]) {
+      final never = found(form: form, chosen: 0);
+      report('form on $form of the days: $never of 100 diaries');
+      expect(never, lessThan(10));
+      for (final chosen in choices) {
+        expect(
+          found(form: form, chosen: chosen),
+          lessThanOrEqualTo(never),
+          reason: 'form $form, chosen $chosen',
+        );
+      }
+    }
     // Only quick labels, the form was never filled in.
-    expect(found(chosen: 0, form: 0, symptoms: 2), 0);
-    expect(found(chosen: 0.5, form: 0), 0);
+    expect(found(form: 0, chosen: 0, symptoms: 2), 0);
   });
 }
 

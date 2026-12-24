@@ -283,7 +283,7 @@ void main() {
       today,
     );
 
-    test('a symptom is absent on a filled day and after "no symptoms"', () {
+    test('a label counts as absent only if the form was filled in', () {
       final result = report([
         DayLog(day: first, mood: 3),
         // Bleeding and notes do not come from the form.
@@ -297,16 +297,15 @@ void main() {
       });
     });
 
-    test('"no symptoms" alone makes the day a 0 for symptoms', () {
-      final starts = [first, first.addDays(30)];
-      PatternReport of({required bool chosen}) => findPatterns(
+    test('"no symptoms" alone does not bring a day in', () {
+      final result = findPatterns(
         diary(
-          periods: periodsFrom(starts),
+          periods: periodsFrom([first, first.addDays(30)]),
           labels: [severityLabel(1)],
           dayLogs: [
             for (var i = 0; i < 5; i++) DayLog(day: first.addDays(i), mood: 3),
             for (var i = 5; i < 30; i++)
-              DayLog(day: first.addDays(i), noSymptoms: chosen),
+              DayLog(day: first.addDays(i), noSymptoms: true),
           ],
           dayLabels: [
             for (var i = 0; i < 5; i++)
@@ -315,13 +314,12 @@ void main() {
         ),
         today,
       );
-      final pattern = of(chosen: true).patterns
-          .firstWhere((p) => p.lag == PatternLag.sameDay);
-      expect(pattern.factor, cycleDay);
-      expect(pattern.outcome, symptom);
-      expect(pattern.groups.map((g) => g.days), [5, 18, 7]);
-      expect(pattern.groups.map((g) => g.mean), [2.0, 0.0, 0.0]);
-      expect(of(chosen: false).patterns, isEmpty);
+      expect(result.comparedCount, 0);
+      expect(progressOf(result, cycleDay, outcome: symptom)!.groupDays.values, [
+        5,
+        0,
+        0,
+      ]);
     });
 
     test('a symptom on a day without the form is left out', () {

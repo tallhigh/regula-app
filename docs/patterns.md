@@ -30,19 +30,18 @@ Sonuçlar ağrı (0 ile 5), ruh hali (1 ile 5) ve şiddeti olan her etikettir (0
 
 ## Kayıt yok ile yok aynı değildir
 
-Ağrı, ruh hali ya da uykudan en az biri yazılmış gün **doldurulmuş** sayılır. Bu üç alan yalnızca kayıt ekranındadır, etiketler ve ilaçlar da aynı ekranda durur. Kanama, not ya da hızlı etiket günü doldurmaz.
+Günlükte "kramp yok" ya da "ilaç alınmadı" diye bir kayıt bulunmaz, yalnızca satır yoktur. Sıfır şöyle çıkarılır:
 
-| Gün | Satırı olmayan belirti | Satırı olmayan ilaç ya da tetikleyici |
-| --- | --- | --- |
-| Doldurulmuş | 0 | "Alınmadı", "yok" |
-| Doldurulmamış, "belirti yok" seçilmiş (`DayLog.noSymptoms`, `docs/labels.md`) | 0 | Bilinmiyor |
-| Öbür günler | Bilinmiyor | Bilinmiyor |
+- Ağrı, ruh hali ya da uykudan en az biri yazılmış gün **doldurulmuş** sayılır. Bu üç alan yalnızca kayıt ekranındadır, etiketler ve ilaçlar da aynı ekranda durur. Doldurulmuş günde satırı olmayan etiket "yok" (0), ilaç "alınmadı" sayılır.
+- Kanama, not ya da hızlı etiket günü doldurmaz. Böyle bir gün hesaba hiç girmez, o günkü etiketler ve ilaçlar da girmez.
+- "Belirti yok" seçimi (`DayLog.noSymptoms`, `docs/labels.md`) saklanır ama hesapta **bilerek kullanılmaz**. Tek başına günü doldurmaz.
 
-Belirti etiketi, grubu `trigger` olmayan her etikettir (`isSymptomGroup`), kullanıcının kendi etiketi de böyledir. Doldurulmamış günün etiket ve ilaç kayıtları da hesaba girmez. İlaç ve tetikleyici kuralını RG-70 değiştirmedi: "ilaç almadım" diyen bir alan yoktur, "belirti yok" seçimi de bunu söylemez.
+**Kalıcı kurala RG-69'da insan karar verecek.** RG-70'te iki kural denendi, ikisi de olmayan ilişki ürettiği için bırakıldı. İkisinde de hangi günün hesaba girdiği o günün belirtilerine bağlıydı:
 
-**Kural geçicidir.** Kalıcısına RG-69'da insan karar verecek.
-
-**Denenip bırakılan kural.** "Belirti yok" seçilmemişse 0, yalnızca o gün başka bir belirti yazılmışsa sayılıyordu. O zaman A'nın olmadığı günler B'nin olduğu günlerden seçilir ve ilgisiz iki belirti ters ilişkili görünür (aşağıda ölçüldü).
+| Denenen kural | Neden bırakıldı |
+| --- | --- |
+| A: 0, yalnızca "belirti yok" seçildiyse ya da o gün başka bir belirti varsa | Bir belirtinin olmadığı günler öbürünün olduğu günlerden seçilir, ilgisiz belirtiler ters ilişkili görünür |
+| B: doldurulmuş güne ek olarak "belirti yok" seçilmiş gün de bilinir | Eklenen günlerde bütün belirtiler birlikte 0'dır, ilgisiz belirtiler birlikte artıyor görünür |
 
 Her etken ve sonuç için:
 
@@ -89,25 +88,25 @@ Günlükler üretilmiştir. Süreler geliştirme bilgisayarındadır, telefonda 
 | Aynısı, başka tohumlarla 2000 | %1,6 |
 | Her gün öncekine 0,3 benzer, 400 | %4,5 |
 | 0,5 benzer, 400 | %9,3 |
-| 0,7 benzer, 400 | %30,3 |
+| 0,7 benzer, 400 | %30,5 |
 | 0,9 benzer, 400 | %86,0 |
 
 "Benzer", art arda iki günün değerleri arasındaki korelasyondur.
 
 İlgisiz belirtiler: 180 gün, her belirti her gün %30 olasılıkla, uyku ve ağrı yok, 200 günlük. Doldurulan günler rastgeledir. "Seçim", belirtisiz günlerin kaçında "belirti yok" dendiğidir. Sayılar örüntü bulunan günlük oranıdır.
 
-| Belirti | Doldurulan gün | Seçim | Şimdiki kural | RG-70 öncesi | Bırakılan kural |
-| --- | --- | --- | --- | --- | --- |
-| 2 | Hiç | Hiç | %0 | %0 | %100 |
-| 3 | Hiç | Yarısı | %0 | %0 | %14 |
-| 3 | Hepsi | Hiç | %2 | %2 | %90,5 |
-| 3 | Hepsi | Yarısı | %2 | %2 | %9,5 |
-| 3 | Hepsi | Hepsi | %2 | %2 | %2 |
-| 3 | %80 | Hepsi | %2,5 | %3 | %3 |
-| 3 | Yarısı | Hiç | %3 | %3 | %90,5 |
-| 3 | Yarısı | Yarısı | **%6** | %3 | %8,5 |
-| 3 | Yarısı | Hepsi | **%14** | %3 | %2,5 |
-| 3 | %20 | Hepsi | **%38,5** | %4 | %4,5 |
+| Belirti | Doldurulan gün | Seçim | Şimdiki kural | RG-70 öncesi | Kural A | Kural B |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | Hiç | Hiç | %0 | %0 | %100 | %0 |
+| 3 | Hiç | Yarısı | %0 | %0 | %14 | %0 |
+| 3 | Hepsi | Hiç | %2 | %2 | %90,5 | %2 |
+| 3 | Hepsi | Yarısı | %2 | %2 | %9,5 | %2 |
+| 3 | Hepsi | Hepsi | %2 | %2 | %2 | %2 |
+| 3 | %80 | Hepsi | %3 | %3 | %3 | %2,5 |
+| 3 | Yarısı | Hiç | %3 | %3 | %90,5 | %3 |
+| 3 | Yarısı | Yarısı | %3 | %3 | %8,5 | %6 |
+| 3 | Yarısı | Hepsi | %3 | %3 | %2,5 | %14 |
+| 3 | %20 | Hepsi | %4 | %4 | %4,5 | %38,5 |
 
 ## Bilinen sınırlar
 
@@ -115,7 +114,6 @@ Günlükler üretilmiştir. Süreler geliştirme bilgisayarındadır, telefonda 
 
 - **Birbirine benzeyen günler. İnsan kararı bekliyor.** Permütasyon testi günleri bağımsız sayar. Gerçek ağrı, uyku ve ruh hali günlerce sürebilir. O zaman ilişkisiz iki şey de örüntü gibi görünür. Bağımsız kontrol (RG-70 öncesi), ilişki içermeyen gerçekçi 180 günlük günlüklerin %69,5'inde örüntü buldu. Günler 14 günlük bloklar halinde dağıtılınca oran %27,5 oldu, yani blok tek başına yetmiyor. Yukarıdaki tablo daha yalın bir üreteçle ölçülmüştür.
 - **"Dolu gün" yanlış sıfır üretebilir. İnsan kararı bekliyor (RG-69).** Yalnızca uykusunu yazıp belirtilere bakmayan kişinin o günkü bütün belirtileri 0, ilaçları "alınmadı" sayılır. Gerçekte bilinmiyordur.
-- **"Belirti yok" doldurulmamış günde sahte örüntü üretebilir. İnsan kararı bekliyor (RG-69).** Doldurulmamış günlerden yalnızca belirtisiz olanlar hesaba girer, belirti yazılmış olanlar girmez. Eklenen günlerde bütün belirtiler birlikte 0'dır, bu yüzden ilgisiz belirtiler birlikte artıyor görünür. Yukarıdaki tabloda kalın satırlar budur.
 - **90 günden uzun döngü. İnsan kararı bekliyor.** Ortadaki günler de "arası" grubuna girer. Arada kaydı unutulmuş bir regl varsa onun günleri ve öncesindeki günler yanlış gruptadır.
 - **Çok karşılaştırma. İnsan kararı bekliyor.** 2000 tekrarla en küçük p 1/2001'dir. Ailede 100'den çok karşılaştırma varsa tek başına duran bir örüntü, ne kadar belirgin olursa olsun düzeltmeden geçemez. Aşağıdaki sayılar RG-70 öncesindendir, uyku o zaman iki kez karşılaştırılıyordu. Tasarımdaki uyku ve ağrı ilişkisi 180 günlük üretilmiş günlüklere konunca:
 
