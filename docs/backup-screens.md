@@ -58,8 +58,17 @@ Hiçbiri hata fırlatmaz. Köprünün uyması gerekenler:
 ### Android
 
 - **Farklı kaydet:** `ACTION_CREATE_DOCUMENT`. Baytlar doğrudan seçilen yere yazılır. Geçici dosya, `FileProvider` ve izin yoktur. `done`, dosya hatasız kapandı demektir. Bulut sağlayıcısı sonradan yükler, bunu uygulama bilmez.
-- **Var olan dosya:** sistem ekranı var olan bir dosyayı da döndürebilir, bu yüzden dosya kısaltılarak yazılır (`wt`). Yazma yarıda kalırsa yarım dosya silinir. Yazma hiç başlamadıysa yalnızca boş dosya silinir, dolu dosya kullanıcınındır.
+- **Var olan dosya:** sistem ekranı var olan bir dosyayı da döndürebilir, bu yüzden dosya kısaltılarak yazılır (`wt`). Yazma hatayla ya da kilitle yarıda kalırsa yarım dosya silinir. Tam yazılmış dosya, tam o anda kilitlenilse de kalır. Yazma hiç başlamadıysa yalnızca boş dosya silinir, dolu dosya kullanıcınındır.
 - **Seçici:** `ACTION_OPEN_DOCUMENT`, her tür. Kalıcı erişim alınmaz.
 - **Bellek:** okuma ve yazma ayrı iş parçacığındadır. Kanal seçilen dosyayı birkaç kez kopyalar. Bellek yetmezse `PickFailed` döner, uygulama kapanmaz.
+
+### Bilinen sınırlar
+
+- **Silinemeyen dosya, Android:** sağlayıcı silmeyi desteklemiyorsa yarım ya da boş dosya kalabilir. Ekran hata gösterir, kilitlendiyse göstermez.
+- **Üzerine yazma, Android:** var olan yedeğin üzerine yazarken hata ya da kilit olursa eski yedek de gider, çünkü dosya yazılmadan önce boşaltılır.
+- **Seçicide uzun kalmak, Android:** seçicide ya da `Farklı kaydet` ekranında kilit süresinden uzun kalınırsa (örneğin 1 dakika) uygulama kilitlenir ve sistem ekranı kapanır.
+- **Etkinlik yok edilirse, Android:** `Etkinlikleri saklama` açıkken sistem ekranı açılınca Flutter motoru da yok edilir. Köprü sistem ekranını kapatır, uygulama baştan açılır. Ekran açık bırakılmadı, çünkü seçilen dosyayı alacak kimse kalmaz ve kullanıcı boşuna seçerdi.
+- **Bellek, Android, tahmin:** 32 MiB dosya seçilirken bellek kısa süre yaklaşık 100-160 MiB artabilir. Ölçülmedi.
+- **Menüde iptal, iOS:** bir hedef iptal edilince (`completed=false`) bütün menü kapanır ve kopya silinir. Dosyayı yanıttan sonra okuyan bir hedef onu alamayabilir. Cihazda doğrulanacak.
 
 **Açık sorun, karar ister:** Android'de dosya seçici ayrı bir ekrandır ve uygulamayı `paused` yapar. Kilitlenme süresi `Hemen` ise uygulama dosya seçilirken kilitlenir ve akış baştan başlar, yani PIN'i olan kullanıcı geri yükleyemez. Aynısı `Farklı kaydet` için de geçerlidir. Kilitlenince köprü sistem ekranını da kapatır, yani `Hemen` ayarında ekran açılır açılmaz kapanır. Öneri: oturum, köprünün açtığı sistem ekranı için kısa ve tek seferlik bir izin tanısın (örneğin en çok 2 dakika). `lib/services/session` RG-27 ve RG-75'te değiştirilmedi. iOS etkilenmez.

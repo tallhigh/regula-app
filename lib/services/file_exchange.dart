@@ -82,10 +82,14 @@ class NoFileExchange implements FileExchange {
 }
 
 final fileExchangeProvider = Provider<FileExchange>(
-  (ref) => Platform.isIOS || Platform.isAndroid
-      ? PlatformFileExchange()
-      : const NoFileExchange(),
+  (ref) => fileExchangeOn(Platform.operatingSystem),
 );
+
+@visibleForTesting
+FileExchange fileExchangeOn(String system) => switch (system) {
+  'ios' || 'android' => PlatformFileExchange(),
+  _ => const NoFileExchange(),
+};
 
 /// `ios/Runner/FileExchange.swift` and `FileExchange.kt`.
 ///

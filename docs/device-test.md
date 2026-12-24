@@ -199,6 +199,22 @@ Kurallar `docs/backup-screens.md` dosyasındadır. Hiçbiri simülatörde ya da 
 15. Süre `Hemen` iken yedek ver ve dosya seç. Bugünkü davranış: sistem ekranı hemen kapanır, kilit ekranı gelir. Karar bekliyor. PIN yokken beklenen: ikisi de çalışır.
 16. `Farklı kaydet` ekranında var olan, daha büyük bir yedeği seçip üzerine yaz, sonra onu geri yükle. Beklenen: açılır, sonunda eski dosyadan kalan yok.
 17. 15. adımdan sonra klasöre bak. Beklenen: boş ya da yarım dosya yok.
-18. Geliştirici seçeneklerinde `Etkinlikleri saklama` açıkken `Farklı kaydet` ile yer seç. Beklenen: uygulama baştan açılır, klasörde boş dosya kalmaz, var olan dolu dosyalar durur.
+18. Geliştirici seçeneklerinde `Etkinlikleri saklama` açıkken `Farklı kaydet` ile yer seç. Beklenen: sistem ekranı hemen kapanır ve uygulama baştan açılır (bilinen sınır). Ekran kapanmaz da yer seçilirse klasörde boş dosya kalmaz, var olan dolu dosyalar durur. Sonra seçeneği kapat.
 19. `adb shell dumpsys package com.softxware.regula | grep -E "INTERNET|STORAGE"`. Beklenen: çıktı yok.
 20. `adb logcat` açıkken 1-4. adımları yap ve dosya adını ara. Beklenen: `com.softxware.regula` sürecinin satırlarında ad yok.
+21. Google Drive'a kaydet, aynı dosyanın üzerine yaz, sonra oradan seçip geri yükle. Üçünü uçak modunda da yap. Beklenen: başarı denen dosya açılır. Olmayan adımda hata yazar, ekran takılmaz. Drive'da boş ya da yarım dosya kaldıysa yaz.
+22. Seçicide 70 sn kal, aynısını `Farklı kaydet` ile yap. Beklenen: sistem ekranı kapanır, kilit ekranı gelir, klasörde boş dosya yok.
+23. Süre `1 dakika` iken `Farklı kaydet` ekranında yaklaşık 60 sn bekleyip kaydet, zamanı değiştirerek on kez yinele. Küçük dosyada yazma çok kısa sürer, kilidin tam yazma bitince gelmesi şansa bağlıdır. Beklenen: klasörde ya sağlam bir yedek var ya da hiç dosya yok. Kalan her dosya geri yüklenir. Bir kez de var olan yedeğin üzerine yazarak yap.
+
+### Kilit ve başka uygulamalar, iki platform
+
+24. Menü açıkken telefonu yan tuşla kilitle, 10 sn sonra aç. Beklenen: menü durur ve çalışır. Yinele, 70 sn bekle. Beklenen: menü yok, kilit ekranı var. İkisini seçiciyle de yap.
+25. Menü ve seçici açıkken uygulama değiştiriciyi aç. iOS'ta beklenen: düz renk, menü ve dosya adı görünmez. Android'de sistem ekranı başka uygulamanındır: ne göründüğünü yaz, dosya adında yalnızca tarih olmalı.
+
+### iOS, ek
+
+26. iPad'de menü açıkken döndür, Split View'a al ve genişliği değiştir. Beklenen: menü ekranda kalır, kapatılabilir, uygulama kapanmaz.
+27. Menüden Mail'i seç, taslağı iptal et. Beklenen: hata yok, yedek yeniden verilebilir. Bütün menü kapanıyor mu, yaz.
+28. Süre `Hemen` iken menüden dosyayı başka bir uygulamaya aç ya da kopyala, uygulama değişsin. Beklenen: dosya orada açılır, dönünce kilit ekranı var. Dosya açılmıyorsa hedefi yaz, kopya erken silinmiş olabilir.
+29. AirDrop ile büyük bir yedek (en az 20 MB) gönder ve karşı cihazda aç. Beklenen: boy aynı, geri yüklenir.
+30. Mac'te Konsol açıkken 1-4. adımları yap, dosya adını ara. Beklenen: `Runner` sürecinin satırlarında ad yok. Sistem süreçlerinde çıkarsa yaz.

@@ -33,7 +33,10 @@ object FileExchange {
         val result: MethodChannel.Result,
         val bytes: ByteArray?,
         val maxBytes: Int,
-    )
+    ) {
+        /** [save] has the bytes and clears them. */
+        var isSaving = false
+    }
 
     /** The open call. Whatever comes back for another one is dropped. */
     @Volatile
@@ -108,7 +111,7 @@ object FileExchange {
     private fun end(transfer: Transfer, answer: Any?) {
         if (open !== transfer) return
         open = null
-        transfer.bytes?.fill(0)
+        if (!transfer.isSaving) transfer.bytes?.fill(0)
         if (answer != null) {
             try {
                 transfer.result.success(answer)
@@ -133,7 +136,10 @@ object FileExchange {
                 if (uri != null && code % 2 == 0) thread { deleteIfEmpty(files, uri) }
             }
             uri == null -> end(transfer, "cancelled")
-            transfer.bytes != null -> thread { save(files, uri, transfer, transfer.bytes) }
+            transfer.bytes != null -> {
+                transfer.isSaving = true
+                thread { save(files, uri, transfer, transfer.bytes) }
+            }
             else -> thread {
                 val answer = try {
                     read(files, uri, transfer)
@@ -148,9 +154,19 @@ object FileExchange {
         return true
     }
 
+    /**
+     * A file that is complete stays, also if the app locked in the last moment: the
+     * user chose the place, and an older backup there is gone already. Only a file that
+     * was cut short is deleted.
+     *
+     * [bytes] are cleared here and not by [end]. So a lock cannot clear them while they
+     * are written, and what is complete is also right.
+     */
     private fun save(files: ContentResolver, uri: Uri, transfer: Transfer, bytes: ByteArray) {
         var begun = false
         val saved = try {
+            // Before the file is opened, because that empties it.
+            if (open !== transfer) throw IOException()
             // The user may have chosen a file that is there. "w" alone may keep its end.
             (files.openOutputStream(uri, "wt") ?: throw IOException()).use { stream ->
                 begun = true
@@ -162,12 +178,13 @@ object FileExchange {
             true
         } catch (_: Exception) {
             false
+        } finally {
+            bytes.fill(0)
         }
-        main.post {
-            // Locked while it was written: the bytes may have been cleared under way.
-            val good = saved && open === transfer
-            if (!good) thread { if (begun) delete(files, uri) else deleteIfEmpty(files, uri) }
-            end(transfer, if (good) "done" else null)
+        // After a lock the call has its answer already, and this does nothing.
+        main.post { end(transfer, if (saved) "done" else null) }
+        if (!saved) {
+            if (begun) delete(files, uri) else deleteIfEmpty(files, uri)
         }
     }
 

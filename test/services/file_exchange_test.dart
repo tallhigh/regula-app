@@ -36,6 +36,13 @@ void main() {
   List<String> methods() => [for (final call in calls) call.method];
   Uint8List bytes() => Uint8List.fromList([1, 2, 3]);
 
+  test('both phones have it, a computer does not', () {
+    for (final system in ['ios', 'android']) {
+      expect(fileExchangeOn(system).isAvailable, isTrue, reason: system);
+    }
+    expect(fileExchangeOn(Platform.operatingSystem).isAvailable, isFalse);
+  });
+
   test('the copy is taken during the call', () async {
     phone = (_) async => 'done';
     final own = bytes();
