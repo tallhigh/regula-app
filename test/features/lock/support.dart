@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/app.dart';
 import 'package:regula/app/onboarding.dart';
+import 'package:regula/app/routes.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/entitlement.dart';
 import 'package:regula/features/lock/lock_screen.dart';
@@ -18,7 +20,7 @@ import 'package:regula/ui/components/regula_tab_bar.dart';
 
 import '../../services/session/support.dart';
 import '../onboarding/support.dart';
-import '../patterns/support.dart' show FixedEntitlement;
+import '../patterns/support.dart' show FixedEntitlement, openPath;
 
 /// Answers as told, without a vault.
 class ScriptedSession extends SessionController {
@@ -36,12 +38,48 @@ class ScriptedSession extends SessionController {
   bool failDisable = false;
   int prompts = 0;
   int disabled = 0;
+
+  /// The vault cannot be read.
+  bool vaultBroken = false;
+
+  /// PINs given to [startOver], null for a call without one.
+  final startOvers = <String?>[];
+
+  /// How often [eraseData] was called, and what it does.
+  int erasures = 0;
+  Future<bool> Function()? erase;
+  int retries = 0;
+
+  /// Answers [startOver].
+  UnlockAttempt fresh = const UnlockWrongPin(Duration.zero);
+
+  /// Where the app starts, if neither open nor locked.
+  SessionState? first;
   final calls = <(String, String?)>[];
 
   @override
-  SessionState build() => open
-      ? SessionOpen(RegulaDatabase.withExecutor(NativeDatabase.memory()))
-      : const SessionLocked();
+  SessionState build() =>
+      first ??
+      (open
+          ? SessionOpen(RegulaDatabase.withExecutor(NativeDatabase.memory()))
+          : const SessionLocked());
+
+  void become(SessionState next) => state = next;
+
+  @override
+  Future<UnlockAttempt> startOver([Uint8List? pin]) async {
+    startOvers.add(pin == null ? null : String.fromCharCodes(pin));
+    return fresh;
+  }
+
+  @override
+  Future<void> retry() async => retries++;
+
+  @override
+  Future<bool> eraseData() async {
+    erasures++;
+    return await erase?.call() ?? false;
+  }
 
   @override
   void appLeft() {}
@@ -62,7 +100,8 @@ class ScriptedSession extends SessionController {
   Future<UnlockAttempt> unlockWithPin(Uint8List pin) async => unlock;
 
   @override
-  Future<Duration> remainingWait() async => left;
+  Future<Duration> remainingWait() async =>
+      vaultBroken ? throw SessionProblem.damaged : left;
 
   @override
   Future<bool> hasPin() async => pinSet;
@@ -97,7 +136,7 @@ class ScriptedSession extends SessionController {
   }
 }
 
-/// The whole app on [session]: the lock screen, or the settings tab.
+/// The whole app on [session]: the lock screen, or the privacy screen.
 Future<void> pumpScripted(WidgetTester tester, ScriptedSession session) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final container = ProviderContainer(
@@ -117,6 +156,7 @@ Future<void> pumpScripted(WidgetTester tester, ScriptedSession session) async {
   if (session.open) {
     await tester.tap(find.byType(RegulaTabButton).last);
     await tester.pumpAndSettle();
+    await openPath(tester, AppRoute.privacy.path);
   }
   expect(tester.takeException(), isNull);
 }
@@ -165,6 +205,18 @@ extension LockSteps on WelcomeApp {
   }
 
   Future<void> openSettings() => tap(find.text(tr.tabSettings).last);
+
+  /// The privacy screen, once it knows about the PIN.
+  Future<void> openPrivacy() async {
+    await openSettings();
+    await press(tr.screenPrivacy);
+    await until(
+      () =>
+          find.text(tr.settingOn).evaluate().isNotEmpty ||
+          find.text(tr.settingOff).evaluate().isNotEmpty,
+      'the lock',
+    );
+  }
 }
 
 /// Every vibration that is asked for.
@@ -219,4 +271,40 @@ List<String> settingsTexts(WidgetTester tester) {
               _ => row.trailing.runtimeType,
             }}',
   ];
+}
+
+/// Every node of the screen reader with its state and what it can do, without
+/// what [settingsTexts] leaves out.
+List<String> settingsNodes(WidgetTester tester) {
+  final found = <String>[];
+  void visit(SemanticsNode node) {
+    final data = node.getSemanticsData();
+    var label = data.label;
+    var flags = data.flagsCollection.toStrings();
+    for (final title in [tr.screenLabels, tr.screenTrackedTopics]) {
+      if (label.startsWith(title)) label = title;
+    }
+    if (label == tr.showPredictions) {
+      flags = [...flags]..remove('isToggled');
+    }
+    found.add(
+      [
+        'node $label',
+        data.value,
+        data.hint,
+        ...flags,
+        for (final action in SemanticsAction.values)
+          if (data.hasAction(action)) action.name,
+      ].join('|'),
+    );
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(
+    tester.binding.renderViews.single.owner!.semanticsOwner!.rootSemanticsNode!,
+  );
+  return found;
 }

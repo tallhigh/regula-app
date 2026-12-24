@@ -112,10 +112,11 @@ void main() {
       felt.clear();
       await app.enter(digits);
       await app.until(
-        () => find.text(tr.lockOpenFailed).evaluate().isNotEmpty,
-        'the error',
+        () => find.text(tr.startOverTitle).evaluate().isNotEmpty,
+        'the page of a lost diary',
       );
       seen[digits] = [...textsOn(tester), ...felt];
+      await app.press(tr.tryAgain);
     }
     expect(seen[otherPin], seen[ownPin]);
   });
@@ -353,11 +354,7 @@ void main() {
     ) async {
       final seen = <List<String>>[];
       void note() => seen.add(settingsTexts(app.tester));
-      await app.openSettings();
-      await app.until(
-        () => find.text(tr.pinChange).evaluate().isNotEmpty,
-        'the settings',
-      );
+      await app.openPrivacy();
       note();
       await app.press(tr.screenOtherPin);
       await app.until(
@@ -455,8 +452,10 @@ void main() {
     final app = await WelcomeApp.start(tester, phone);
     final controls = app.container.read(privacyControlsProvider);
     expect(await app.io(controls.hasPin), isFalse);
-    await app.openSettings();
-    await app.until(() => find.text(tr.pinSet).evaluate().isNotEmpty, 'no PIN');
+    await app.openPrivacy();
+    expect(find.text(tr.settingOff), findsOneWidget);
+    expect(find.text(tr.pin), findsNothing);
+    await app.tap(backButton);
     await app.tap(find.text(tr.tabToday).last);
     await app.tap(find.bySemanticsLabel(tr.lockDiary));
     await app.next(tr.pinCreate);
@@ -465,10 +464,9 @@ void main() {
       await app.settle();
     }
     await app.next(tr.done);
-    // The settings were already there and are read again.
-    await app.openSettings();
-    await app.settle();
-    expect(find.text(tr.pinChange), findsOneWidget);
+    await app.openPrivacy();
+    expect(find.text(tr.settingOn), findsOneWidget);
+    await app.tap(backButton);
     await app.tap(find.text(tr.tabToday).last);
     await app.tap(find.bySemanticsLabel(tr.lockDiary));
     await app.expectScreen(LockScreen);
@@ -491,8 +489,8 @@ void main() {
     final app = await startWithTwoPins(tester);
     for (final (old, next) in [(ownPin, '619283'), (otherPin, '274950')]) {
       await app.unlock(old);
-      await app.openSettings();
-      await app.press(tr.pinChange);
+      await app.openPrivacy();
+      await app.press(tr.screenAppLock);
       expect(find.text(tr.pinCurrent), findsOneWidget);
       await app.enter(_wrong);
       await app.settle();

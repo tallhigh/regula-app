@@ -6,6 +6,7 @@ Kod: `lib/features/lock`. Ortak parçalar: `lib/ui/components/pin_pad.dart`, `re
 | --- | --- |
 | `pin_entry.dart` | Rakamlar, tek hata metni, titreşim ve kalan süre. PIN soran her ekranın temeli |
 | `lock_screen.dart` | Kilit ekranı |
+| `waiting_screen.dart` | Açılış, silme ve açılamayan günlük. `LostDiaryPage` ve onay sorusu iki ekranda ortaktır |
 | `pin_setup.dart` | Şimdiki PIN, yeni PIN, kolay PIN uyarısı, yineleme, sonuç |
 | `app_lock_screen.dart`, `other_pin_screen.dart` | Bu adımların iki kullanımı |
 | `lock_by_hand.dart` | Kilitleyen düğmeden kilit ekranına tek bilgi: elle kilitlendi |
@@ -26,6 +27,18 @@ Ekranlar PIN karşılaştırmaz, süre hesaplamaz, hangi günlüğün açık old
 Kalan süreyi kasa verir. Ekran saniye sayar, süre bitince ve uygulama öne gelince kasaya yeniden sorar. PIN değiştirme ve sahte PIN aynı sayacı kullanır.
 
 Bekleme sürerken yüz tuşunun hatası geri sayımı değiştirmez, sürenin altında yazılır.
+
+## Kayıp ya da bozuk günlük
+
+Tasarımı yok. Oturumun kuralları: `docs/session.md`, "Baştan başlama".
+
+- Yalnızca `damaged` için gösterilir. `newerVersion`, `storage` ve `deviceLocked` bu yolu açmaz.
+- Bozuk kasa da `damaged` der. Ekran bu yüzden önce `remainingWait()` çağırır: kasa okunamazsa yol sunulmaz, çünkü PIN sınanamaz.
+- Kilit ekranında: `Yeniden dene` PIN'e döner. `Boş günlükle başla` önce onay, sonra yeniden PIN ister. İlk PIN saklanmaz, yüz tuşu yoktur. Uygulamadan çıkınca onay geri alınır.
+- PIN yokken (`SessionFailed`): onaydan sonra PIN'siz çağrılır. `UnlockInterrupted` gelirse PIN vardır, `retry()` kilit ekranını getirir.
+- Baştan başlama `damaged` dönerse sorun kasadadır, yol yeniden sunulmaz.
+- Metin öteki günlükten söz etmez ve kayıtların kurtarılamayacağını söylemez. İki PIN'de aynıdır: `test/features/privacy/two_diaries_test.dart`.
+- **Kalan sınır:** açılıştaki öteki hatalarda (`storage`, `newerVersion`, `deviceLocked`) bekleme ekranı boştur, ileti ve düğme yoktur.
 
 ## Yalnızca PIN sor
 
@@ -52,7 +65,7 @@ Rakam tuşları klavye tuşu olarak işaretlidir (`keyboardKey`), ayrı bir ayar
 
 ## PIN yokken
 
-- `hasPin()` söyler. Ayarlar'daki satır `PIN belirle` olur, `appLock` yolu eski PIN'i sormadan ilk PIN'i kurar. Metinler ve kurallar karşılamadakilerdir. Bugün'deki kilit düğmesi de buraya gelir.
+- `hasPin()` söyler. Gizlilik ekranındaki satır `Kapalı` yazar, `appLock` yolu eski PIN'i sormadan ilk PIN'i kurar. Metinler ve kurallar karşılamadakilerdir. Bugün'deki kilit düğmesi de buraya gelir.
 - Sahte PIN ekranı uygulama PIN'i gerektiğini en başta söyler ve oraya götürür. İkinci günlükte PIN hep vardır, bu hal orada görünmez.
 
 ## Bilinen sınır

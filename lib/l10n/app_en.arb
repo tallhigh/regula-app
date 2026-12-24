@@ -2497,6 +2497,189 @@
   "@settingsDisclaimer": {
     "description": "At the end of the settings"
   },
+  "privacyAccounts": "accounts",
+  "@privacyAccounts": {
+    "description": "Below a large 0 on the privacy screen"
+  },
+  "privacyAds": "ads",
+  "@privacyAds": {
+    "description": "Below a large 0 on the privacy screen"
+  },
+  "privacyTrackers": "trackers",
+  "@privacyTrackers": {
+    "description": "Below a large 0 on the privacy screen: no code that follows the user"
+  },
+  "privacyCountSpoken": "{count} {name}",
+  "@privacyCountSpoken": {
+    "description": "One of the three zeros for the screen reader, for example 0 accounts",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyIntro": "Your records stay on this phone in an encrypted file. Regula does not send them anywhere.",
+  "@privacyIntro": {
+    "description": "Below the three zeros"
+  },
+  "privacyLock": "Lock",
+  "@privacyLock": {
+    "description": "Heading of a group of rows"
+  },
+  "privacyLockFaceId": "PIN and Face ID",
+  "@privacyLockFaceId": {
+    "description": "How the app lock opens, on iOS with Face ID on"
+  },
+  "privacyLockBiometrics": "PIN, fingerprint or face",
+  "@privacyLockBiometrics": {
+    "description": "How the app lock opens, on Android with biometrics on"
+  },
+  "privacyTransfer": "Transfer and backup",
+  "@privacyTransfer": {
+    "description": "Heading of a group of rows"
+  },
+  "privacyBackupDetail": "Encrypted with a password.",
+  "@privacyBackupDetail": {
+    "description": "Below the row that creates a backup"
+  },
+  "privacyCsvDetail": "Not encrypted, opens as a spreadsheet",
+  "@privacyCsvDetail": {
+    "description": "Below the row that exports a CSV file"
+  },
+  "privacyDeletion": "Deletion",
+  "@privacyDeletion": {
+    "description": "Heading of a group of rows"
+  },
+  "lockTimeoutNow": "Immediately",
+  "@lockTimeoutNow": {
+    "description": "The app locks as soon as it is left"
+  },
+  "lockTimeoutMinutes": "{count, plural, one{{count} minute} other{{count} minutes}}",
+  "@lockTimeoutMinutes": {
+    "description": "How long the app stays open after it is left",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAllHeading": "This cannot be undone",
+  "@deleteAllHeading": {
+    "description": "Heading of the screen that deletes all data"
+  },
+  "deleteAllBody": "This deletes {periods, plural, =0{} one{{periods} period, } other{{periods} periods, }}{days, plural, =0{} one{{days} day of entries, } other{{days} days of entries, }}your labels and the encryption key of your diary.",
+  "@deleteAllBody": {
+    "description": "What is deleted. Counts the open diary only. Must never hint at another diary or say that the PIN is deleted. A count of 0 is left out.",
+    "placeholders": {
+      "periods": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAllBodyUncounted": "This deletes all records in your diary, your labels and the encryption key of your diary.",
+  "@deleteAllBodyUncounted": {
+    "description": "In place of deleteAllBody if the diary could not be read"
+  },
+  "deleteAllReminder": "The daily reminder is switched off.",
+  "@deleteAllReminder": {
+    "description": "Follows deleteAllBody while the reminder is on"
+  },
+  "deleteAllPin": "Your PIN stays the same.",
+  "@deleteAllPin": {
+    "description": "Follows deleteAllBody if a PIN is set"
+  },
+  "deleteAllBackupsTitle": "Your backup files are not deleted",
+  "@deleteAllBackupsTitle": {
+    "description": "Row on the screen that deletes all data"
+  },
+  "deleteAllBackupsDetail": "Delete the ones you saved in the Files app or in the cloud yourself.",
+  "@deleteAllBackupsDetail": {
+    "description": "Below deleteAllBackupsTitle"
+  },
+  "deleteAllPlanTitle": "Your subscription is not cancelled",
+  "@deleteAllPlanTitle": {
+    "description": "Row on the screen that deletes all data"
+  },
+  "deleteAllPlanAppStore": "Managed in the App Store settings.",
+  "@deleteAllPlanAppStore": {
+    "description": "Below deleteAllPlanTitle on iOS"
+  },
+  "deleteAllPlanGooglePlay": "Managed in the Google Play settings.",
+  "@deleteAllPlanGooglePlay": {
+    "description": "Below deleteAllPlanTitle on Android"
+  },
+  "deleteAllBackupFirst": "Create a backup first",
+  "@deleteAllBackupFirst": {
+    "description": "Button that opens the backup screen"
+  },
+  "deleteAllWord": "DELETE",
+  "@deleteAllWord": {
+    "description": "The word the user types to confirm. One short word in capitals that the keyboard of the language can write."
+  },
+  "deleteAllWordLabel": "Type {word} to confirm",
+  "@deleteAllWordLabel": {
+    "description": "Name of the field for deleteAllWord",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAllWordWrong": "That is a different word. Type {word}.",
+  "@deleteAllWordWrong": {
+    "description": "Below the field when the keyboard is closed with another word",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAllConfirm": "Delete permanently",
+  "@deleteAllConfirm": {
+    "description": "Red button"
+  },
+  "deleteAllFailed": "Deleting could not start. Your records are still here. Try again.",
+  "@deleteAllFailed": {
+    "description": "Nothing was deleted"
+  },
+  "diaryNowEmpty": "You have started with an empty diary.",
+  "@diaryNowEmpty": {
+    "description": "Above the first screen after deleting all data or starting over"
+  },
+  "startOverTitle": "The diary could not be opened",
+  "@startOverTitle": {
+    "description": "Heading when the diary cannot be opened"
+  },
+  "startOverBody": "The diary file is lost or damaged. You can try again or start with an empty diary.",
+  "@startOverBody": {
+    "description": "Below startOverTitle. Never says that the records cannot be recovered and never mentions another diary."
+  },
+  "startOver": "Start with an empty diary",
+  "@startOver": {
+    "description": "Button and title of the way to go on with an empty diary"
+  },
+  "startOverQuestion": "Start with an empty diary?",
+  "@startOverQuestion": {
+    "description": "Question before that"
+  },
+  "startOverQuestionBody": "An empty diary takes its place, and what is left of the old file is deleted. This cannot be undone. If you have a backup file, you can restore your records from it afterwards.",
+  "@startOverQuestionBody": {
+    "description": "Below startOverQuestion"
+  },
+  "startOverConfirm": "Delete and start empty",
+  "@startOverConfirm": {
+    "description": "Red button"
+  },
+  "startOverEnterPin": "Enter your PIN to confirm",
+  "@startOverEnterPin": {
+    "description": "Heading above the pad after startOverConfirm"
+  },
   "sourcesHeading": "Sources",
   "@sourcesHeading": {
     "description": "Heading"

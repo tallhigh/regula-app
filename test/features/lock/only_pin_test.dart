@@ -125,7 +125,7 @@ Future<(WelcomeApp, WatchedPhone)> _start(
 }
 
 Future<void> _toRepeat(WelcomeApp app, String digits) async {
-  await app.openSettings();
+  await app.openPrivacy();
   await app.press(tr.screenOtherPin);
   await app.next(tr.otherPinSet);
   await app.enter(digits);
@@ -143,7 +143,7 @@ void main() {
     for (final digits in [ownPin, otherPin]) {
       final (app, _) = await _start(tester, digits);
       final notes = seen[digits] = [];
-      await app.openSettings();
+      await app.openPrivacy();
       await app.settle();
       notes.add(settingsTexts(tester));
       await app.press(tr.screenOtherPin);
@@ -433,8 +433,8 @@ void main() {
     final seen = <String, List<String>>{};
     for (final digits in [ownPin, otherPin]) {
       final (app, phone) = await _start(tester, digits);
-      await app.openSettings();
-      await app.press(tr.pinChange);
+      await app.openPrivacy();
+      await app.press(tr.screenAppLock);
       for (final step in [digits, '518306']) {
         await app.enter(step);
         await app.settle();

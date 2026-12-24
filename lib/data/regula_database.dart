@@ -763,6 +763,19 @@ class RegulaDatabase extends _$RegulaDatabase {
     return row.read<int>('days');
   });
 
+  /// How many periods the diary holds, and on how many days something is
+  /// recorded: a day record, a label or a medication. A day that is only part
+  /// of a period does not count, the period does.
+  Future<({int periods, int days})> countRecords() => _run(() async {
+    final row = await customSelect(
+      'SELECT (SELECT count(*) FROM periods) AS periods, '
+      '(SELECT count(*) FROM (SELECT "day" FROM day_logs '
+      'UNION SELECT "day" FROM day_labels '
+      'UNION SELECT "day" FROM medication_logs)) AS days',
+    ).getSingle();
+    return (periods: row.read<int>('periods'), days: row.read<int>('days'));
+  });
+
   bool _closing = false;
 
   /// What [close] waits for.

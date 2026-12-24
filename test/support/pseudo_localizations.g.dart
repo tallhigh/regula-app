@@ -1536,6 +1536,125 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get settingsDisclaimer => pseudo(super.settingsDisclaimer);
 
   @override
+  String get privacyAccounts => pseudo(super.privacyAccounts);
+
+  @override
+  String get privacyAds => pseudo(super.privacyAds);
+
+  @override
+  String get privacyTrackers => pseudo(super.privacyTrackers);
+
+  @override
+  String privacyCountSpoken(String count, String name) =>
+      pseudo(super.privacyCountSpoken(count, name));
+
+  @override
+  String get privacyIntro => pseudo(super.privacyIntro);
+
+  @override
+  String get privacyLock => pseudo(super.privacyLock);
+
+  @override
+  String get privacyLockFaceId => pseudo(super.privacyLockFaceId);
+
+  @override
+  String get privacyLockBiometrics => pseudo(super.privacyLockBiometrics);
+
+  @override
+  String get privacyTransfer => pseudo(super.privacyTransfer);
+
+  @override
+  String get privacyBackupDetail => pseudo(super.privacyBackupDetail);
+
+  @override
+  String get privacyCsvDetail => pseudo(super.privacyCsvDetail);
+
+  @override
+  String get privacyDeletion => pseudo(super.privacyDeletion);
+
+  @override
+  String get lockTimeoutNow => pseudo(super.lockTimeoutNow);
+
+  @override
+  String lockTimeoutMinutes(int count) =>
+      pseudo(super.lockTimeoutMinutes(count));
+
+  @override
+  String get deleteAllHeading => pseudo(super.deleteAllHeading);
+
+  @override
+  String deleteAllBody(int periods, int days) =>
+      pseudo(super.deleteAllBody(periods, days));
+
+  @override
+  String get deleteAllBodyUncounted => pseudo(super.deleteAllBodyUncounted);
+
+  @override
+  String get deleteAllReminder => pseudo(super.deleteAllReminder);
+
+  @override
+  String get deleteAllPin => pseudo(super.deleteAllPin);
+
+  @override
+  String get deleteAllBackupsTitle => pseudo(super.deleteAllBackupsTitle);
+
+  @override
+  String get deleteAllBackupsDetail => pseudo(super.deleteAllBackupsDetail);
+
+  @override
+  String get deleteAllPlanTitle => pseudo(super.deleteAllPlanTitle);
+
+  @override
+  String get deleteAllPlanAppStore => pseudo(super.deleteAllPlanAppStore);
+
+  @override
+  String get deleteAllPlanGooglePlay => pseudo(super.deleteAllPlanGooglePlay);
+
+  @override
+  String get deleteAllBackupFirst => pseudo(super.deleteAllBackupFirst);
+
+  @override
+  String get deleteAllWord => pseudo(super.deleteAllWord);
+
+  @override
+  String deleteAllWordLabel(String word) =>
+      pseudo(super.deleteAllWordLabel(word));
+
+  @override
+  String deleteAllWordWrong(String word) =>
+      pseudo(super.deleteAllWordWrong(word));
+
+  @override
+  String get deleteAllConfirm => pseudo(super.deleteAllConfirm);
+
+  @override
+  String get deleteAllFailed => pseudo(super.deleteAllFailed);
+
+  @override
+  String get diaryNowEmpty => pseudo(super.diaryNowEmpty);
+
+  @override
+  String get startOverTitle => pseudo(super.startOverTitle);
+
+  @override
+  String get startOverBody => pseudo(super.startOverBody);
+
+  @override
+  String get startOver => pseudo(super.startOver);
+
+  @override
+  String get startOverQuestion => pseudo(super.startOverQuestion);
+
+  @override
+  String get startOverQuestionBody => pseudo(super.startOverQuestionBody);
+
+  @override
+  String get startOverConfirm => pseudo(super.startOverConfirm);
+
+  @override
+  String get startOverEnterPin => pseudo(super.startOverEnterPin);
+
+  @override
   String get sourcesHeading => pseudo(super.sourcesHeading);
 
   @override
