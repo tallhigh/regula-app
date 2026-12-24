@@ -72,7 +72,7 @@ Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama de
 
 ## Plus ve Pro
 
-`/plans` yalnızca üç yerden açılır: Ayarlar'daki plan kartı, bulunan örüntünün kartı (Pro yokken) ve özel etiket sınırı. Açılışta, karşılamada ya da kayıttan sonra açılmaz. `paywall_test.dart` yolu çağıran dosyaları listeyle karşılaştırır. Koşullar taslağı `/settings/terms` yolundadır. Ayrıntı: `docs/paywall.md`.
+Ekran yalnızca üç yerden açılır: Ayarlar'daki plan kartı ve bulunan örüntünün kartı (Pro yokken) `/plans` yolunu, özel etiket sınırı `/plus` yolunu açar. İkisi aynı ekrandır, `/plus` Plus sekmesiyle başlar. Açılışta, karşılamada ya da kayıttan sonra açılmaz. `paywall_test.dart` yolu çağıran dosyaları listeyle karşılaştırır. Koşullar taslağı `/settings/terms` yolundadır. Ayrıntı: `docs/paywall.md`.
 
 ## Yer tutucuyu değiştirmek
 
