@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 const _mayImport = <String>[
   'lib/domain/entitlement.dart',
   'lib/features/labels/add_custom_label.dart',
+  // Only the card about a found pattern. The rest of the screen is free.
+  'lib/features/patterns/found_pattern_card.dart',
   // Only starts the service, so that a waiting payment is confirmed.
   'lib/main.dart',
   'lib/services/purchases/',

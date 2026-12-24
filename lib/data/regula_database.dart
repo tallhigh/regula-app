@@ -624,6 +624,24 @@ class RegulaDatabase extends _$RegulaDatabase {
     return last == null ? null : Day.parse(last);
   });
 
+  /// On how many days up to [today] a symptom, pain or a mood is recorded. A
+  /// trigger is no symptom.
+  Future<int> countSymptomDays(Day today) => _run(() async {
+    final row = await customSelect(
+      'SELECT count(*) AS days FROM ('
+      'SELECT r."day" FROM day_labels r '
+      'JOIN labels l ON l.id = r.label_id '
+      'WHERE l."group" <> ?1 AND r."day" <= ?2 '
+      'UNION SELECT "day" FROM day_logs '
+      'WHERE (pain IS NOT NULL OR mood IS NOT NULL) AND "day" <= ?2)',
+      variables: [
+        Variable.withString(LabelGroup.trigger.name),
+        Variable.withString(today.iso),
+      ],
+    ).getSingle();
+    return row.read<int>('days');
+  });
+
   bool _closing = false;
   final _patternReads = <Future<void>>{};
 

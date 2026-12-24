@@ -1599,5 +1599,268 @@
         "type": "String"
       }
     }
+  },
+  "rulerContinues": "A long cycle goes on in the next line.",
+  "@rulerContinues": {
+    "description": "Below a list of cycle drawings, only if a cycle takes more than one line."
+  },
+  "rulerNotDrawn": "Too long to draw",
+  "@rulerNotDrawn": {
+    "description": "In place of the drawing of a very long cycle. Its length is beside it."
+  },
+  "rulerNotDrawnFrom": "Cycle started {startDate}, length {length}. It is too long to draw.",
+  "@rulerNotDrawnFrom": {
+    "description": "Screen reader sentence for rulerNotDrawn. length is the text of dayCount.",
+    "placeholders": {
+      "startDate": {
+        "type": "String",
+        "example": "Oct 17"
+      },
+      "length": {
+        "type": "String",
+        "example": "200 days"
+      }
+    }
+  },
+  "patternsRange": "Your cycles take between {min} and {max} days",
+  "@patternsRange": {
+    "description": "Heading of Patterns. The shortest and the longest of the cycles below it.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsSameLength": "Your last {count} cycles each took {days, plural, one{{days} day} other{{days} days}}",
+  "@patternsSameLength": {
+    "description": "In place of patternsRange if all cycles are equally long. count is at least 2.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsLegend": "Last {count} cycles. Red bars are bleeding, blue dots are symptoms. A larger dot is a stronger symptom.",
+  "@patternsLegend": {
+    "description": "Below the heading of Patterns, explains the drawings. count is at least 2.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsCycleSpoken": "{cycle} {symptomDays, plural, =0{No symptoms recorded.} one{{symptomDays} day with symptoms.} other{{symptomDays} days with symptoms.}}",
+  "@patternsCycleSpoken": {
+    "description": "Screen reader text of one cycle on Patterns. cycle is the text of rulerFinishedFrom, a whole sentence.",
+    "placeholders": {
+      "cycle": {
+        "type": "String",
+        "example": "Cycle started Oct 17, length 38 days, 5 days of bleeding."
+      },
+      "symptomDays": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsMonthSymptoms": "Symptoms in {month}",
+  "@patternsMonthSymptoms": {
+    "description": "Heading of a card on Patterns.",
+    "placeholders": {
+      "month": {
+        "type": "String",
+        "example": "December 2026"
+      }
+    }
+  },
+  "patternsRecordedDays": "{count, plural, one{{count} day recorded} other{{count} days recorded}}",
+  "@patternsRecordedDays": {
+    "description": "Beside patternsMonthSymptoms: on how many days of the month anything is recorded.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsMonthNoRecord": "Nothing recorded this month.",
+  "@patternsMonthNoRecord": {
+    "description": "In the card of patternsMonthSymptoms. Not the same as no symptoms."
+  },
+  "patternsMonthNoSymptom": "No symptoms recorded this month.",
+  "@patternsMonthNoSymptom": {
+    "description": "In the card of patternsMonthSymptoms if only other things are recorded."
+  },
+  "patternsFirstCycle": "Your first cycle is under way",
+  "@patternsFirstCycle": {
+    "description": "Heading of Patterns before the second period."
+  },
+  "patternsSecondCycle": "Your second cycle is under way",
+  "@patternsSecondCycle": {
+    "description": "Heading of Patterns with one completed cycle."
+  },
+  "patternsNeeds": "Comparing cycles needs at least {cycles, plural, one{{cycles} completed cycle} other{{cycles} completed cycles}}, a symptom pattern needs {days, plural, one{{days} day} other{{days} days}} of records.",
+  "@patternsNeeds": {
+    "description": "Below patternsFirstCycle and patternsSecondCycle.",
+    "placeholders": {
+      "cycles": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsNeedsDays": "A symptom pattern needs {days, plural, one{{days} day} other{{days} days}} of records.",
+  "@patternsNeedsDays": {
+    "description": "Below patternsSymptomRecord if there are enough cycles.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsCompletedCycles": "Completed cycles",
+  "@patternsCompletedCycles": {
+    "description": "Beside patternsProgress."
+  },
+  "patternsSymptomRecord": "Symptom records",
+  "@patternsSymptomRecord": {
+    "description": "Beside patternsProgressDays."
+  },
+  "patternsProgress": "{done}/{total}",
+  "@patternsProgress": {
+    "description": "How many of the needed cycles there are.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsProgressDays": "{done}/{total} days",
+  "@patternsProgressDays": {
+    "description": "How many of the needed days are recorded.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsProgressSpoken": "{name}: {done} of {total}",
+  "@patternsProgressSpoken": {
+    "description": "Screen reader text for patternsProgress and patternsProgressDays. name is patternsCompletedCycles or patternsSymptomRecord.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Symptom records"
+      },
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsLogToday": "Record today",
+  "@patternsLogToday": {
+    "description": "Button on Patterns, opens the daily log."
+  },
+  "patternsAddPeriods": "Add earlier periods",
+  "@patternsAddPeriods": {
+    "description": "Button on Patterns, opens the screen for a new period."
+  },
+  "patternsSummaryTitle": "Summary of {month}",
+  "@patternsSummaryTitle": {
+    "description": "Heading of a card on Patterns in the first days of the next month.",
+    "placeholders": {
+      "month": {
+        "type": "String",
+        "example": "November 2026"
+      }
+    }
+  },
+  "patternsSummaryRecords": "Days with a record",
+  "@patternsSummaryRecords": {
+    "description": "In the monthly summary, beside a number of days."
+  },
+  "patternsSummaryBleeding": "Bleeding",
+  "@patternsSummaryBleeding": {
+    "description": "In the monthly summary, beside a number of days, flowNone or flowNotRecorded."
+  },
+  "patternsSummarySymptoms": "Most often recorded symptoms",
+  "@patternsSummarySymptoms": {
+    "description": "In the monthly summary, above up to three symptoms with their number of days."
+  },
+  "patternsFound": "There is a tendency in your records: {first} and {second}",
+  "@patternsFound": {
+    "description": "Two things that tend to change together. Never say that one causes the other. first and second are patternsSleep, patternsCycleDay, patternsPain, patternsMood or the name of a symptom or medication.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "sleep"
+      },
+      "second": {
+        "type": "String",
+        "example": "pain"
+      }
+    }
+  },
+  "patternsFoundPaid": "Based on {days, plural, one{{days} day} other{{days} days}} of records. The details are part of Pro.",
+  "@patternsFoundPaid": {
+    "description": "Below patternsFound without the Pro plan.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsFoundOpen": "Based on {days, plural, one{{days} day} other{{days} days}} of records. See the details.",
+  "@patternsFoundOpen": {
+    "description": "Below patternsFound with the Pro plan.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsFoundMore": "{count, plural, one{{count} more tendency was found.} other{{count} more tendencies were found.}}",
+  "@patternsFoundMore": {
+    "description": "Below patternsFoundPaid or patternsFoundOpen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsPro": "Pro",
+  "@patternsPro": {
+    "description": "Name of the plan, as a small badge."
+  },
+  "patternsSleep": "sleep",
+  "@patternsSleep": {
+    "description": "In patternsFound."
+  },
+  "patternsCycleDay": "cycle day",
+  "@patternsCycleDay": {
+    "description": "In patternsFound."
+  },
+  "patternsPain": "pain",
+  "@patternsPain": {
+    "description": "In patternsFound."
+  },
+  "patternsMood": "mood",
+  "@patternsMood": {
+    "description": "In patternsFound."
   }
 }

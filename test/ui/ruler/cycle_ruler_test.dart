@@ -330,4 +330,75 @@ void main() {
     await _pump(tester, CycleRuler(data: _main()), top: 216, textScale: 2);
     expect(tester.getSize(find.byType(CycleRuler)), const Size(350, 120));
   });
+
+  group('a long cycle in a stack', () {
+    Future<List<CycleRuler>> lines(
+      WidgetTester tester,
+      List<int> lengths, {
+      double width = 350,
+      double textScale = 1,
+    }) async {
+      await _pump(
+        tester,
+        SizedBox(
+          width: width,
+          child: SingleChildScrollView(
+            child: CycleRulerStack(
+              rows: [
+                for (final days in lengths)
+                  CycleRulerRow(
+                    data: CycleRulerData(
+                      dayCount: days,
+                      bleeding: _bleeding,
+                      symptoms: {days: _strong},
+                    ),
+                    leading: '17 Eki',
+                    trailing: '$days',
+                  ),
+              ],
+            ),
+          ),
+        ),
+        top: 0,
+        textScale: textScale,
+      );
+      return tester.widgetList<CycleRuler>(find.byType(CycleRuler)).toList();
+    }
+
+    testWidgets('goes on in the next line and loses no day', (tester) async {
+      final rulers = await lines(tester, [30, 90]);
+      expect([for (final r in rulers) r.data.dayCount], [30, 49, 41]);
+      expect({for (final r in rulers) r.scaleDays}, {49});
+      expect(rulers[1].data.symptoms, isEmpty);
+      expect(rulers[2].data.symptoms, {41: _strong});
+      expect(rulers[1].data.summary.bleedingDays, 5);
+      expect(rulers[2].data.summary.bleedingDays, 0);
+    });
+
+    testWidgets('up to 63 days there is one scale and one line', (
+      tester,
+    ) async {
+      final rulers = await lines(tester, [30, 63]);
+      expect([for (final r in rulers) r.data.dayCount], [30, 63]);
+    });
+
+    for (final width in [280.0, 350.0]) {
+      for (final textScale in [1.0, 2.0, 3.1]) {
+        testWidgets('a day keeps 3 px: $width, $textScale', (tester) async {
+          final rulers = await lines(
+            tester,
+            [90, 29, 182, 47],
+            width: width,
+            textScale: textScale,
+          );
+          final room = tester.getSize(find.byType(CycleRuler).first).width - 8;
+          expect(room / rulers.first.scaleDays!, greaterThanOrEqualTo(3));
+          expect(
+            rulers.fold(0, (sum, ruler) => sum + ruler.data.dayCount),
+            90 + 29 + 182 + 47,
+          );
+        });
+      }
+    }
+  });
 }

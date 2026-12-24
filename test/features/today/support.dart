@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show QueryExecutor, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:regula/app/app.dart';
@@ -148,6 +149,8 @@ Future<TodayApp> pumpToday(
   Future<void> Function(TestDiary diary)? prepare,
   bool hasPin = true,
   bool settle = true,
+  List<Override> overrides = const [],
+  TodaySession Function(TestDiary diary)? makeSession,
 }) async {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   tester.platformDispatcher.localesTestValue = [
@@ -161,7 +164,8 @@ Future<TodayApp> pumpToday(
   diary.logs.clear();
   diary.labelWrites.clear();
   diary.reads = 0;
-  final session = TodaySession(diary, locksWithPin: hasPin);
+  final session =
+      makeSession?.call(diary) ?? TodaySession(diary, locksWithPin: hasPin);
   final reminders = CountingReminders();
   final app = TodayApp(
     tester,
@@ -176,6 +180,7 @@ Future<TodayApp> pumpToday(
       onboardingDoneProvider.overrideWithValue(true),
       remindersProvider.overrideWith(() => reminders),
       localNowProvider.overrideWithValue(() => app.now),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
