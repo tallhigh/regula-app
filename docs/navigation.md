@@ -55,7 +55,7 @@ Karar: "Tüm verileri sil" bu değeri sıfırlamaz. Silme bitince karşılama de
 - Bildirime dokunmak uygulamayı yalnızca açar, yol taşımaz. Kilitliyse kilit ekranı, açıksa kaldığı yer gelir. Widget da aynı kurala uyar.
 - Uygulama her zaman Bugün ile açılır.
 - Yönlendirici yine de sistemden gelen bir yola dayanıklıdır, testler bunu sınar: kilitliyken kilit ekranında kalır ve unutulur, günlük açıkken hedefe gider.
-- Sistemden gelebilecek yolu ve geri tuşunu `takeSystemNavigation` alır, `main.dart` içinde bir kez çağrılır. Flutter yolu bütün gözlemcilere dağıtır ve bozuk kodlamada çoğu hata fırlatır. Geri tuşu Flutter'ın kendi işlevine geçer. Flutter sürümü yükselince `flutter/navigation` kanalının yöntemlerine yeniden bakılır.
+- Sistemden gelebilecek yolu ve geri tuşunu `takeSystemNavigation` alır, `lib/app/start.dart` içinde bir kez çağrılır. Flutter yolu bütün gözlemcilere dağıtır ve bozuk kodlamada çoğu hata fırlatır. Geri tuşu Flutter'ın kendi işlevine geçer. Flutter sürümü yükselince `flutter/navigation` kanalının yöntemlerine yeniden bakılır.
 
 ## Geri
 

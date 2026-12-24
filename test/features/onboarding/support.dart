@@ -11,17 +11,20 @@ import 'package:regula/app/app.dart';
 import 'package:regula/app/router.dart';
 import 'package:regula/data/regula_database.dart';
 import 'package:regula/domain/day.dart';
+import 'package:regula/domain/entitlement.dart';
 import 'package:regula/domain/reminder_schedule.dart';
 import 'package:regula/l10n/generated/app_localizations.dart';
 import 'package:regula/services/notifications/notification_channel.dart';
 import 'package:regula/services/notifications/reminders.dart';
 import 'package:regula/services/onboarding/onboarding_store.dart';
+import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/services/session/session.dart';
 import 'package:regula/services/session/session_controller.dart';
 import 'package:regula/ui/components/regula_button.dart';
 import 'package:regula/ui/components/regula_switch.dart';
 
 import '../../services/session/support.dart';
+import '../patterns/support.dart' show FixedEntitlement;
 
 /// The day of the design.
 final today = Day(2026, 12, 22);
@@ -62,6 +65,9 @@ class WelcomeApp {
         sessionDeviceProvider.overrideWithValue(phone.device),
         notificationChannelProvider.overrideWithValue(phone.notifications),
         localNowProvider.overrideWithValue(now),
+        entitlementProvider.overrideWith(
+          () => FixedEntitlement(Entitlement.free),
+        ),
       ],
     );
     final app = WelcomeApp._(tester, phone, container, clock);

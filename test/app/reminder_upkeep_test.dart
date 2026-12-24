@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/app/language.dart';
 import 'package:regula/app/reminder_upkeep.dart';
+import 'package:regula/services/device_settings.dart';
 import 'package:regula/services/notifications/notification_channel.dart';
 import 'package:regula/services/notifications/reminders.dart';
 
 import '../services/notifications/support.dart';
+import '../support/device_settings.dart';
 
 void main() {
   testWidgets('plans in the app language and at every return', (tester) async {
@@ -23,6 +25,7 @@ void main() {
       overrides: [
         notificationChannelProvider.overrideWithValue(phone),
         localNowProvider.overrideWithValue(() => now),
+        deviceSettingsProvider.overrideWithValue(MemoryDeviceSettings()),
       ],
     );
     addTearDown(container.dispose);

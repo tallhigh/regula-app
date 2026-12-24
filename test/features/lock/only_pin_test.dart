@@ -145,11 +145,11 @@ void main() {
       final notes = seen[digits] = [];
       await app.openSettings();
       await app.settle();
-      notes.add(textsOn(tester));
+      notes.add(settingsTexts(tester));
       await app.press(tr.screenOtherPin);
       await app.settle();
       notes
-        ..add(textsOn(tester))
+        ..add(settingsTexts(tester))
         ..add(find.byType(RegulaSwitch).evaluate().length);
       await app.next(tr.otherPinSet);
       await app.enter('518306');
@@ -160,18 +160,18 @@ void main() {
         'the end',
       );
       notes
-        ..add(textsOn(tester))
+        ..add(settingsTexts(tester))
         ..add(await _state(app));
       expect(notes.last, BiometricState.available, reason: digits);
 
       // The screen again, then the settings.
       await app.next(tr.done);
       await app.settle();
-      notes.add(textsOn(tester));
+      notes.add(settingsTexts(tester));
       await app.press(tr.screenOtherPin);
       await app.settle();
       notes
-        ..add(textsOn(tester))
+        ..add(settingsTexts(tester))
         ..add(find.byType(RegulaSwitch).evaluate().length);
       expect(notes.last, 0);
 
@@ -185,7 +185,7 @@ void main() {
         find.bySemanticsLabel(tr.lockUseBiometrics(tr.biometrics)),
         findsNothing,
       );
-      notes.add(textsOn(tester));
+      notes.add(settingsTexts(tester));
       // Nothing is lost.
       await app.unlock(ownPin);
       await tester.pumpWidget(const SizedBox());
@@ -220,7 +220,7 @@ void main() {
           'the end',
         );
         phone.watched.onStep = null;
-        notes.add(textsOn(tester));
+        notes.add(settingsTexts(tester));
         expect(phone.store.biometricItem, isNull, reason: where);
         expect(
           find.text(tr.biometricsOff(tr.biometrics)),
@@ -239,7 +239,7 @@ void main() {
           find.bySemanticsLabel(tr.lockUseBiometrics(tr.biometrics)),
           findsNothing,
         );
-        notes.add(textsOn(tester));
+        notes.add(settingsTexts(tester));
         await tester.pumpWidget(const SizedBox());
         await app.settle();
       }
@@ -320,7 +320,7 @@ void main() {
       await lifecycle(tester, _return);
       await app.settle();
       expect(find.text(tr.pinChangeBroken), findsOneWidget);
-      seen[digits] = textsOn(tester);
+      seen[digits] = settingsTexts(tester);
       await tester.pumpWidget(const SizedBox());
       await app.settle();
     }
@@ -452,7 +452,7 @@ void main() {
       await lifecycle(tester, _return);
       await app.settle();
       expect(find.text(tr.pinChangeBroken), findsOneWidget, reason: digits);
-      seen[digits] = textsOn(tester);
+      seen[digits] = settingsTexts(tester);
       await app.unlock(digits);
       await tester.pumpWidget(const SizedBox());
       await app.settle();

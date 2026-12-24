@@ -1,34 +1,36 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:regula/app/language_names.dart';
+import 'package:regula/app/week_start.dart';
 import 'package:regula/core/app_locales.dart';
 import 'package:regula/core/regional_format.dart';
+import 'package:regula/services/device_settings.dart';
 
 /// Where the language choice is kept, as a tag such as `tr` or `zh-Hans`. Null
 /// means "follow the system".
-///
-/// This is the single connection point for storage. To persist the choice,
-/// override [languageStoreProvider] with a store that keeps it once for
-/// the whole device. It must not go into a diary: two diaries could then be told
-/// apart by their language. Whether it is kept this way still waits for a decision.
 abstract interface class LanguageStore {
   String? read();
 
+  /// Throws an [Exception] if it could not be stored.
   Future<void> write(String? tag);
 }
 
-/// Forgets the choice when the app closes.
-class InMemoryLanguageStore implements LanguageStore {
-  String? _tag;
+/// Once for the whole device and not in a diary, see [DeviceSetting].
+class _DeviceLanguageStore implements LanguageStore {
+  const _DeviceLanguageStore(this._settings);
+
+  final DeviceSettings _settings;
 
   @override
-  String? read() => _tag;
+  String? read() => _settings.read(DeviceSetting.language);
 
   @override
-  Future<void> write(String? tag) async => _tag = tag;
+  Future<void> write(String? tag) =>
+      _settings.write(DeviceSetting.language, tag);
 }
 
 final languageStoreProvider = Provider<LanguageStore>(
-  (ref) => InMemoryLanguageStore(),
+  (ref) => _DeviceLanguageStore(ref.watch(deviceSettingsProvider)),
 );
 
 /// The chosen language, or null to follow the system.
@@ -40,13 +42,22 @@ class LanguageNotifier extends Notifier<Locale?> {
   @override
   Locale? build() {
     final tag = ref.watch(languageStoreProvider).read();
-    return tag == null ? null : AppLocales.fromTag(tag);
+    // A language that is not offered cannot stay chosen.
+    return tag != null && translatedLanguages.contains(tag)
+        ? AppLocales.fromTag(tag)
+        : null;
   }
 
-  /// [language] is one of [AppLocales.supported], or null for the system.
-  Future<void> select(Locale? language) async {
-    state = language;
-    await ref.read(languageStoreProvider).write(language?.toLanguageTag());
+  /// [language] is one of [translatedLanguages], or null for the system. False
+  /// if the choice could not be stored. The old one then stays.
+  Future<bool> select(Locale? language) async {
+    try {
+      await ref.read(languageStoreProvider).write(language?.toLanguageTag());
+    } on Exception {
+      return false;
+    }
+    if (ref.mounted) state = language;
+    return true;
   }
 }
 
@@ -78,7 +89,7 @@ final appLocaleProvider = Provider<Locale>(
 );
 
 /// Dates, numbers and the first day of the week, in the app language and the
-/// device region.
+/// device region. The user can choose another first day.
 final regionalFormatProvider = Provider<RegionalFormat>(
   (ref) => RegionalFormat(
     language: ref.watch(appLocaleProvider),
@@ -88,5 +99,6 @@ final regionalFormatProvider = Provider<RegionalFormat>(
         .map((locale) => locale.countryCode)
         .nonNulls
         .firstOrNull,
+    firstDayOfWeek: ref.watch(weekStartProvider),
   ),
 );
