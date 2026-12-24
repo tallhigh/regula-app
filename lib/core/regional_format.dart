@@ -9,19 +9,29 @@ import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 /// Days are passed as year, month and day. There is no time zone anywhere, so
 /// a day can never move to its neighbour.
 class RegionalFormat {
-  factory RegionalFormat({required Locale language, String? region}) {
+  /// [firstDayOfWeek] is the choice of the user, null to follow the region.
+  factory RegionalFormat({
+    required Locale language,
+    String? region,
+    int? firstDayOfWeek,
+  }) {
     // Loads the date symbols that ship with Flutter. Runs synchronously and
     // only once.
     unawaited(GlobalMaterialLocalizations.delegate.load(const Locale('en')));
-    return RegionalFormat._(_intlLocale(language, region), region);
+    return RegionalFormat._(
+      _intlLocale(language, region),
+      region,
+      firstDayOfWeek,
+    );
   }
 
-  RegionalFormat._(this.intlLocale, this._region);
+  RegionalFormat._(this.intlLocale, this._region, this._chosenFirstDay);
 
   /// The `intl` locale in use, for example `en_GB`.
   final String intlLocale;
 
   final String? _region;
+  final int? _chosenFirstDay;
 
   /// For example `Mar 9, 2026`.
   String date(int year, int month, int day) =>
@@ -52,8 +62,17 @@ class RegionalFormat {
   String number(num value) =>
       NumberFormat.decimalPattern(intlLocale).format(value);
 
+  /// For example `Monday`. [weekday] goes from [DateTime.monday] to
+  /// [DateTime.sunday].
+  String weekday(int weekday) =>
+      // January 1, 2024 was a Monday.
+      DateFormat('cccc', intlLocale).format(DateTime.utc(2024, 1, weekday));
+
   /// [DateTime.monday] to [DateTime.sunday].
-  int get firstDayOfWeek {
+  int get firstDayOfWeek => _chosenFirstDay ?? regionFirstDayOfWeek;
+
+  /// The same without the choice of the user.
+  int get regionFirstDayOfWeek {
     final region = _region;
     if (region == null) {
       // `intl` counts from Monday = 0.

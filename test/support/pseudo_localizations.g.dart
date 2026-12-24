@@ -1412,4 +1412,171 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get logTimeNone => pseudo(super.logTimeNone);
+
+  @override
+  String get settingsPlanFree => pseudo(super.settingsPlanFree);
+
+  @override
+  String get settingsPlanFreeDetail => pseudo(super.settingsPlanFreeDetail);
+
+  @override
+  String get settingsPlanPlus => pseudo(super.settingsPlanPlus);
+
+  @override
+  String get settingsPlanPlusDetail => pseudo(super.settingsPlanPlusDetail);
+
+  @override
+  String get settingsPlanPro => pseudo(super.settingsPlanPro);
+
+  @override
+  String get settingsPlanProDetail => pseudo(super.settingsPlanProDetail);
+
+  @override
+  String get settingsManagePlan => pseudo(super.settingsManagePlan);
+
+  @override
+  String get settingsManagePlanClosed => pseudo(super.settingsManagePlanClosed);
+
+  @override
+  String get settingsManagePlanFailed => pseudo(super.settingsManagePlanFailed);
+
+  @override
+  String get settingsTracking => pseudo(super.settingsTracking);
+
+  @override
+  String settingsLabelCount(int count) =>
+      pseudo(super.settingsLabelCount(count));
+
+  @override
+  String get settingsTopicsNone => pseudo(super.settingsTopicsNone);
+
+  @override
+  String settingsTopicsJoin(String before, String next) =>
+      pseudo(super.settingsTopicsJoin(before, next));
+
+  @override
+  String get settingsTopicsNote => pseudo(super.settingsTopicsNote);
+
+  @override
+  String get settingsData => pseudo(super.settingsData);
+
+  @override
+  String get settingsPrivacyDetail => pseudo(super.settingsPrivacyDetail);
+
+  @override
+  String get settingsNotifications => pseudo(super.settingsNotifications);
+
+  @override
+  String get settingsReminderDetail => pseudo(super.settingsReminderDetail);
+
+  @override
+  String get settingsReminderTime => pseudo(super.settingsReminderTime);
+
+  @override
+  String get settingsReminderDenied => pseudo(super.settingsReminderDenied);
+
+  @override
+  String get settingsReminderBlocked => pseudo(super.settingsReminderBlocked);
+
+  @override
+  String get settingsReminderFailed => pseudo(super.settingsReminderFailed);
+
+  @override
+  String get settingsDisplay => pseudo(super.settingsDisplay);
+
+  @override
+  String settingsDeviceLanguage(String language) =>
+      pseudo(super.settingsDeviceLanguage(language));
+
+  @override
+  String get appearanceSystem => pseudo(super.appearanceSystem);
+
+  @override
+  String get appearanceLight => pseudo(super.appearanceLight);
+
+  @override
+  String get appearanceDark => pseudo(super.appearanceDark);
+
+  @override
+  String weekStartRegion(String day) =>
+      pseudo(super.weekStartRegion(day));
+
+  @override
+  String get settingsAbout => pseudo(super.settingsAbout);
+
+  @override
+  String get settingsReportDetail => pseudo(super.settingsReportDetail);
+
+  @override
+  String get settingsLicenses => pseudo(super.settingsLicenses);
+
+  @override
+  String get settingsVersion => pseudo(super.settingsVersion);
+
+  @override
+  String get settingsDisclaimer => pseudo(super.settingsDisclaimer);
+
+  @override
+  String get sourcesHeading => pseudo(super.sourcesHeading);
+
+  @override
+  String get disclaimerHeading => pseudo(super.disclaimerHeading);
+
+  @override
+  String get draftTitle => pseudo(super.draftTitle);
+
+  @override
+  String get sourcesDraft => pseudo(super.sourcesDraft);
+
+  @override
+  String get disclaimerDraft => pseudo(super.disclaimerDraft);
+
+  @override
+  String get privacyPolicyDraft => pseudo(super.privacyPolicyDraft);
+
+  @override
+  String get textNotReady => pseudo(super.textNotReady);
+
+  @override
+  String get reportProblemIntro => pseudo(super.reportProblemIntro);
+
+  @override
+  String get reportProblemText => pseudo(super.reportProblemText);
+
+  @override
+  String get reportProblemOpen => pseudo(super.reportProblemOpen);
+
+  @override
+  String get reportProblemClosed => pseudo(super.reportProblemClosed);
+
+  @override
+  String get reportProblemFailed => pseudo(super.reportProblemFailed);
+
+  @override
+  String get reportSubject => pseudo(super.reportSubject);
+
+  @override
+  String reportVersion(String version) =>
+      pseudo(super.reportVersion(version));
+
+  @override
+  String reportBuild(String build) =>
+      pseudo(super.reportBuild(build));
+
+  @override
+  String reportPlatform(String platform) =>
+      pseudo(super.reportPlatform(platform));
+
+  @override
+  String reportModel(String model) =>
+      pseudo(super.reportModel(model));
+
+  @override
+  String get reportModelUnknown => pseudo(super.reportModelUnknown);
+
+  @override
+  String get reportTrace => pseudo(super.reportTrace);
+
+  @override
+  String get reportTraceNone => pseudo(super.reportTraceNone);
 }

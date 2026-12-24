@@ -1,31 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:regula/services/device_settings.dart';
 
 /// Where the appearance choice is kept.
-///
-/// This is the single connection point for storage. To persist the choice,
-/// override [appearanceStoreProvider] with a store that keeps it once for
-/// the whole device. It must not go into a diary: two diaries could then be told
-/// apart by their look. Whether it is kept this way still waits for a decision.
 abstract interface class AppearanceStore {
   ThemeMode read();
 
+  /// Throws an [Exception] if it could not be stored.
   Future<void> write(ThemeMode mode);
 }
 
-/// Forgets the choice when the app closes.
-class InMemoryAppearanceStore implements AppearanceStore {
-  ThemeMode _mode = ThemeMode.system;
+/// Once for the whole device and not in a diary, see [DeviceSetting].
+class _DeviceAppearanceStore implements AppearanceStore {
+  const _DeviceAppearanceStore(this._settings);
+
+  final DeviceSettings _settings;
 
   @override
-  ThemeMode read() => _mode;
+  ThemeMode read() =>
+      ThemeMode.values.asNameMap()[_settings.read(DeviceSetting.appearance)] ??
+      ThemeMode.system;
 
   @override
-  Future<void> write(ThemeMode mode) async => _mode = mode;
+  Future<void> write(ThemeMode mode) => _settings.write(
+    DeviceSetting.appearance,
+    mode == ThemeMode.system ? null : mode.name,
+  );
 }
 
 final appearanceStoreProvider = Provider<AppearanceStore>(
-  (ref) => InMemoryAppearanceStore(),
+  (ref) => _DeviceAppearanceStore(ref.watch(deviceSettingsProvider)),
 );
 
 /// The chosen appearance: system, light or dark.
@@ -37,8 +41,14 @@ class AppearanceNotifier extends Notifier<ThemeMode> {
   @override
   ThemeMode build() => ref.watch(appearanceStoreProvider).read();
 
-  Future<void> select(ThemeMode mode) async {
-    state = mode;
-    await ref.read(appearanceStoreProvider).write(mode);
+  /// False if the choice could not be stored. The old one then stays.
+  Future<bool> select(ThemeMode mode) async {
+    try {
+      await ref.read(appearanceStoreProvider).write(mode);
+    } on Exception {
+      return false;
+    }
+    if (ref.mounted) state = mode;
+    return true;
   }
 }

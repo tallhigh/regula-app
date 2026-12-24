@@ -43,7 +43,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    final container = await pumpApp(tester, InMemoryAppearanceStore());
+    final container = await pumpApp(tester, _FakeStore(ThemeMode.system));
     expect(container.read(appearanceProvider), ThemeMode.system);
     expect(background(tester), RegulaColors.dark.bg);
 
