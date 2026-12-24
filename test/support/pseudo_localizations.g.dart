@@ -1139,4 +1139,127 @@ class PseudoLocalizations extends AppLocalizationsEn {
 
   @override
   String get patternsMood => pseudo(super.patternsMood);
+
+  @override
+  String get labelsSearch => pseudo(super.labelsSearch);
+
+  @override
+  String get labelsAdd => pseudo(super.labelsAdd);
+
+  @override
+  String get labelsArrange => pseudo(super.labelsArrange);
+
+  @override
+  String get labelsArrangeDone => pseudo(super.labelsArrangeDone);
+
+  @override
+  String get labelsNotFound => pseudo(super.labelsNotFound);
+
+  @override
+  String get labelsClearSearch => pseudo(super.labelsClearSearch);
+
+  @override
+  String get labelsKindPresence => pseudo(super.labelsKindPresence);
+
+  @override
+  String get labelsKindSeverity => pseudo(super.labelsKindSeverity);
+
+  @override
+  String get labelsKindSeverityAndDuration => pseudo(super.labelsKindSeverityAndDuration);
+
+  @override
+  String get labelsKindDuration => pseudo(super.labelsKindDuration);
+
+  @override
+  String labelsHidden(String kind) =>
+      pseudo(super.labelsHidden(kind));
+
+  @override
+  String labelsMoveUp(String label, int place, int count) =>
+      pseudo(super.labelsMoveUp(label, place, count));
+
+  @override
+  String labelsMoveDown(String label, int place, int count) =>
+      pseudo(super.labelsMoveDown(label, place, count));
+
+  @override
+  String labelsChange(String label) =>
+      pseudo(super.labelsChange(label));
+
+  @override
+  String labelsPlanRoom(int used, int limit) =>
+      pseudo(super.labelsPlanRoom(used, limit));
+
+  @override
+  String labelsPlanOver(int limit) =>
+      pseudo(super.labelsPlanOver(limit));
+
+  @override
+  String get labelsRemoveLimit => pseudo(super.labelsRemoveLimit);
+
+  @override
+  String get labelsFullTitle => pseudo(super.labelsFullTitle);
+
+  @override
+  String labelsFullBody(int limit) =>
+      pseudo(super.labelsFullBody(limit));
+
+  @override
+  String get labelsNewTitle => pseudo(super.labelsNewTitle);
+
+  @override
+  String get labelsEditTitle => pseudo(super.labelsEditTitle);
+
+  @override
+  String get labelsName => pseudo(super.labelsName);
+
+  @override
+  String get labelsRenameNote => pseudo(super.labelsRenameNote);
+
+  @override
+  String get labelsKind => pseudo(super.labelsKind);
+
+  @override
+  String get labelsKindNote => pseudo(super.labelsKindNote);
+
+  @override
+  String get labelsNameEmpty => pseudo(super.labelsNameEmpty);
+
+  @override
+  String labelsNameTooLong(int max) =>
+      pseudo(super.labelsNameTooLong(max));
+
+  @override
+  String get labelsNameTaken => pseudo(super.labelsNameTaken);
+
+  @override
+  String get labelsDelete => pseudo(super.labelsDelete);
+
+  @override
+  String get labelsDeleteTitle => pseudo(super.labelsDeleteTitle);
+
+  @override
+  String labelsDeleteBody(int days) =>
+      pseudo(super.labelsDeleteBody(days));
+
+  @override
+  String get labelsDeleteHideHint => pseudo(super.labelsDeleteHideHint);
+
+  @override
+  String get labelsDeleteIsHidden => pseudo(super.labelsDeleteIsHidden);
+
+  @override
+  String get labelsHide => pseudo(super.labelsHide);
+
+  @override
+  String get labelsDeleteConfirm => pseudo(super.labelsDeleteConfirm);
+
+  @override
+  String get labelsAdded => pseudo(super.labelsAdded);
+
+  @override
+  String get labelsDeleted => pseudo(super.labelsDeleted);
+
+  @override
+  String get labelsHiddenDone => pseudo(super.labelsHiddenDone);
 }

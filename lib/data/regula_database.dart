@@ -885,8 +885,10 @@ class RegulaDatabase extends _$RegulaDatabase {
 
   Future<void> _syncCatalog(Set<BuiltInLabel> open) async {
     final stored = {for (final label in await readLabels()) ?label.key: label};
+    final positions = await _catalogPositions();
     for (final label in BuiltInLabel.values) {
       final old = stored[label.name];
+      final position = positions[label]!;
       if (old == null) {
         await into(labels).insert(
           LabelsCompanion.insert(
@@ -894,19 +896,78 @@ class RegulaDatabase extends _$RegulaDatabase {
             group: label.group.name,
             kind: label.kind,
             enabled: Value(open.contains(label)),
-            position: label.index,
+            position: position,
           ),
         );
-      } else if (old.position != label.index || old.group != label.group.name) {
+      } else if (old.position != position || old.group != label.group.name) {
         await (update(labels)..where((t) => t.id.equals(old.id))).write(
           LabelsCompanion(
             group: Value(label.group.name),
-            position: Value(label.index),
+            position: Value(position),
           ),
         );
       }
     }
   }
+
+  /// Built-in keys in the order the user gave them, only of arranged groups.
+  static const _orderKey = 'label_order';
+
+  /// The place of each built-in label. The user can change it inside its group.
+  /// A label that is new in this app version comes last in an arranged group.
+  Future<Map<BuiltInLabel, int>> _catalogPositions() async {
+    final arranged = [
+      for (final key in (await readSetting(_orderKey) ?? '').split(','))
+        ?BuiltInLabel.byKey(key),
+    ];
+    final positions = <BuiltInLabel, int>{};
+    for (final group in LabelGroup.values) {
+      final catalog = [
+        for (final label in BuiltInLabel.values)
+          if (label.group == group) label,
+      ];
+      final ordered = {...arranged.where(catalog.contains), ...catalog};
+      for (final (i, label) in ordered.indexed) {
+        positions[label] = catalog[i].index;
+      }
+    }
+    return positions;
+  }
+
+  /// Puts the labels of one group in the order of [ids]. Others of the group
+  /// follow in the order they have. Labels cannot leave their group.
+  Future<void> arrangeLabels(List<int> ids) => _run(() async {
+    final stored = {for (final label in await readLabels()) label.id: label};
+    final chosen = [for (final id in ids) ?stored[id]];
+    if (chosen.length != ids.length ||
+        ids.toSet().length != ids.length ||
+        {for (final label in chosen) label.group}.length != 1) {
+      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+    }
+    final group = chosen.first.group;
+    final ordered = {
+      ...chosen,
+      ...stored.values.where((label) => label.group == group),
+    };
+    if (group == LabelGroup.custom.name) {
+      for (final (i, label) in ordered.indexed) {
+        await (update(labels)..where((t) => t.id.equals(label.id))).write(
+          LabelsCompanion(position: Value(i)),
+        );
+      }
+      return;
+    }
+    final keys = [for (final label in ordered) ?label.key];
+    final before = (await readSetting(_orderKey) ?? '').split(',');
+    await writeSetting(
+      _orderKey,
+      [
+        ...before.where((key) => key.isNotEmpty && !keys.contains(key)),
+        ...keys,
+      ].join(','),
+    );
+    await _syncCatalog(const {});
+  });
 
   /// All labels in screen order, closed ones too. Custom labels come last.
   Future<List<Label>> readLabels() => _run(
@@ -975,21 +1036,32 @@ class RegulaDatabase extends _$RegulaDatabase {
     return CustomLabelSaved(await _label(id));
   });
 
-  /// Deletes a custom label that is not recorded on any day. One with records
-  /// can only be closed. This never depends on the plan.
-  Future<LabelDeletion> deleteCustomLabel(int id) => _run(() async {
-    if ((await _label(id)).customName == null) {
-      throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
-    }
-    final record =
-        await (select(dayLabels)
-              ..where((t) => t.labelId.equals(id))
-              ..limit(1))
-            .getSingleOrNull();
-    if (record != null) return const LabelHasRecords();
-    await (delete(labels)..where((t) => t.id.equals(id))).go();
-    return const LabelDeleted();
+  /// On how many days a label is recorded.
+  Future<int> countLabelDays(int id) => _run(() async {
+    final count = countAll();
+    final row =
+        await (selectOnly(dayLabels)
+              ..addColumns([count])
+              ..where(dayLabels.labelId.equals(id)))
+            .getSingle();
+    return row.read(count)!;
   });
+
+  /// Deletes a custom label with its records. This never depends on the plan.
+  ///
+  /// [recordedDays] is the number of days the user agreed to lose, see
+  /// [countLabelDays]. If there are more, nothing is written.
+  Future<LabelDeletion> deleteCustomLabel(int id, {int recordedDays = 0}) =>
+      _run(() async {
+        if ((await _label(id)).customName == null) {
+          throw const DatabaseFailure(DatabaseFailureKind.invalidInput);
+        }
+        final records = await countLabelDays(id);
+        if (records > recordedDays) return const LabelHasRecords();
+        await (delete(dayLabels)..where((t) => t.labelId.equals(id))).go();
+        await (delete(labels)..where((t) => t.id.equals(id))).go();
+        return const LabelDeleted();
+      });
 
   Future<List<Label>> _customLabels() async => [
     for (final label in await readLabels())

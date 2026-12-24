@@ -432,8 +432,8 @@ void main() {
         expect(find.byType(RegulaTabBar), findsNothing);
         await app.push(cover);
         expect(find.byType(RegulaTabBar), findsNothing);
-        // Its own back or close button.
-        await tester.tap(find.byType(RegulaIconButton));
+        // Its own back or close button. Others can follow it.
+        await tester.tap(find.byType(RegulaIconButton).first);
         await tester.pumpAndSettle();
         expect(find.byType(PrivacyScreen), findsOneWidget);
         await tester.tap(find.byType(RegulaIconButton));

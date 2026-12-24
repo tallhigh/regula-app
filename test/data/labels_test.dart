@@ -260,6 +260,30 @@ void main() {
       expect(await database.deleteCustomLabel(label.id), isA<LabelDeleted>());
     });
 
+    test('with the agreed number of days takes its records along', () async {
+      await database.setUpLabels({});
+      final label = await custom('a');
+      final other = await custom('b');
+      for (final id in [label.id, other.id]) {
+        await database.saveDayLabel(DayLabel(day: today, labelId: id));
+      }
+      await database.saveDayLabel(
+        DayLabel(day: today.addDays(-1), labelId: label.id),
+      );
+      expect(await database.countLabelDays(label.id), 2);
+      expect(
+        await database.deleteCustomLabel(label.id, recordedDays: 1),
+        isA<LabelHasRecords>(),
+      );
+      expect(await database.countLabelDays(label.id), 2);
+      expect(
+        await database.deleteCustomLabel(label.id, recordedDays: 2),
+        isA<LabelDeleted>(),
+      );
+      expect(await database.countLabelDays(label.id), 0);
+      expect(await database.countLabelDays(other.id), 1);
+    });
+
     test('refuses a built-in and a missing label', () async {
       await database.setUpLabels({});
       final before = await snapshot();
@@ -304,6 +328,85 @@ void main() {
         expect(await onDisk.readDayLabels(today), hasLength(deleted ? 0 : 1));
         expect(deleted, deleteFirst);
       }
+    });
+  });
+
+  group('arranging', () {
+    Future<List<String?>> keysOf(LabelGroup group) async => [
+      for (final label in await database.readLabels())
+        if (label.group == group.name) label.key ?? label.customName,
+    ];
+
+    test('stays after an update of the catalog, other groups too', () async {
+      await database.setUpLabels({});
+      final before = await database.readLabels();
+      final skin = [
+        for (final label in before)
+          if (label.group == LabelGroup.skin.name) label.id,
+      ];
+      await database.arrangeLabels([...skin.reversed]);
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      final legs = await builtIn(BuiltInLabel.legPain);
+      // Those that are not named follow.
+      await database.arrangeLabels([legs.id, cramps.id]);
+      for (var i = 0; i < 2; i++) {
+        expect(await keysOf(LabelGroup.skin), [
+          'itching',
+          'drySkin',
+          'oilySkin',
+        ]);
+        expect(await keysOf(LabelGroup.pain), [
+          ...['legPain', 'cramps', 'lowerBackPain', 'headache'],
+        ]);
+        final now = await database.readLabels();
+        expect(now.map((l) => l.group), before.map((l) => l.group));
+        expect(now.map((l) => l.position), before.map((l) => l.position));
+        await database.updateLabelCatalog();
+      }
+    });
+
+    test('a label new in this version comes last in its group', () async {
+      await database.setUpLabels({});
+      final skin = [
+        for (final label in await database.readLabels())
+          if (label.group == LabelGroup.skin.name) label.id,
+      ];
+      await database.arrangeLabels([...skin.reversed]);
+      await database.writeSetting('label_order', 'itching,oilySkin');
+      await database.customStatement(
+        "DELETE FROM labels WHERE \"key\" = 'drySkin'",
+      );
+      await database.updateLabelCatalog();
+      expect(await keysOf(LabelGroup.skin), ['itching', 'oilySkin', 'drySkin']);
+    });
+
+    test('own labels, and a new one comes last', () async {
+      await database.setUpLabels({});
+      final [a, b, c] = [
+        for (final name in ['a', 'b', 'c']) await custom(name),
+      ];
+      await database.arrangeLabels([c.id, a.id, b.id]);
+      await custom('d');
+      expect(await keysOf(LabelGroup.custom), ['c', 'a', 'b', 'd']);
+    });
+
+    test('refuses two groups, a missing and a repeated label', () async {
+      await database.setUpLabels({});
+      final cramps = await builtIn(BuiltInLabel.cramps);
+      final stress = await builtIn(BuiltInLabel.stress);
+      final before = await snapshot();
+      for (final ids in [
+        [cramps.id, stress.id],
+        [cramps.id, 9999],
+        [cramps.id, cramps.id],
+        <int>[],
+      ]) {
+        await expectLater(
+          database.arrangeLabels(ids),
+          throwsFailure(DatabaseFailureKind.invalidInput),
+        );
+      }
+      expect(await snapshot(), before);
     });
   });
 

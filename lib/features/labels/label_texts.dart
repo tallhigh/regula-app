@@ -38,6 +38,13 @@ String labelGroupText(AppLocalizations l10n, LabelGroup group) =>
       LabelGroup.custom => l10n.labelGroupCustom,
     };
 
+String labelKindText(AppLocalizations l10n, LabelKind kind) => switch (kind) {
+  LabelKind.presence => l10n.labelsKindPresence,
+  LabelKind.severity => l10n.labelsKindSeverity,
+  LabelKind.severityAndDuration => l10n.labelsKindSeverityAndDuration,
+  LabelKind.duration => l10n.labelsKindDuration,
+};
+
 String builtInLabelText(AppLocalizations l10n, BuiltInLabel label) =>
     switch (label) {
       BuiltInLabel.cramps => l10n.labelCramps,

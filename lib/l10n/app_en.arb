@@ -1862,5 +1862,217 @@
   "patternsMood": "mood",
   "@patternsMood": {
     "description": "In patternsFound."
+  },
+  "labelsSearch": "Search labels",
+  "@labelsSearch": {
+    "description": "Name of the search field, shown inside while it is empty."
+  },
+  "labelsAdd": "Add label",
+  "@labelsAdd": {
+    "description": "Screen reader name of the plus button."
+  },
+  "labelsArrange": "Edit",
+  "@labelsArrange": {
+    "description": "Link beside the first group. Rows then have buttons to move, rename and delete instead of a switch."
+  },
+  "labelsArrangeDone": "Done",
+  "@labelsArrangeDone": {
+    "description": "Takes the place of labelsArrange and brings the switches back."
+  },
+  "labelsNotFound": "No label has this in its name.",
+  "@labelsNotFound": {
+    "description": "Shown when a search finds nothing."
+  },
+  "labelsClearSearch": "Clear search",
+  "@labelsClearSearch": {
+    "description": "Button below labelsNotFound."
+  },
+  "labelsKindPresence": "Yes or no",
+  "@labelsKindPresence": {
+    "description": "How a label is recorded: only whether it was there."
+  },
+  "labelsKindSeverity": "Severity",
+  "@labelsKindSeverity": {
+    "description": "How a label is recorded: light, medium or strong."
+  },
+  "labelsKindSeverityAndDuration": "Severity and duration",
+  "@labelsKindSeverityAndDuration": {
+    "description": "How a label is recorded."
+  },
+  "labelsKindDuration": "Duration",
+  "@labelsKindDuration": {
+    "description": "How a label is recorded."
+  },
+  "labelsHidden": "{kind}. Hidden",
+  "@labelsHidden": {
+    "description": "Below a label that is switched off, where no switch is shown. kind is one of the labelsKind texts.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "labelsMoveUp": "Move {label} up. Place {place} of {count}",
+  "@labelsMoveUp": {
+    "description": "Screen reader name of a button with an arrow.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "place": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsMoveDown": "Move {label} down. Place {place} of {count}",
+  "@labelsMoveDown": {
+    "description": "Screen reader name of a button with an arrow.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "place": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsChange": "Rename or delete {label}",
+  "@labelsChange": {
+    "description": "Screen reader name of a button with a pencil.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "labelsPlanRoom": "{used} of {limit} custom labels used on the free plan.",
+  "@labelsPlanRoom": {
+    "description": "Below the list, only without a paid plan. used is at most limit.",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsPlanOver": "The free plan adds up to {limit} custom labels. All your labels keep working.",
+  "@labelsPlanOver": {
+    "description": "Takes the place of labelsPlanRoom when a paid plan ended and there are more labels than the limit.",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsRemoveLimit": "Remove limit",
+  "@labelsRemoveLimit": {
+    "description": "Opens the screen about the paid plans."
+  },
+  "labelsFullTitle": "No room for a new label",
+  "@labelsFullTitle": {
+    "description": "Heading of a question after labelsAdd, when the free plan is full."
+  },
+  "labelsFullBody": "The free plan adds up to {limit} custom labels. You can delete labels to make room. All your labels keep working.",
+  "@labelsFullBody": {
+    "description": "Below labelsFullTitle.",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsNewTitle": "New label",
+  "@labelsNewTitle": {
+    "description": "Heading of the form for a custom label."
+  },
+  "labelsEditTitle": "Edit label",
+  "@labelsEditTitle": {
+    "description": "Heading of the form for a custom label that exists."
+  },
+  "labelsName": "Name",
+  "@labelsName": {
+    "description": "Name of a text field."
+  },
+  "labelsRenameNote": "The new name also shows on past days.",
+  "@labelsRenameNote": {
+    "description": "Below the text field when a label is renamed."
+  },
+  "labelsKind": "How to record it",
+  "@labelsKind": {
+    "description": "Heading of a choice between the labelsKind texts."
+  },
+  "labelsKindNote": "You cannot change this later.",
+  "@labelsKindNote": {
+    "description": "Below the choice of labelsKind."
+  },
+  "labelsNameEmpty": "Enter a name.",
+  "@labelsNameEmpty": {
+    "description": "Error below the text field."
+  },
+  "labelsNameTooLong": "A name can have up to {max} characters.",
+  "@labelsNameTooLong": {
+    "description": "Error below the text field.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsNameTaken": "There is already a label with this name.",
+  "@labelsNameTaken": {
+    "description": "Error below the text field. The label can be one of the user or a built-in one, also in another language."
+  },
+  "labelsDelete": "Delete label",
+  "@labelsDelete": {
+    "description": "Button that asks before it deletes a custom label."
+  },
+  "labelsDeleteTitle": "Delete this label?",
+  "@labelsDeleteTitle": {
+    "description": "Heading of a question."
+  },
+  "labelsDeleteBody": "{days, plural, =0{It is not recorded on any day.} one{Its record on {days} day is deleted too.} other{Its records on {days} days are deleted too.}} This cannot be undone.",
+  "@labelsDeleteBody": {
+    "description": "Below labelsDeleteTitle.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsDeleteHideHint": "If you hide it, its records stay and you can show it again.",
+  "@labelsDeleteHideHint": {
+    "description": "After labelsDeleteBody, only if the label is switched on."
+  },
+  "labelsDeleteIsHidden": "This label is already hidden. Its records stay if you do not delete it.",
+  "@labelsDeleteIsHidden": {
+    "description": "After labelsDeleteBody, only if the label is switched off."
+  },
+  "labelsHide": "Hide",
+  "@labelsHide": {
+    "description": "Answer to labelsDeleteTitle that keeps the records."
+  },
+  "labelsDeleteConfirm": "Delete",
+  "@labelsDeleteConfirm": {
+    "description": "Answer to labelsDeleteTitle."
+  },
+  "labelsAdded": "Label added.",
+  "@labelsAdded": {
+    "description": "Short message."
+  },
+  "labelsDeleted": "Label deleted.",
+  "@labelsDeleted": {
+    "description": "Short message."
+  },
+  "labelsHiddenDone": "Label hidden. Its records stay.",
+  "@labelsHiddenDone": {
+    "description": "Short message."
   }
 }
