@@ -34,7 +34,7 @@ Kilitliyken günlük ekranları yol tablosunda yoktur.
 
 ## Hangi günlüğün açık olduğu
 
-Oturum bunu söylemez. Ekranlar `lib/services/session` içinden yalnızca `session.dart` dosyasını içe aktarır. Kasa, dosyalar ve denetleyici `session_controller.dart` içinde kalır. Gizlilik ve ayar ekranları `privacyControlsProvider` kullanır, örneğin `hasOtherPin()` ikinci günlükte `false` döner ve satır `Kapalı` yazar. `hasPin()` iki günlükte de `true` döner, çünkü ikinci günlük yalnızca PIN ile açılır.
+Oturum bunu söylemez. Ekranlar `lib/services/session` içinden yalnızca `session.dart` dosyasını içe aktarır. Kasa, dosyalar ve denetleyici `session_controller.dart` içinde kalır. Gizlilik ve ayar ekranları `privacyControlsProvider` kullanır, örneğin `hasOtherPin()` ikinci günlükte `false` döner. Ayarlar bunu sormaz ve satırda durum yazmaz (`docs/settings.md`). `hasPin()` iki günlükte de `true` döner, çünkü ikinci günlük yalnızca PIN ile açılır.
 
 `role_access_test.dart` izin listesidir: `lib` altında her dosyanın içe aktarabileceği oturum dosyaları, `session.dart`'ın sunduğu bütün adlar ve her açık türün üyeleri sabittir. Oturum dosyalarını başka bir dosya dışa aktaramaz, oturum klasöründe `mixin`, `with` ve `extension` kullanılmaz, ekran klasörlerinde `dynamic` yazılmaz. Yeni bir ad ya da üye testi düşürür. Test kazara eklemeyi yakalar, bilerek dolanmayı inceleme yakalar. Bilinen yollar testin başındadır. Listeye eklemeden önce iki günlükte aynı tür yanıtı verdiğine bakılır.
 

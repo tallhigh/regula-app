@@ -22,9 +22,10 @@
 | --- | --- | --- |
 | `diary/*.db`, `diary/*.key` | `NSFileProtectionComplete`, yedekten hariç | `filesDir`, yedek kapalı |
 | `settings/lock_timeout`, `settings/diaries_made`, `settings/reminder` | Aynı | Aynı |
+| `settings/language`, `settings/appearance`, `settings/week_start` | Aynı | Aynı |
 | `reminders` | Yok, planı sistem tutar | `noBackupFilesDir`, sistem yedeklemez |
 
-- Kilit süresi ve hatırlatma saati sağlık verisi değildir, şifresiz durur. Hatırlatma planının ne söylediği: `docs/notifications.md`.
+- Kilit süresi, hatırlatma saati, dil, görünüm ve haftanın ilk günü sağlık verisi değildir, şifresiz durur. Hatırlatma planının ne söylediği: `docs/notifications.md`.
 - Bildirim alıcısı (`ReminderReceiver`) Flutter'ı başlatmaz, Keystore'a ve veritabanına erişmez, dışa açık değildir.
 - Android penceresi `FLAG_SECURE` taşır, iOS'ta örtü penceresi vardır. Ayrıntı: `docs/session.md`.
 - Günlük anahtarı kilitlenince sıfırlanır. Veritabanı açılırken oluşan onaltılık metin sıfırlanamaz, isolate ile birlikte gider. İkisi de `docs/session.md` içindedir.
