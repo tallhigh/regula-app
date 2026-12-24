@@ -443,8 +443,6 @@ void main() {
       final single = own;
       await vault.enableBiometrics(single, promptText);
       final singleEnable = await vault.enableBiometrics(single, promptText);
-      await vault.disableBiometrics(single);
-      final singleDisabled = store.biometricItem == null;
       final singleTaken = await vault.setPin(
         single,
         pin('1212'),
@@ -489,11 +487,31 @@ void main() {
         (singleEnable, await vault.enableBiometrics(other, promptText)),
         (BiometricOutcome.done, BiometricOutcome.unavailable),
       );
-      // 4. Biyometri kapatma sessizce bir şey yapmaz.
+    });
+
+    test('kapalı oturum biyometriyi kapatamaz', () async {
+      await start(withOther: true);
       await vault.enableBiometrics(own, promptText);
-      await vault.disableBiometrics(other);
-      expect((singleDisabled, store.biometricItem == null), (true, false));
-      expect(await vault.biometricState(), BiometricState.enabled);
+      for (final session in [own, other]) {
+        session.close();
+        await expectLater(vault.disableBiometrics(session), throwsStateError);
+        expect(store.biometricItem, isNotNull);
+      }
+    });
+
+    test('biyometri iki günlükten de kapanır', () async {
+      await start(withOther: true);
+      for (final session in [own, other]) {
+        expect(
+          await vault.enableBiometrics(own, promptText),
+          BiometricOutcome.done,
+        );
+        await vault.disableBiometrics(session);
+        expect(store.biometricItem, isNull);
+        expect(await vault.biometricState(), BiometricState.available);
+      }
+      // Asıl günlük kaybolmaz, PIN'iyle açılır.
+      expect(await vault.unlockWithPin(pin('0042')), isA<Unlocked>());
     });
   });
 

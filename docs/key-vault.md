@@ -94,18 +94,18 @@ Oturum `appDataExists` değerini iki durumda `true` verir: `diary` klasöründe 
 
 ## Kalan sınırlar: ikinci günlük
 
-İkinci günlükte uygulama kodu ile tek günlüklü kullanıcı arasında şu farklar kalır. `bilinen farklar: karar bekleyen davranışlar` testi ilk dördünü listeler.
+İkinci günlükte uygulama kodu ile tek günlüklü kullanıcı arasında şu farklar kalır. `bilinen farklar: karar bekleyen davranışlar` testi ilk üçünü listeler.
 
 1. `setPin` ve `setOtherPin`: asıl günlüğün PIN'i kabul edilmez. `setOtherPin` ilk kurmada şimdiki PIN'i istemeden de reddeder. Sonuç `ChangeNotAccepted` olur ve sayılır. Kabul edilseydi aynı PIN iki yuvayı açardı. Yanıt, öteki PIN'i doğru tahmin edene ipucu verir. Tahmin sayısını bekleme sınırlar.
 2. `removePin`: `ChangeNotAccepted` döner. Kaldırılsaydı uygulama hep ikinci günlüğü açar, asıl günlüğe ulaşılamazdı.
 3. `enableBiometrics`: `unavailable` döner. Biyometri asıl günlüğü açmalıdır, tek biyometri kaydı vardır.
-4. `disableBiometrics`: sessizce bir şey yapmaz. Kapatsaydı asıl günlüğün ayarını değiştirirdi. `biometricState` iki günlükte de cihazın gerçek durumunu verir.
+4. `disableBiometrics`: karar verildi, fark kalmadı. Her oturumda cihazın biyometri kaydını siler. Önceden ikinci günlükte sessizce bir şey yapmıyordu: kapatılan ayar açık görünüyor ve arka plandan dönüşte yüz asıl günlüğü açıyordu. Bedeli asıl günlükte biyometrinin de kapanmasıdır. Veri kaybolmaz, asıl günlük PIN'iyle açılır. `biyometri iki günlükten de kapanır` testi sabitler.
 5. İkinci günlükten kurulan "ikinci PIN" kilit ekranında hiçbir günlüğü açmaz. Tasarımda iki yuva vardır, üçüncü günlük yoktur. PIN'i kurup kilit ekranında deneyen biri bunu fark eder.
 6. İkinci günlüğün PIN'ini bilen biri kilit ekranında onunla sayacı sıfırlar ve asıl PIN'i denemeyi sürdürebilir. Yuva başına sayaç ikinci günlüğü belli ederdi.
 
 Karar için seçenekler:
 
 - `removePin`: ikinci günlükte ekranı normal gösterip genel bir hata vermek, ya da PIN kaldırmayı iki günlükte de yalnızca "günlüğü sil ve baştan başla" yoluna bağlamak.
-- Biyometri: iki günlükte de aynı genel "şu an kullanılamıyor" metnini kullanmak, ya da ikinci günlükte açılmış gibi gösterip hiçbir şey yazmamak. İkincisi kilit ekranında fark edilir.
+- Biyometriyi açma: iki günlükte de aynı genel "şu an kullanılamıyor" metnini kullanmak, ya da ikinci günlükte açılmış gibi gösterip hiçbir şey yazmamak. İkincisi kilit ekranında fark edilir.
 - Üçüncü yuva: ikinci günlükten kurulan PIN boş bir günlük açar. 5. madde kapanır, kayıt boyu, dosya sayısı ve her denemenin süresi artar.
 - Sayaç: doğru PIN'den sonra da yakın geçmişteki yanlış denemeleri saymak. 6. maddeyi zorlaştırır, sık yanılan kullanıcıyı da bekletir.

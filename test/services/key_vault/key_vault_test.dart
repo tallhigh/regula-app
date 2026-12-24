@@ -275,7 +275,7 @@ void main() {
     });
 
     test(
-      'ikinci günlük asıl günlüğün yuvasına ve biyometriye dokunamaz',
+      'ikinci günlük asıl günlüğün yuvasına dokunamaz, biyometriyi kapatır',
       () async {
         final session = await withPins('1234', '9999');
         await vault.enableBiometrics(session, promptText);
@@ -290,7 +290,7 @@ void main() {
           BiometricOutcome.unavailable,
         );
         await vault.disableBiometrics(other);
-        expect(store.biometricItem, isNotNull);
+        expect(store.biometricItem, isNull);
         expect(store.items[StoreItem.vault], before);
       },
     );
