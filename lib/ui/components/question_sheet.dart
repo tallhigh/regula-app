@@ -35,11 +35,12 @@ Future<T?> showRegulaSheet<T>(
   builder: (context) => SafeArea(
     top: false,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         RegulaSpace.screen,
         RegulaSpace.x24,
         RegulaSpace.screen,
-        RegulaSpace.x12,
+        // A text field in the sheet stays above the keyboard.
+        RegulaSpace.x12 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,12 +64,14 @@ Future<T?> showRegulaSheet<T>(
 );
 
 /// A question with one button for each answer. Null if the user leaves without
-/// one. [cancel] names the button for that.
+/// one. [cancel] names the button for that. [delete] is the answer that deletes
+/// data, in red below the others.
 Future<T?> askQuestion<T>(
   BuildContext context, {
   required String title,
   required String body,
   required List<(String, T)> answers,
+  (String, T)? delete,
   String? cancel,
 }) => showRegulaSheet<T>(
   context,
@@ -87,6 +90,11 @@ Future<T?> askQuestion<T>(
       ),
       for (final (label, value) in answers)
         RegulaButton.secondary(
+          label: label,
+          onPressed: () => closeSheet(context, value),
+        ),
+      if (delete case (final label, final value)?)
+        RegulaButton.delete(
           label: label,
           onPressed: () => closeSheet(context, value),
         ),

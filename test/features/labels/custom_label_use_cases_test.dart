@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regula/data/regula_database.dart';
@@ -44,6 +45,27 @@ void main() {
     await database.setLabelEnabled((await custom()).first.id, enabled: false);
     expect(await add('d'), isA<CustomLabelLimitReached>());
     expect(await custom(), hasLength(3));
+  });
+
+  test('every diary has its own room', () async {
+    for (final name in ['a', 'b', 'c']) {
+      await add(name);
+    }
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final other = RegulaDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(other.close);
+    for (final name in ['a', 'b', 'c']) {
+      expect(
+        await addCustomLabel(
+          other,
+          name: name,
+          kind: LabelKind.presence,
+          entitlement: Entitlement.free,
+        ),
+        isA<CustomLabelSaved>(),
+      );
+    }
+    expect(await add('d'), isA<CustomLabelLimitReached>());
   });
 
   test('deleting an unused label makes room for a new one', () async {

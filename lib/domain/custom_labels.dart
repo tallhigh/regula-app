@@ -54,6 +54,19 @@ bool isSameLabelName(String a, String b) {
       _turkishLower(x) == _turkishLower(y);
 }
 
+/// Whether [name] has [query] in it, compared as in [isSameLabelName]. An empty
+/// query is in every name.
+///
+/// With [turkishOnly], for an app in a language with both kinds of `I`, `I` is
+/// only `ı` and `İ` is only `i`. Otherwise the language of the name is not
+/// known, and both rules count.
+bool labelNameContains(String name, String query, {required bool turkishOnly}) {
+  final x = name.replaceAll(_unseen, '');
+  final y = cleanLabelName(query).replaceAll(_unseen, '');
+  return _turkishLower(x).contains(_turkishLower(y)) ||
+      !turkishOnly && x.toLowerCase().contains(y.toLowerCase());
+}
+
 final _unseen = RegExp(r'[\u200D\uFE0E\uFE0F]');
 
 String _turkishLower(String name) =>
@@ -96,8 +109,8 @@ class LabelDeleted extends LabelDeletion {
   const LabelDeleted();
 }
 
-/// The label is recorded on at least one day, so it can only be closed.
-/// Nothing was written.
+/// The label is recorded on more days than the user agreed to lose. Nothing was
+/// written.
 class LabelHasRecords extends LabelDeletion {
   const LabelHasRecords();
 }

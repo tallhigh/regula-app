@@ -443,7 +443,8 @@ void main() {
                       widget is RegulaIconButton &&
                       widget.glyph == RegulaGlyph.close,
                 )
-              : find.byType(RegulaIconButton),
+              // Others can follow it.
+              : find.byType(RegulaIconButton).first,
         );
         await tester.pumpAndSettle();
         expect(find.byType(PrivacyScreen), findsOneWidget);

@@ -95,7 +95,7 @@ Kapalı etiket hiç çıkmaz. Gelecek tarihli kayıt sayılmaz. Üçten az açı
 - Sınır, ad denetimi ve yazma tek işlemdedir. Aynı anda gelen çağrılar sınırı aşamaz, aynı adı iki kez yazamaz. Veritabanı yetkiyi bilmez, sınırı sayı olarak alır. Önce sınıra, sonra ada bakılır.
 - Sınıra yalnızca `addCustomLabel` bakar. Kapalı özel etiket de sayılır. Yetki düşünce var olanların hepsi çalışmaya devam eder.
 - Yeni ad geçmiş günlerde de görünür.
-- Sıra değiştirme tasarımda yoktur, yazılmadı.
+- Sınır günlük başına sayılır. Ekran yalnızca açık günlüğün etiketlerini okur, öteki günlüğün sayısı ya da sınır durumu hiçbir yerde görünmez.
 
 Bilinen sınırlar, ikisi de testle sabittir:
 
@@ -104,13 +104,38 @@ Bilinen sınırlar, ikisi de testle sabittir:
 
 ### Silme
 
-`deleteCustomLabel` yalnızca hiçbir güne yazılmamış özel etiketi siler. Böylece ücretsiz planda sınırda yer açılır. Yetkiye bakmaz, silme her zaman serbesttir.
+`deleteCustomLabel` özel etiketi kayıtlarıyla birlikte, tek işlemde siler. Yetkiye bakmaz, silme her zaman serbesttir. Ücretsiz planda sınırda yer açılır.
 
-- Kaydı olan özel etiket silinmez, `LabelHasRecords` döner. Kaç kayıt olduğu söylenmez. Etiket yalnızca kapatılabilir.
-- Son kaydı da kaldırılan etiket yeniden silinebilir.
+- `recordedDays`, kullanıcının silinmesini kabul ettiği gün sayısıdır (`countLabelDays`). Etiket daha çok günde kayıtlıysa hiçbir şey yazılmaz, `LabelHasRecords` döner ve ekran yeni sayıyla bir kez daha sorar. Verilmezse 0 sayılır, yani kaydı olan etiket silinmez.
+- Geri alma yoktur, soru bunu söyler.
 - Hazır etiket silinmez. Hazır ya da var olmayan etiket için çağrı `invalidInput` hatasıdır.
-- Denetim ve silme aynı işlemdedir. Aynı anda kayıt yazılırsa ikisinden yalnızca biri olur.
+- Aynı anda kayıt yazılırsa ikisinden yalnızca biri olur.
 
-> Kaydı olan özel etiketin silinmesi ayrı bir karardır, tasarımda yoktur.
+## Sıra
+
+`arrangeLabels(ids)` bir grubun etiketlerini verilen sıraya dizer. Etiket grubundan çıkamaz, gruplar yer değiştirmez.
+
+- Özel etiketlerin sırası yalnızca `position` sütunundadır.
+- Hazır etiketlerin sırası ayrıca `label_order` ayarında anahtar olarak durur, çünkü katalog her açılışta yeniden yazılır. Sırası değiştirilmiş gruba yeni sürümle gelen etiket grubun sonuna eklenir.
+- Hızlı etiketlerdeki eşitlik ve Örüntüler listesi bu sırayı kullanır. Kullanım sayısı önce gelir.
+
+## Etiketler ekranı
+
+Kod: `lib/features/labels`. Tasarım: `Labels`, `Dark-Labels`. Yol: `/labels`.
+
+| Dosya | İçerik |
+| --- | --- |
+| `labels_screen.dart` | Okuma, yazma, sorular |
+| `labels_view.dart` | Görünüm ve arama. Bir şey saklamaz ve yazmaz. |
+| `label_form.dart` | Ekleme ve yeniden adlandırma penceresi |
+| `add_custom_label.dart` | Yeni etiket ve sınır satırı. Yetkiyi bilen tek etiket dosyası. |
+
+- **Anahtar:** hemen görünür, yazmalar sırayla yapılır. Yazılamazsa saklanan hal geri gelir ve `Kaydedilemedi` yazar. Kapatmak kayıt silmez.
+- **Arama:** ekrandaki adın herhangi bir yerinde arar. Türkçe ve Azerbaycan dilinde `I` yalnızca `ı`, `İ` yalnızca `i` ile eşleşir. Öbür dillerde adın dili bilinmediği için iki kural birden geçerlidir. Ad çakışması denetimi her dilde iki kurala da bakar.
+- **Düzenle:** ilk grubun yanındaki bağlantı anahtarların yerine yukarı, aşağı ve özel etiketlerde kalem düğmesi koyar. Tasarımda sıralama, yeniden adlandırma ve silme yolu yoktur. Arama sürerken taşıma düğmeleri görünmez.
+- **Yeni etiket:** ad ve kayıt türü. Tür sonra değişmez, çünkü eski kayıtlar ona bağlıdır.
+- **Silme sorusu:** kaç gündeki kaydın silineceğini söyler, önce `Gizle` önerir. `Gizle` etiketi kapatır. Zaten kapalı etikette `Gizle` çıkmaz.
+- **Sınır:** ücretsiz planda satır altta durur. `+` düğmesi yer yoksa ekleme penceresi yerine `Sınırı kaldır` sorusunu açar. Abonelik bittiyse satır, var olan etiketlerin çalıştığını söyler.
+- **Uzun ad:** satır kaydırılır, kesilmez. Ekrandan en çok 30 karakter girilir. Testler 40 karakterlik adı doğrudan günlüğe yazarak dener.
 
 Etiket adı sağlık verisidir. Loga, hata metnine ve `toString` çıktısına girmez.

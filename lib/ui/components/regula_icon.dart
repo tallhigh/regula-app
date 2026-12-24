@@ -26,7 +26,9 @@ enum RegulaGlyph {
   today,
   patterns,
   guides,
-  settings;
+  settings,
+  up,
+  down;
 
   const RegulaGlyph({this.mirrored = false});
 
@@ -217,6 +219,10 @@ class _GlyphPainter extends CustomPainter {
         path
           ..addOval(const Rect.fromLTRB(13, 5, 17, 9))
           ..addOval(const Rect.fromLTRB(7, 15, 11, 19));
+      case RegulaGlyph.up:
+        line([(5, 15), (12, 8), (19, 15)]);
+      case RegulaGlyph.down:
+        line([(5, 9), (12, 16), (19, 9)]);
     }
     canvas.drawPath(
       path,
