@@ -128,6 +128,31 @@ void main() {
     expect(find.text(tr.periodAdded('8 Aralık')), findsOneWidget);
   });
 
+  testWidgets('"none" on every day does not delete a period', (tester) async {
+    final app = await pumpCalendar(tester, prepare: addExample);
+    // From the calendar, which offers the way back.
+    await showDay(tester, Day(2026, 11, 25));
+    await tester.longPress(dayCell(Day(2026, 11, 25)));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      expect(canPress(tester, tr.save), isTrue);
+      await tapRow(tester, i);
+      await tapLevel(tester, tr.flowNone);
+    }
+    expect(canPress(tester, tr.save), isFalse);
+    expect(
+      find.text(
+        'Bütün günler Yok. Regli silmek için "Bu regli sil" düğmesini kullan.',
+      ),
+      findsOneWidget,
+    );
+    expect(await app.diary.readPeriods(), hasLength(7));
+    // The way that can be undone is open.
+    await app.press(tr.periodDelete);
+    expect(await app.diary.readPeriods(), hasLength(6));
+    expect(find.text(tr.undo), findsOneWidget);
+  });
+
   group('dates', () {
     testWidgets('that overlap another period cannot be saved', (tester) async {
       final app = await openNew(tester, prepare: addExample);

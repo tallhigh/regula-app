@@ -877,5 +877,8 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get periodAllNone => pseudo(super.periodAllNone);
 
   @override
+  String get periodAllNoneStored => pseudo(super.periodAllNoneStored);
+
+  @override
   String get periodNotFound => pseudo(super.periodNotFound);
 }

@@ -190,6 +190,52 @@ void main() {
       });
     }
 
+    test('"none" before spotting moves the period, it does not go', () async {
+      await addPeriodOn(diary, start, const [
+        Bleeding.medium,
+        Bleeding.spotting,
+        Bleeding.spotting,
+      ]);
+      final old = await last();
+      await diary.savePeriodDetails(
+        old.id,
+        note: 'note',
+        excludedFromPrediction: true,
+      );
+      await savePeriod(
+        diary,
+        id: old.id,
+        range: old.range,
+        levels: {start: Bleeding.none},
+        excluded: null,
+        agree: _never,
+      );
+      final period = (await diary.readPeriods()).single;
+      expect((period.start, period.end), (start.addDays(1), old.end));
+      expect((period.note, period.excludedFromPrediction), ('note', true));
+      expect((await logOf(start))!.bleeding, Bleeding.none);
+      expect((await logOf(period.start))!.bleeding, Bleeding.spotting);
+    });
+
+    test('also with an empty day between them', () async {
+      await addPeriodOn(diary, start, const [Bleeding.medium]);
+      await diary.saveDayLog(
+        DayLog(day: start.addDays(2), bleeding: Bleeding.spotting),
+      );
+      final old = await last();
+      expect(old.end, start.addDays(2));
+      await savePeriod(
+        diary,
+        id: old.id,
+        range: old.range,
+        levels: {start: Bleeding.none},
+        excluded: null,
+        agree: _never,
+      );
+      final period = (await diary.readPeriods()).single;
+      expect((period.start, period.end), (old.end, old.end));
+    });
+
     test('an answer goes with a date that really changes', () async {
       for (final day in [Day(2026, 1, 1), Day(2026, 6, 1), Day(2026, 10, 1)]) {
         await addPeriodOn(diary, day);

@@ -278,5 +278,6 @@
   "calendarStartJoined": "Regl birleştirildi: {dates}",
   "calendarDayEditPeriod": "Regli düzenle",
   "periodAllNone": "Bütün günler Yok. Regl eklemek için en az bir günü değiştir.",
+  "periodAllNoneStored": "Bütün günler Yok. Regli silmek için \"Bu regli sil\" düğmesini kullan.",
   "periodNotFound": "Bu kayıt bulunamadı."
 }

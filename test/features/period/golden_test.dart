@@ -84,6 +84,16 @@ void main() {
       await tester.longPress(dayCell(Day(2026, 11, 30)));
       await tester.pumpAndSettle();
     });
+    golden('all_none', (tester, app) async {
+      await openLastPeriod(tester, app.diary);
+      for (var i = 0; i < 5; i++) {
+        await tapRow(tester, i);
+        await tapLevel(
+          tester,
+          locale.languageCode == 'tr' ? tr.flowNone : 'None',
+        );
+      }
+    }, height: scale == 1 ? 940 : 1300);
     golden('missing', (tester, app) => openPath(tester, '/period/999'));
   }
 

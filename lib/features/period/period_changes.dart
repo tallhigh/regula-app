@@ -158,14 +158,36 @@ Future<void> _write(
         : diary.editPeriod(id, range.start, range.end, confirmed: confirmed),
   );
 
-  for (final day in changed) {
+  // The first day of the period after the change. Spotting does not start a
+  // period, so it needs a mark there. It comes first, or the period could be
+  // gone before its turn.
+  final now = await _Stretch.read(diary, range);
+  Bleeding? levelOf(Day day) =>
+      levels.containsKey(day) ? levels[day] : now.logs[day]?.periodLevel;
+  final first = range.days
+      .where(
+        (day) => isPeriodDay(
+          levelOf(day),
+          marked: levels.containsKey(day) || now.marks.contains(day),
+        ),
+      )
+      .firstOrNull;
+  final startsSpotting =
+      changed.isNotEmpty &&
+      first != null &&
+      levelOf(first) == Bleeding.spotting;
+
+  for (final day in [
+    if (startsSpotting) first,
+    ...changed.where((day) => !startsSpotting || day != first),
+  ]) {
     // Read again: the step above can have taken a mark away.
     final month = await diary.readMonth(day.year, day.month);
     final log =
         month.dayLogs.where((log) => log.day == day).firstOrNull ??
         DayLog(day: day);
-    final level = levels[day];
-    if (level == null || level == Bleeding.spotting && day == range.start) {
+    final level = levelOf(day);
+    if (level == null || startsSpotting && day == first) {
       // Without a level, or with spotting as its first day, the period needs a
       // mark there. For a moment it can be gone, so its details follow below.
       if (log.bleeding != null) {

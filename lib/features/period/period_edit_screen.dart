@@ -196,22 +196,33 @@ class _PeriodEditScreenState extends ConsumerState<PeriodEditScreen> {
     return isEmptyDay ? null : RulerBleeding.spotting;
   }
 
-  /// Why the dates cannot be saved.
+  /// Whether [day] would not count for the period. In a stored one that is also
+  /// a day with bleeding in between.
+  bool _isNone(Day day) {
+    if (_levels.containsKey(day)) return _levels[day] == Bleeding.none;
+    final log = _monthOf(day)?.dayLogs
+        .where((log) => log.day == day)
+        .firstOrNull;
+    return (_stored == null ? log?.bleeding : log?.periodLevel) ==
+        Bleeding.none;
+  }
+
+  /// Why the period cannot be saved.
   String? _problem(AppLocalizations l10n) {
     final range = _range;
     final stored = _stored;
-    if (range == null ||
-        stored != null &&
-            stored.start == range.start &&
-            stored.end == range.end) {
+    if (range == null) return null;
+    // Nothing would be left of the period. Only the button for it deletes one,
+    // because that can be undone.
+    if (_levels.isNotEmpty && range.days.every(_isNone)) {
+      return stored == null ? l10n.periodAllNone : l10n.periodAllNoneStored;
+    }
+    if (stored != null &&
+        stored.start == range.start &&
+        stored.end == range.end) {
       return null;
     }
     if (range.end > _today) return l10n.periodInFuture;
-    if (stored == null &&
-        range.days.every((day) => _levelOf(day) == Bleeding.none) &&
-        _levels.isNotEmpty) {
-      return l10n.periodAllNone;
-    }
     final hit = periodsIn(_others, range);
     return hit.isEmpty
         ? null

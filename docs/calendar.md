@@ -27,7 +27,7 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 - Beklenen aralıktaki kanama, üstü ve altı çizgili dolu kutudur. Böylece aralık hep bütün görünür, tek bir gün öne çıkmaz.
 - Aralığın son günü geçince çizgili alan kalır, ekran okuyucu artık `beklenen aralıkta` demez.
 - Tahminler kapalıyken aralık da açıklaması da yoktur.
-- Bugünden sonraki günler açılmaz. Telefonun saati geri alınmışsa oradaki kayıtlar yine çizilir: liste, kaydı olan en son aya kadar iner. Son kayıt, ekran açılınca bir kez aranır.
+- Bugünden sonraki günler açılmaz. Telefonun saati geri alınmışsa oradaki kayıtlar yine çizilir: liste, kaydı olan en son aya kadar iner. Bu günü `readLastRecordedDay` verir.
 - Haftanın ilk günü telefonun bölgesinden gelir (`RegionalFormat.firstDayOfWeek`). Bunun için bir ayar henüz yoktur.
 
 ## Regl yazma kuralları
@@ -39,7 +39,8 @@ Kod: `lib/features/calendar`, `lib/features/period`. Tasarım: `Calendar`, `Peri
 - Bir kaydetme tek işlemdir. Hata olursa günlük eski halinde kalır.
 - Bir günün düzeyi değişince o günün öteki alanları korunur.
 - Döngünün iki tarihi de aynı kalıyorsa uzun döngü yanıtı korunur. Tarihi değişen döngünün yanıtı düşer.
-- Yeni reglde bütün günler `Yok` ise kaydedilecek regl yoktur, düğme kapalıdır ve nedeni yazar.
+- Bütün günler `Yok` ise `Kaydet` kapalıdır ve nedeni yazar. Bir regli silmenin tek yolu `Bu regli sil` düğmesidir, çünkü onun `Geri al` seçeneği vardır.
+- İlk günler `Yok` yapılıp başta `Leke` kalırsa regl silinmez, o günden başlar.
 
 ## Geri alma
 
