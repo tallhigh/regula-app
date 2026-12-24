@@ -174,6 +174,21 @@ void main() {
     expect(user.asked, 0);
   });
 
+  test('a period with a note that levels would take away is named', () async {
+    await addPeriodOn(diary, june, const [Bleeding.medium]);
+    final id = (await diary.readPeriods()).single.id;
+    await diary.savePeriodDetails(
+      id,
+      note: 'note',
+      excludedFromPrediction: false,
+    );
+    final before = await _dump(diary);
+    user.yes = false;
+    await save(days(june), id: id, levels: {june: Bleeding.none});
+    expect(user.question!.removed.single.note, 'note');
+    expect(await _dump(diary), before);
+  });
+
   test('note, exclusion, answer and join are one question', () async {
     for (final start in [Day(2026, 1, 1), june, june.addDays(8)]) {
       await addPeriodOn(diary, start, const [Bleeding.medium, Bleeding.medium]);
@@ -259,6 +274,11 @@ void main() {
     test('a join that a level prevents is not asked about', () async {
       final last = Day(2026, 11, 30);
       await addPeriodOn(diary, last, const [Bleeding.medium]);
+      await diary.savePeriodDetails(
+        (await diary.readPeriods()).last.id,
+        note: 'note',
+        excludedFromPrediction: true,
+      );
       expect(
         await save(
           DayRange(last.addDays(-5), last.addDays(-2)),
@@ -270,7 +290,18 @@ void main() {
         isNotNull,
       );
       expect(user.asked, 0);
-      expect(await diary.readPeriods(), hasLength(3));
+      // The note and the exclusion stay where they were.
+      expect(
+        [
+          for (final period in await diary.readPeriods())
+            (period.start, period.note, period.excludedFromPrediction),
+        ],
+        [
+          (Day(2026, 11, 10), null, false),
+          (last.addDays(-5), null, false),
+          (last, 'note', true),
+        ],
+      );
     });
 
     test('bleeding in between that becomes a period', () async {
@@ -529,6 +560,19 @@ void main() {
             reason: '$reason, note',
           );
           if (isNamed) count('note gone');
+        }
+        if (question?.merged.isEmpty ?? true) {
+          // A period that nothing joined keeps its own details.
+          for (final period in stored) {
+            if (period.id == id) continue;
+            final now = periodsIn(after, period.range).firstOrNull;
+            if (now == null) continue;
+            expect(
+              (now.note, now.excludedFromPrediction),
+              (period.note, period.excludedFromPrediction),
+              reason: '$reason, details',
+            );
+          }
         }
         final cleared = {...?question?.clearedDays};
         final now = {

@@ -95,10 +95,12 @@ class PeriodSteps {
   /// nothing. The caller takes everything back until the user agrees.
   ///
   /// [range] are the days that were entered, for the period with the row number
-  /// [id] or for a new one. The levels of [chosenDays] are replaced on purpose.
+  /// [id] or for a new one. The levels of [chosenDays] are replaced on purpose,
+  /// and so is the exclusion of the period if [excluded] is not null.
   Future<ConfirmationNeeded?> end({
     required DayRange range,
     required int? id,
+    bool? excluded,
     Set<Day> chosenDays = const {},
   }) async {
     await _keepAnswers(_diary, _answers);
@@ -116,34 +118,18 @@ class PeriodSteps {
               )
             : old,
     ];
-    final joined = joinedPeriods(
-      before,
-      after.map((period) => period.range),
-      entered: id == null ? range : null,
-    );
-    // A join in the middle that did not last still puts notes together.
-    final joinedIds = {for (final group in joined) ...group.map((p) => p.id)};
-    for (final group in _needed.expand((needed) => needed.merged)) {
-      if (!group.any((period) => period.hasDetails)) continue;
-      final ids = {for (final period in group) period.id};
-      final known = [
-        for (final period in before)
-          if (ids.contains(period.id)) period,
-      ];
-      if (known.any((period) => !joinedIds.contains(period.id))) {
-        joined.add(known);
-        joinedIds.addAll(ids);
-      }
-    }
-    final isKept = periodsIn(after, range).isNotEmpty;
+    await _settleDetails(before, after, range, excluded);
     final question = ConfirmationNeeded(
       removed: [
-        for (final needed in _needed)
-          for (final period in needed.removed)
-            // The changed period gets its details back, see [_write].
-            if (period.id != id || !isKept) period,
+        for (final period in before)
+          if (period.hasDetails && periodsIn(after, period.range).isEmpty)
+            period,
       ],
-      merged: joined,
+      merged: joinedPeriods(
+        before,
+        after.map((period) => period.range),
+        entered: id == null ? range : null,
+      ),
       clearedDays: [
         for (final needed in _needed)
           for (final day in needed.clearedDays)
@@ -162,6 +148,40 @@ class PeriodSteps {
             question.endedCycles.isEmpty
         ? null
         : question;
+  }
+
+  /// Gives every period the note and the exclusion that follow from [before]
+  /// and [after] alone, as in [planPeriods]. In the middle of the steps a period
+  /// can be gone, or joined with a neighbour that it does not reach in the end.
+  Future<void> _settleDetails(
+    List<Period> before,
+    List<Period> after,
+    DayRange range,
+    bool? excluded,
+  ) async {
+    final owners = {
+      for (final old in before) old: periodsIn(after, old.range).firstOrNull,
+    };
+    for (final period in after) {
+      final parts = periodsIn(before, period.range);
+      final notes = [
+        for (final part in parts)
+          if (owners[part] == period && (part.note?.isNotEmpty ?? false))
+            part.note!,
+      ];
+      final note = notes.isEmpty ? null : notes.join('\n');
+      final isExcluded = excluded != null && period.range.overlaps(range)
+          ? excluded
+          : parts.any((part) => part.excludedFromPrediction);
+      if (note == period.note && isExcluded == period.excludedFromPrediction) {
+        continue;
+      }
+      await _diary.savePeriodDetails(
+        period.id,
+        note: note,
+        excludedFromPrediction: isExcluded,
+      );
+    }
   }
 }
 
@@ -187,10 +207,11 @@ Future<PeriodUndo?> savePeriod(
   final touched = await _connected(diary, old?.range.span(range) ?? range);
   final before = await _Snapshot.read(diary, touched);
   final steps = await PeriodSteps.begin(diary);
-  await _write(diary, id, range, levels, excluded, steps.write);
+  await _write(diary, id, range, levels, steps.write);
   final needed = await steps.end(
     range: range,
     id: id,
+    excluded: excluded,
     chosenDays: levels.keys.toSet(),
   );
   if (needed != null && !agreed) throw _NotAgreed(needed);
@@ -268,14 +289,8 @@ Future<void> _write(
   int? id,
   DayRange range,
   Map<Day, Bleeding?> levels,
-  bool? excluded,
   Future<void> Function(_Change change) step,
 ) async {
-  final old = id == null
-      ? null
-      : (await diary.readPeriods())
-            .where((period) => period.id == id)
-            .firstOrNull;
   final changed = levels.keys.where(range.contains).toList()..sort();
 
   await step(
@@ -320,7 +335,8 @@ Future<void> _write(
     final level = levels.containsKey(day) ? levels[day] : log.bleeding;
     if (level == null || isFirst) {
       // Without a level, or with spotting as its first day, the period needs a
-      // mark there. For a moment it can be gone, so its details follow below.
+      // mark there. For a moment it can be gone, [PeriodSteps.end] brings its
+      // details back.
       // An empty day in the middle of the period stays empty.
       if (log.bleeding != null || isFirst) {
         await diary.saveDayLog(
@@ -336,27 +352,6 @@ Future<void> _write(
         log.copyWith(bleeding: () => level),
         confirmed: confirmed,
       ),
-    );
-  }
-
-  final periods = periodsIn(await diary.readPeriods(), range);
-  final lost = old != null && !periods.any((period) => period.id == id);
-  for (final (i, period) in periods.indexed) {
-    // As in `planPeriods`: the first part keeps the note, and every part the
-    // exclusion. The diary itself does not know a part that was gone meanwhile.
-    final keptNote = period.note ?? (lost && i == 0 ? old.note : null);
-    final keptExcluded =
-        excluded ??
-        (period.excludedFromPrediction ||
-            (old?.excludedFromPrediction ?? false));
-    if (keptNote == period.note &&
-        keptExcluded == period.excludedFromPrediction) {
-      continue;
-    }
-    await diary.savePeriodDetails(
-      period.id,
-      note: keptNote,
-      excludedFromPrediction: keptExcluded,
     );
   }
 }
