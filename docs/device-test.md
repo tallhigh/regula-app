@@ -69,6 +69,13 @@ Aşağıdaki adımlar kilit ve ayar ekranları eklendikten sonra yapılır.
 13. iOS'ta Xcode ile uygulama verisini indir (Devices > Download Container). Beklenen: `diary` içinde iki `.db` ve iki `.key`, `.key` dosyaları 73 bayt. Hata ayıklayıcıda `FileManager.default.attributesOfItem(atPath:)` ile bir `.key` dosyasına bak. Beklenen: `NSFileProtectionComplete`. Simülatörde dosya koruması yoktur.
 14. `Tüm verileri sil` sürerken uygulamayı uygulama değiştiriciden kapat, on kez yinele. Beklenen: her açılışta PIN çalışır, günlük boştur, hata yoktur.
 
+Aşağıdaki adımlar baştan başlama ekranı eklendikten sonra yapılır. Dosya değiştirmek için iOS'ta Xcode ile uygulama verisini indir, değiştir ve geri yükle, Android'de debug derlemesinde `adb shell run-as com.softxware.regula` kullan. Dosyalar `diary` klasöründedir.
+
+15. İki PIN kur, iki günlüğe kayıt yaz, uygulamayı kapat. `0.db` dosyasını sil, aç, iki PIN'i dene. Beklenen: biri açılır, öteki hata verir. Hata veren PIN ile baştan başla. Beklenen: boş günlük, karşılama yok, öteki günlük olduğu gibi. Aynısını `1.db`, `0.key` ve `1.key` ile, sonra dosyayı kısaltarak yap. Ekranlar ve süre iki PIN'de aynı olmalı.
+16. 15. adımda onaydan hemen sonra uygulamayı uygulama değiştiriciden kapat, on kez yinele. Beklenen: her açılışta ya aynı hata ya boş günlük.
+17. `diary/erasing` dosyasını `xyz` içeriğiyle oluştur, aç. Beklenen: PIN sorulur, iki PIN de aynı hatayı verir. Baştan başla. Beklenen: iki günlük de boş, hatırlatma kapalı.
+18. iOS'ta sağlam günlükle baştan başlama onayını ver ve hemen telefonu kilitle, on kez yinele. Beklenen: kayıtlar hep durur. Dosya koruması simülatörde yoktur, kilitliyken okunamayan dosyanın kayıp sayılmadığını yalnızca cihaz gösterir. Ekran bu yolu sağlam günlükte sunmuyorsa Xcode'da `startOver` çağrısını elle yap.
+
 ## Önizleme, iOS
 
 1. Dolu bir ekran ve açık klavyeyle uygulama değiştiriciyi aç. Beklenen: düz renk, klavye önerileri görünmez.

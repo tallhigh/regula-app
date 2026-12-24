@@ -80,7 +80,9 @@ Bir kasa kurulduğu ayarı korur. Tek yuvayı yükseltmek iki kaydı birbirinden
 
 Keychain, uygulama silinince kalabilir. Kasa kaydı yalnızca şu üçü birlikteyken silinir: kayıt okunabildi (cihaz kilitli değil), kurulum işareti kesin olarak yok, `appDataExists` `false`. İşaret kasadan önce yazılır ve dosya koruması yoktur. Okunamayan işaret hata verir, "yok" sayılmaz.
 
-**Bilinen sınır:** kurulum işareti ve bütün günlük dosyaları birlikte kaybolursa kasa için durum yeniden kurulumla aynıdır. Kasa silinir, uygulama PIN'siz ve boş açılır. Kasa bunu ayırt edemez. Silmeseydi, uygulamayı silip yeniden kuran kullanıcıdan eski PIN'i istenirdi ve unuttuysa uygulama bir daha açılmazdı. Kaybolan günlükler o anda zaten yoktur. `önceki kurulumdan kalan kasa, sayaç ve biyometri silinir` testi bu davranışı sabitler. Oturumun `diaries_made` işareti kaldıysa ayırt etmek mümkündür: `docs/session.md`.
+Oturum `appDataExists` değerini iki durumda `true` verir: `diary` klasöründe bir şey varsa, ya da kasa kaydı ve `settings/diaries_made` işareti birlikte duruyorsa. İkincisi uygulamayla birlikte silindiği için yeniden kurulum olmadığını gösterir. Kasa ve PIN o zaman kalır, kurulum işareti yeniden yazılır, günlük `damaged` verir ve baştan başlanır (`docs/session.md`).
+
+**Bilinen sınır:** kurulum işareti, `diaries_made` ve bütün günlük dosyaları birlikte kaybolursa kasa için durum yeniden kurulumla aynıdır. Kasa silinir, uygulama PIN'siz ve boş açılır. Silmeseydi, uygulamayı silip yeniden kuran kullanıcıdan eski PIN'i istenirdi ve unuttuysa uygulama bir daha açılmazdı. Kaybolan günlükler o anda zaten yoktur. `önceki kurulumdan kalan kasa, sayaç ve biyometri silinir` testi bu davranışı sabitler.
 
 ## Korunmayanlar
 

@@ -32,7 +32,8 @@ final class SessionOpen extends SessionState {
   /// Screens use `diaryProvider` instead.
   final RegulaDatabase diary;
 
-  /// The diary is empty because "Delete all data" has just finished.
+  /// The diary is empty because "Delete all data" or [LockControls.startOver]
+  /// has just finished.
   final bool afterErasing;
 }
 
@@ -60,6 +61,10 @@ enum SessionProblem implements Exception {
   /// Any other error of the storage, a full one for example.
   storage;
 
+  /// SQLITE_CORRUPT, the low byte of an extended code:
+  /// https://sqlite.org/rescode.html#corrupt.
+  static const _sqliteCorrupt = 11;
+
   static SessionProblem of(Object error) => switch (error) {
     SessionProblem() => error,
     VaultFailure.deviceLocked => deviceLocked,
@@ -68,6 +73,10 @@ enum SessionProblem implements Exception {
     DatabaseFailure(kind: DatabaseFailureKind.keyRejected) => damaged,
     DatabaseFailure(kind: DatabaseFailureKind.unsupportedSchema) =>
       newerVersion,
+    // A file that was cut off: its first page is sound, the rest is missing.
+    DatabaseFailure(:final resultCode?)
+        when resultCode & 0xff == _sqliteCorrupt =>
+      damaged,
     _ => storage,
   };
 }
@@ -118,6 +127,19 @@ abstract interface class LockControls {
   /// [pin] is zeroed.
   Future<UnlockAttempt> unlockWithPin(Uint8List pin);
   Future<UnlockAttempt> unlockWithBiometrics(BiometricPromptText text);
+
+  /// Goes on with an empty diary in place of one that is lost or damaged, after
+  /// the user has confirmed it. For [UnlockFailed] and [SessionFailed] with
+  /// [SessionProblem.damaged].
+  ///
+  /// [pin] is the PIN of that diary, zeroed here and counted like any other
+  /// try. Leave it out after [SessionFailed]. A PIN can be set there too, if an
+  /// erasure has failed: the answer is then [UnlockInterrupted], nothing
+  /// happens, and [retry] leads to the lock screen.
+  ///
+  /// The diary is looked at once more. One that opens is not touched and simply
+  /// shown: [UnlockDone] with [SessionOpen.afterErasing] false.
+  Future<UnlockAttempt> startOver([Uint8List? pin]);
   Future<BiometricState> biometricState();
 
   /// What is left of the waiting time after wrong PINs.

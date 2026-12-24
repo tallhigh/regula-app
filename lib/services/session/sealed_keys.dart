@@ -52,11 +52,20 @@ final class SealedKeys {
     }
   }
 
+  /// Whether a newer app version sealed the key of [slot]. No PIN is needed.
+  bool isNewer(int slot) =>
+      _files.hasKey(slot) && _isNewer(_files.key(slot).readAsBytesSync());
+
+  static bool _isNewer(Uint8List record) =>
+      record.isNotEmpty && record[0] > _version;
+
   /// A lost or changed key is an error, never replaced: the diary is there.
   DatabaseKey read(int slot, Uint8List vaultKey) {
     final file = _files.key(slot);
-    if (!file.existsSync()) throw SessionProblem.damaged;
+    if (!_files.hasKey(slot)) throw SessionProblem.damaged;
     final record = file.readAsBytesSync();
+    // Before the length, which may be another one there.
+    if (_isNewer(record)) throw SessionProblem.newerVersion;
     if (record.length != _length || record[0] != _version) {
       throw SessionProblem.damaged;
     }
