@@ -182,6 +182,22 @@ Aşağıdaki adımlar ödeme ekranı eklendikten sonra yapılır.
 5. İade iste, aile paylaşımını kapat (açıksa) ve onay bekleyen satın almayı (Ask to Buy) dene. Beklenen: `docs/entitlement.md` tablosu.
 6. Pro'dan Plus'a in. Beklenen: sonuç `unconfirmed`, Pro yenileme gününe kadar sürer.
 
+## Plus ve Pro ekranı, iki platform
+
+Bunların hiçbiri henüz denenmedi. Önce yukarıdaki mağaza hazırlığı yapılır.
+
+1. Ayarlar'dan plan kartına dokun. Beklenen: kapatma düğmesi fiyatlardan önce görünür, fiyatlar mağazadaki para birimiyle gelir.
+2. Pro yıllık al. Ödeme sayfası açıkken düğmeye yeniden dokunmayı dene. Beklenen: tek ödeme sayfası, sonra `Pro planın açık`.
+3. Ödeme sayfasını kapat. Beklenen: hata iletisi yok, seçim aynı, düğme yeniden açık. Android'de geri tuşuyla da dene.
+4. Uygulamayı silip yeniden kur, `Geri yükle` bağlantısına dokun. Beklenen: `Aboneliğin bulundu.` Aboneliği olmayan hesapla: `Mağaza hesabında etkin bir abonelik bulunmadı.`
+5. Aboneliği mağaza hesabından iptal et. Beklenen: ekrandaki iptal yolu doğru yeri söyler, plan ödenen sürenin sonuna kadar açık kalır.
+6. Plus al, sonra Pro'ya geç. Beklenen: mağazada tek abonelik kalır, `Kullanmadığın süreyi mağaza hesaba katar.` cümlesi doğrudur.
+7. iOS'ta Ask to Buy, Android'de yavaş test kartı ile al. Beklenen: `Ödeme onay bekliyor`, plan ücretsiz. Onaydan sonra plan kendiliğinden açılır.
+8. Uçak modunda aç. Beklenen: fiyat yok, `Abone ol` kapalı. Bağlantıyı aç, `Yeniden dene`. Beklenen: fiyatlar gelir.
+9. Ödeme sayfası açıkken ekranı kapat, uygulamayı kilitle, sonra ödemeyi bitir. Beklenen: PIN'den sonra Ayarlar'da yeni plan yazar.
+10. Mağazada deneme teklifi tanımlıyken aç. Bugünkü davranış: ekran denemeyi göstermez, çünkü servis bilgiyi vermez (`docs/paywall.md`). **Mağazada deneme teklifi bu eksik giderilmeden açılmamalıdır.**
+11. VoiceOver ve TalkBack ile dinle. Beklenen: sekme ve plan seçili halini söyler, düğme tutarı da okur.
+
 ## Dosya paylaşma ve seçme, iki platform
 
 Kurallar `docs/backup-screens.md` dosyasındadır. Hiçbiri simülatörde ya da emülatörde denenmedi. Aksi yazmıyorsa PIN kurulu, süre `1 dakika`.

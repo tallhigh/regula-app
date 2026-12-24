@@ -42,6 +42,7 @@ import 'package:regula/features/settings/reminder_screen.dart';
 import 'package:regula/features/settings/report_problem_screen.dart';
 import 'package:regula/features/settings/settings_screen.dart';
 import 'package:regula/features/settings/sources_screen.dart';
+import 'package:regula/features/settings/terms_screen.dart';
 import 'package:regula/features/settings/tracked_topics_screen.dart';
 import 'package:regula/features/settings/week_start_screen.dart';
 import 'package:regula/features/today/today_screen.dart';
@@ -261,6 +262,8 @@ Widget? _screen(AppRoute route, Map<String, String> parameters) {
       return const PeriodEditScreen(period: null);
     case AppRoute.paywall:
       return const PaywallScreen();
+    case AppRoute.paywallPlus:
+      return const PaywallScreen.plus();
     case AppRoute.labels:
       return const LabelsScreen();
     case AppRoute.report:
@@ -281,6 +284,8 @@ Widget? _screen(AppRoute route, Map<String, String> parameters) {
       return const SourcesScreen();
     case AppRoute.privacyPolicy:
       return const PrivacyPolicyScreen();
+    case AppRoute.terms:
+      return const TermsScreen();
     case AppRoute.reportProblem:
       return const ReportProblemScreen();
     case AppRoute.privacy:

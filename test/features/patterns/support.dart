@@ -7,6 +7,7 @@ import 'package:regula/domain/records.dart';
 import 'package:regula/features/patterns/found_patterns.dart';
 import 'package:regula/services/purchases/entitlement_providers.dart';
 
+import '../../services/purchases/fake_store.dart';
 import '../calendar/support.dart';
 
 export '../calendar/support.dart';
@@ -43,6 +44,9 @@ Future<TodayApp> pumpPatterns(
     prepare: prepare,
     overrides: [
       if (find != null) findPatternsProvider.overrideWithValue(find),
+      // The screen about the plans asks a store.
+      storeGatewayProvider.overrideWithValue(FakeStore()),
+      entitlementStoreProvider.overrideWithValue(MemoryEntitlementStore()),
       entitlementProvider.overrideWith(() => FixedEntitlement(entitlement)),
     ],
   );

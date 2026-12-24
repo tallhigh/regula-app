@@ -94,6 +94,8 @@ class TodaySession extends SessionController {
     if (locksWithPin) state = const SessionLocked();
   }
 
+  void unlock() => state = SessionOpen(diary);
+
   @override
   void appLeft() {}
 

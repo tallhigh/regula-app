@@ -298,6 +298,7 @@ void main() {
       expect(find.text(tr.patternsPro), findsOneWidget);
       await app.press(tr.patternsFound('uyku', 'ağrı'));
       expect(find.byType(PaywallScreen), findsOneWidget);
+      expect(find.text(tr.paywallTitle), findsOneWidget);
     });
 
     testWidgets('with Pro it opens the details', (tester) async {

@@ -3124,5 +3124,326 @@
         "type": "String"
       }
     }
+  },
+  "screenTerms": "Terms of use",
+  "@screenTerms": {
+    "description": "Title of the screen with the terms of use"
+  },
+  "termsDraft": "The terms of use come here after legal approval.",
+  "@termsDraft": {
+    "description": "DRAFT, never shown in a release"
+  },
+  "paywallTitle": "See the trends in your records",
+  "@paywallTitle": {
+    "description": "Heading of the screen about the paid plans. No claim about causes."
+  },
+  "paywallTitlePlus": "Make Regula your own",
+  "@paywallTitlePlus": {
+    "description": "In place of paywallTitle while Plus is chosen"
+  },
+  "paywallTiers": "Plan",
+  "@paywallTiers": {
+    "description": "Screen reader name of the choice between Plus and Pro"
+  },
+  "paywallPlus": "Plus",
+  "@paywallPlus": {
+    "description": "Name of the plan"
+  },
+  "paywallPro": "Pro",
+  "@paywallPro": {
+    "description": "Name of the plan"
+  },
+  "paywallPatterns": "Pattern details",
+  "@paywallPatterns": {
+    "description": "Feature of Pro. That a pattern was found is free, only its details are paid."
+  },
+  "paywallPatternsDetail": "Trends in sleep, medication, cycle day and pain",
+  "@paywallPatternsDetail": {
+    "description": "Below paywallPatterns. No claim about causes."
+  },
+  "paywallReport": "Doctor report",
+  "@paywallReport": {
+    "description": "Feature of Pro"
+  },
+  "paywallReportDetail": "PDF of 6 or 12 months",
+  "@paywallReportDetail": {
+    "description": "Below paywallReport"
+  },
+  "paywallAllOfPlus": "Everything in Plus",
+  "@paywallAllOfPlus": {
+    "description": "Feature of Pro"
+  },
+  "paywallAllOfPlusDetail": "Unlimited labels, more themes, cycle info in the widget",
+  "@paywallAllOfPlusDetail": {
+    "description": "Below paywallAllOfPlus"
+  },
+  "paywallLabels": "Unlimited custom labels",
+  "@paywallLabels": {
+    "description": "Feature of Plus"
+  },
+  "paywallLabelsDetail": "The free plan adds up to {limit}",
+  "@paywallLabelsDetail": {
+    "description": "Below paywallLabels",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallThemes": "More themes",
+  "@paywallThemes": {
+    "description": "Feature of Plus"
+  },
+  "paywallThemesDetail": "Other looks for the app",
+  "@paywallThemesDetail": {
+    "description": "Below paywallThemes"
+  },
+  "paywallWidget": "Cycle info in the widget",
+  "@paywallWidget": {
+    "description": "Feature of Plus"
+  },
+  "paywallWidgetDetail": "On the home screen of your phone",
+  "@paywallWidgetDetail": {
+    "description": "Below paywallWidget"
+  },
+  "paywallPeriods": "Billing period",
+  "@paywallPeriods": {
+    "description": "Screen reader name of the choice between yearly and monthly"
+  },
+  "paywallYearly": "Yearly",
+  "@paywallYearly": {
+    "description": "Billing period"
+  },
+  "paywallMonthly": "Monthly",
+  "@paywallMonthly": {
+    "description": "Billing period"
+  },
+  "paywallRenewsYearly": "Renews every year",
+  "@paywallRenewsYearly": {
+    "description": "Below paywallYearly without a trial"
+  },
+  "paywallRenewsMonthly": "Renews every month",
+  "@paywallRenewsMonthly": {
+    "description": "Below paywallMonthly without a trial"
+  },
+  "paywallTrial": "{days, plural, one{First {days} day free} other{First {days} days free}}",
+  "@paywallTrial": {
+    "description": "Below the billing period with a trial",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallToday": "Today",
+  "@paywallToday": {
+    "description": "First date of the trial"
+  },
+  "paywallFullAccess": "Full access",
+  "@paywallFullAccess": {
+    "description": "Below paywallToday"
+  },
+  "paywallReminder": "We remind you",
+  "@paywallReminder": {
+    "description": "Below the date two days before the trial ends, only if notifications are allowed"
+  },
+  "paywallTwoDaysLeft": "2 days left",
+  "@paywallTwoDaysLeft": {
+    "description": "In place of paywallReminder when notifications are not allowed. Must not promise a reminder."
+  },
+  "paywallCharged": "{price} is charged",
+  "@paywallCharged": {
+    "description": "Below the date on which the trial ends. price comes from the store.",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallAlwaysFree": "Records, history, the lock, backups and CSV always stay free.",
+  "@paywallAlwaysFree": {
+    "description": "Below the plans"
+  },
+  "paywallSubscribe": "Subscribe",
+  "@paywallSubscribe": {
+    "description": "Button without a trial"
+  },
+  "paywallTry": "{days, plural, one{Try {days} day free} other{Try {days} days free}}",
+  "@paywallTry": {
+    "description": "Button with a trial",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallBuying": "Waiting for the store",
+  "@paywallBuying": {
+    "description": "On the disabled button while the payment sheet is open"
+  },
+  "paywallButtonYearly": "{button}, {price} per year",
+  "@paywallButtonYearly": {
+    "description": "Screen reader name of the button. button is paywallSubscribe or paywallTry.",
+    "placeholders": {
+      "button": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallButtonMonthly": "{button}, {price} per month",
+  "@paywallButtonMonthly": {
+    "description": "Screen reader name of the button. button is paywallSubscribe or paywallTry.",
+    "placeholders": {
+      "button": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallYearlyTerms": "{price} per year. Renews automatically every year until you cancel.",
+  "@paywallYearlyTerms": {
+    "description": "Below the button",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallMonthlyTerms": "{price} per month. Renews automatically every month until you cancel.",
+  "@paywallMonthlyTerms": {
+    "description": "Below the button",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallYearlyTrialTerms": "{days, plural, one{Free for {days} day, then {price} per year. Renews automatically every year until you cancel.} other{Free for {days} days, then {price} per year. Renews automatically every year until you cancel.}}",
+  "@paywallYearlyTrialTerms": {
+    "description": "Below the button with a trial",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallMonthlyTrialTerms": "{days, plural, one{Free for {days} day, then {price} per month. Renews automatically every month until you cancel.} other{Free for {days} days, then {price} per month. Renews automatically every month until you cancel.}}",
+  "@paywallMonthlyTrialTerms": {
+    "description": "Below the button with a trial",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallCancelAppStore": "To cancel: Subscriptions in your App Store account. If you cancel at least 24 hours before it renews, there is no new charge.",
+  "@paywallCancelAppStore": {
+    "description": "How to cancel on iOS"
+  },
+  "paywallCancelGooglePlay": "To cancel: Subscriptions in your Google Play account. If you cancel before it renews, there is no new charge.",
+  "@paywallCancelGooglePlay": {
+    "description": "How to cancel on Android"
+  },
+  "paywallRestore": "Restore",
+  "@paywallRestore": {
+    "description": "Link that looks for an earlier purchase"
+  },
+  "paywallRestoring": "Restoring",
+  "@paywallRestoring": {
+    "description": "In place of paywallRestore while it runs"
+  },
+  "paywallTerms": "Terms",
+  "@paywallTerms": {
+    "description": "Link to the terms of use"
+  },
+  "paywallPrivacy": "Privacy",
+  "@paywallPrivacy": {
+    "description": "Link to the privacy policy"
+  },
+  "paywallLoading": "Getting the prices from the store.",
+  "@paywallLoading": {
+    "description": "In place of the prices"
+  },
+  "paywallUnreachable": "The store could not be reached, so there are no prices to show.",
+  "@paywallUnreachable": {
+    "description": "In place of the prices, above tryAgain"
+  },
+  "paywallPendingTitle": "The payment is waiting for approval",
+  "@paywallPendingTitle": {
+    "description": "The store waits for a payment or for a parent"
+  },
+  "paywallPendingBody": "Your plan opens by itself once it is approved. There is nothing you need to do now.",
+  "@paywallPendingBody": {
+    "description": "Below paywallPendingTitle"
+  },
+  "paywallFailed": "The store did not complete the purchase. You can try again.",
+  "@paywallFailed": {
+    "description": "Error"
+  },
+  "paywallUnconfirmed": "The store has not confirmed the purchase yet. Your plan opens by itself once it does.",
+  "@paywallUnconfirmed": {
+    "description": "The payment sheet is closed, but the store does not list the plan yet"
+  },
+  "paywallRestored": "Your subscription was found. Your {plan} plan is on.",
+  "@paywallRestored": {
+    "description": "After paywallRestore. plan is Plus or Pro.",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallNothingFound": "No active subscription was found in your store account.",
+  "@paywallNothingFound": {
+    "description": "After paywallRestore"
+  },
+  "paywallRestoreFailed": "The store could not be reached. You can try again.",
+  "@paywallRestoreFailed": {
+    "description": "Error after paywallRestore"
+  },
+  "paywallOwned": "You are on the {plan} plan.",
+  "@paywallOwned": {
+    "description": "In place of the prices. plan is Plus or Pro.",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallOwnedAbove": "Your Pro plan has everything in Plus.",
+  "@paywallOwnedAbove": {
+    "description": "In place of the prices of Plus with the Pro plan"
+  },
+  "paywallReplacesPlus": "Pro takes the place of your Plus plan. The store takes the unused time into account.",
+  "@paywallReplacesPlus": {
+    "description": "Below the prices of Pro with the Plus plan"
+  },
+  "paywallDoneTitle": "Your {plan} plan is on",
+  "@paywallDoneTitle": {
+    "description": "Heading after a purchase. plan is Plus or Pro.",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "paywallDoneBody": "Your plan includes:",
+  "@paywallDoneBody": {
+    "description": "Above the list of features after a purchase"
+  },
+  "paywallDone": "Done",
+  "@paywallDone": {
+    "description": "Closes the screen after a purchase"
   }
 }

@@ -1957,4 +1957,200 @@ class PseudoLocalizations extends AppLocalizationsEn {
   @override
   String csvDuration(String label) =>
       pseudo(super.csvDuration(label));
+
+  @override
+  String get screenTerms => pseudo(super.screenTerms);
+
+  @override
+  String get termsDraft => pseudo(super.termsDraft);
+
+  @override
+  String get paywallTitle => pseudo(super.paywallTitle);
+
+  @override
+  String get paywallTitlePlus => pseudo(super.paywallTitlePlus);
+
+  @override
+  String get paywallTiers => pseudo(super.paywallTiers);
+
+  @override
+  String get paywallPlus => pseudo(super.paywallPlus);
+
+  @override
+  String get paywallPro => pseudo(super.paywallPro);
+
+  @override
+  String get paywallPatterns => pseudo(super.paywallPatterns);
+
+  @override
+  String get paywallPatternsDetail => pseudo(super.paywallPatternsDetail);
+
+  @override
+  String get paywallReport => pseudo(super.paywallReport);
+
+  @override
+  String get paywallReportDetail => pseudo(super.paywallReportDetail);
+
+  @override
+  String get paywallAllOfPlus => pseudo(super.paywallAllOfPlus);
+
+  @override
+  String get paywallAllOfPlusDetail => pseudo(super.paywallAllOfPlusDetail);
+
+  @override
+  String get paywallLabels => pseudo(super.paywallLabels);
+
+  @override
+  String paywallLabelsDetail(int limit) =>
+      pseudo(super.paywallLabelsDetail(limit));
+
+  @override
+  String get paywallThemes => pseudo(super.paywallThemes);
+
+  @override
+  String get paywallThemesDetail => pseudo(super.paywallThemesDetail);
+
+  @override
+  String get paywallWidget => pseudo(super.paywallWidget);
+
+  @override
+  String get paywallWidgetDetail => pseudo(super.paywallWidgetDetail);
+
+  @override
+  String get paywallPeriods => pseudo(super.paywallPeriods);
+
+  @override
+  String get paywallYearly => pseudo(super.paywallYearly);
+
+  @override
+  String get paywallMonthly => pseudo(super.paywallMonthly);
+
+  @override
+  String get paywallRenewsYearly => pseudo(super.paywallRenewsYearly);
+
+  @override
+  String get paywallRenewsMonthly => pseudo(super.paywallRenewsMonthly);
+
+  @override
+  String paywallTrial(int days) =>
+      pseudo(super.paywallTrial(days));
+
+  @override
+  String get paywallToday => pseudo(super.paywallToday);
+
+  @override
+  String get paywallFullAccess => pseudo(super.paywallFullAccess);
+
+  @override
+  String get paywallReminder => pseudo(super.paywallReminder);
+
+  @override
+  String get paywallTwoDaysLeft => pseudo(super.paywallTwoDaysLeft);
+
+  @override
+  String paywallCharged(String price) =>
+      pseudo(super.paywallCharged(price));
+
+  @override
+  String get paywallAlwaysFree => pseudo(super.paywallAlwaysFree);
+
+  @override
+  String get paywallSubscribe => pseudo(super.paywallSubscribe);
+
+  @override
+  String paywallTry(int days) =>
+      pseudo(super.paywallTry(days));
+
+  @override
+  String get paywallBuying => pseudo(super.paywallBuying);
+
+  @override
+  String paywallButtonYearly(String button, String price) =>
+      pseudo(super.paywallButtonYearly(button, price));
+
+  @override
+  String paywallButtonMonthly(String button, String price) =>
+      pseudo(super.paywallButtonMonthly(button, price));
+
+  @override
+  String paywallYearlyTerms(String price) =>
+      pseudo(super.paywallYearlyTerms(price));
+
+  @override
+  String paywallMonthlyTerms(String price) =>
+      pseudo(super.paywallMonthlyTerms(price));
+
+  @override
+  String paywallYearlyTrialTerms(int days, String price) =>
+      pseudo(super.paywallYearlyTrialTerms(days, price));
+
+  @override
+  String paywallMonthlyTrialTerms(int days, String price) =>
+      pseudo(super.paywallMonthlyTrialTerms(days, price));
+
+  @override
+  String get paywallCancelAppStore => pseudo(super.paywallCancelAppStore);
+
+  @override
+  String get paywallCancelGooglePlay => pseudo(super.paywallCancelGooglePlay);
+
+  @override
+  String get paywallRestore => pseudo(super.paywallRestore);
+
+  @override
+  String get paywallRestoring => pseudo(super.paywallRestoring);
+
+  @override
+  String get paywallTerms => pseudo(super.paywallTerms);
+
+  @override
+  String get paywallPrivacy => pseudo(super.paywallPrivacy);
+
+  @override
+  String get paywallLoading => pseudo(super.paywallLoading);
+
+  @override
+  String get paywallUnreachable => pseudo(super.paywallUnreachable);
+
+  @override
+  String get paywallPendingTitle => pseudo(super.paywallPendingTitle);
+
+  @override
+  String get paywallPendingBody => pseudo(super.paywallPendingBody);
+
+  @override
+  String get paywallFailed => pseudo(super.paywallFailed);
+
+  @override
+  String get paywallUnconfirmed => pseudo(super.paywallUnconfirmed);
+
+  @override
+  String paywallRestored(String plan) =>
+      pseudo(super.paywallRestored(plan));
+
+  @override
+  String get paywallNothingFound => pseudo(super.paywallNothingFound);
+
+  @override
+  String get paywallRestoreFailed => pseudo(super.paywallRestoreFailed);
+
+  @override
+  String paywallOwned(String plan) =>
+      pseudo(super.paywallOwned(plan));
+
+  @override
+  String get paywallOwnedAbove => pseudo(super.paywallOwnedAbove);
+
+  @override
+  String get paywallReplacesPlus => pseudo(super.paywallReplacesPlus);
+
+  @override
+  String paywallDoneTitle(String plan) =>
+      pseudo(super.paywallDoneTitle(plan));
+
+  @override
+  String get paywallDoneBody => pseudo(super.paywallDoneBody);
+
+  @override
+  String get paywallDone => pseudo(super.paywallDone);
 }

@@ -37,6 +37,9 @@ enum AppRoute {
   periodEdit('/period/:period', RoutePlace.covering),
   paywall('/plans', RoutePlace.covering),
 
+  /// The same screen, for a feature of Plus.
+  paywallPlus('/plus', RoutePlace.covering),
+
   labels('/labels', RoutePlace.covering),
   report('/report', RoutePlace.covering),
   reportPreview('/report/preview', RoutePlace.covering),
@@ -54,6 +57,7 @@ enum AppRoute {
   weekStart('/settings/week-start', RoutePlace.covering),
   sources('/settings/sources', RoutePlace.covering),
   privacyPolicy('/settings/privacy-policy', RoutePlace.covering),
+  terms('/settings/terms', RoutePlace.covering),
   reportProblem('/settings/report-problem', RoutePlace.covering),
   privacy('/settings/privacy', RoutePlace.covering),
   appLock('/settings/privacy/app-lock', RoutePlace.covering),

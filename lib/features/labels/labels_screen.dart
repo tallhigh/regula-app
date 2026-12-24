@@ -265,7 +265,7 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
     }
   }
 
-  Future<void> _openPlans() => context.push<void>(AppRoute.paywall.path);
+  Future<void> _openPlans() => context.push<void>(AppRoute.paywallPlus.path);
 
   int get _customCount =>
       _labels!.where((label) => label.customName != null).length;

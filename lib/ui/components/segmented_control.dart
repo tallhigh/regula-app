@@ -21,11 +21,14 @@ class SegmentedControl<T extends Object> extends StatelessWidget {
   final Map<T, String> segments;
 
   final T value;
-  final ValueChanged<T> onChanged;
+
+  /// Null disables the control.
+  final ValueChanged<T>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final onChanged = this.onChanged;
     final entries = segments.entries.toList();
     final style = RegulaText.body.copyWith(
       fontWeight: FontWeight.w600,
@@ -49,16 +52,26 @@ class SegmentedControl<T extends Object> extends StatelessWidget {
             return OptionCell(
               selected: selected,
               clearable: false,
-              onTap: () {
-                if (!selected) onChanged(key);
-              },
+              onTap: onChanged == null
+                  ? null
+                  : () {
+                      if (!selected) onChanged(key);
+                    },
               radius: RegulaRadius.cell,
-              color: selected ? colors.btn : colors.card,
+              color: !selected
+                  ? colors.card
+                  : onChanged == null
+                  ? colors.line
+                  : colors.btn,
               child: Text(
                 label,
                 textAlign: TextAlign.center,
                 style: style.copyWith(
-                  color: selected ? colors.onBtn : colors.ink,
+                  color: onChanged == null
+                      ? colors.sub
+                      : selected
+                      ? colors.onBtn
+                      : colors.ink,
                 ),
               ),
             );

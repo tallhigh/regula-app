@@ -10,6 +10,7 @@ import 'package:regula/services/purchases/entitlement_providers.dart';
 import 'package:regula/ui/components/regula_icon.dart';
 import 'package:regula/ui/components/regula_icon_button.dart';
 
+import '../../services/purchases/fake_store.dart';
 import '../patterns/support.dart';
 
 export '../patterns/support.dart';
@@ -88,6 +89,9 @@ Future<(TodayApp, LabelsDiary)> pumpLabels(
     tester,
     makeSession: (_) => TodaySession(diary, locksWithPin: true),
     overrides: [
+      // The screen about the plans asks a store.
+      storeGatewayProvider.overrideWithValue(FakeStore()),
+      entitlementStoreProvider.overrideWithValue(MemoryEntitlementStore()),
       entitlementProvider.overrideWith(() => FixedEntitlement(entitlement)),
     ],
   );
