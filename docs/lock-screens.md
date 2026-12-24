@@ -29,12 +29,14 @@ Bekleme sürerken yüz tuşunun hatası geri sayımı değiştirmez, sürenin al
 
 ## Yalnızca PIN sor
 
-- Biyometri önce kapatılır, sahte PIN sonra yazılır. Kapatılamazsa PIN yazılmaz. PIN sonradan reddedilirse biyometri kapalı kalır ve ekran bunu yazar.
-- Bu yüzden hangi adımda çıkılırsa çıkılsın "PIN var, biyometri açık" hali oluşmaz.
+- Anahtar açıksa biyometri önce kapatılır, sahte PIN sonra yazılır. Kapatılamazsa PIN yazılmaz. PIN sonradan reddedilirse biyometri kapalı kalır.
+- Kayıt, telefon ne derse desin silinir. Biyometri geçici olarak kullanılamıyorsa durum `unavailable` döner ama kayıt durur, sonra yeniden çalışırdı. `Kapatıldı` yalnızca silmeden hemen önce durum `enabled` ise yazılır.
+- Bu yolda hangi adımda çıkılırsa çıkılsın "sahte PIN var, biyometri kaydı duruyor" hali oluşmaz. Hal yalnızca kullanıcı anahtarı kendisi kapatırsa oluşur: o zaman yüz ya da parmak asıl günlüğü açar.
+- **Kalan sınır:** biyometri bu yolla kapanınca Ayarlar'dan yeniden açma henüz yok, ayrı bir görevdir.
 
 ## Yarıda kalan değişiklik
 
-Uygulama PIN yazılmadan kilitlenirse kilit ekranı değişikliğin tamamlanmadığını söyler. Hangi PIN olduğunu yazmaz, metin iki günlükte ve bütün PIN'lerde aynıdır. Günlük açılınca silinir. Bilgi yalnızca bellektedir: sistem uygulamayı arka planda sonlandırırsa gösterilmez.
+Uygulama PIN yazılmadan kilitlenirse kilit ekranı değişikliğin tamamlanmadığını söyler. Kullanıcı ret metnini zaten gördüyse söylemez. Hangi PIN olduğunu yazmaz, metin iki günlükte ve bütün PIN'lerde aynıdır. Günlük açılınca silinir. Bilgi yalnızca bellektedir: sistem uygulamayı arka planda sonlandırırsa gösterilmez.
 
 ## İki günlükte aynı olanlar
 

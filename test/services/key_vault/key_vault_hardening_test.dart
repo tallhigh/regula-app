@@ -489,6 +489,16 @@ void main() {
       );
     });
 
+    test('kapalı oturum biyometriyi kapatamaz', () async {
+      await start(withOther: true);
+      await vault.enableBiometrics(own, promptText);
+      for (final session in [own, other]) {
+        session.close();
+        await expectLater(vault.disableBiometrics(session), throwsStateError);
+        expect(store.biometricItem, isNotNull);
+      }
+    });
+
     test('biyometri iki günlükten de kapanır', () async {
       await start(withOther: true);
       for (final session in [own, other]) {

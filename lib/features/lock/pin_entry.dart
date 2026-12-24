@@ -57,6 +57,12 @@ abstract class PinEntryState<T extends ConsumerStatefulWidget>
     super.dispose();
   }
 
+  static bool get appInFront =>
+      switch (WidgetsBinding.instance.lifecycleState) {
+        null || AppLifecycleState.resumed => true,
+        _ => false,
+      };
+
   /// The countdown stands still in the background.
   void lifecycleChanged(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(readWait());

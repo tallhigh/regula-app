@@ -153,8 +153,8 @@ abstract interface class LockControls {
   Future<void> retry();
 }
 
-/// For the widget around the whole app. The lock screen uses [appReturned], to
-/// wait for the decision before it asks for face or finger. Nothing else.
+/// For the widget around the whole app. The screens with a PIN pad use
+/// [appReturned], to wait for the decision to lock. Nothing else.
 abstract interface class LifecycleControls {
   /// The app is in the background, not merely behind a system window.
   void appLeft();

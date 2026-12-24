@@ -22,6 +22,9 @@ class WatchedStore implements SecureStore {
   final FakeStore inner;
   void Function(String step)? onStep;
 
+  /// Said instead of the truth.
+  BiometricState? says;
+
   /// Holds up turning biometrics off.
   Completer<void>? hold;
 
@@ -47,7 +50,10 @@ class WatchedStore implements SecureStore {
   @override
   Future<Duration> uptime() => inner.uptime();
   @override
-  Future<BiometricState> biometricState() => inner.biometricState();
+  Future<BiometricState> biometricState() => _step(
+    'biometric state',
+    () async => says ?? await inner.biometricState(),
+  );
   @override
   Future<BiometricOutcome> writeBiometric(
     Uint8List bytes,
@@ -188,6 +194,59 @@ void main() {
     expect(seen[otherPin], seen[ownPin]);
   });
 
+  testWidgets('the record goes whatever the phone says about biometrics', (
+    tester,
+  ) async {
+    for (final (atFirst, atLast) in [
+      (BiometricState.unavailable, BiometricState.unavailable),
+      (BiometricState.available, BiometricState.available),
+      (BiometricState.enabled, BiometricState.enabled),
+      // Back again while the screen was open.
+      (BiometricState.unavailable, BiometricState.enabled),
+    ]) {
+      final seen = <String, List<Object?>>{};
+      for (final digits in [ownPin, otherPin]) {
+        final where = '$atFirst $atLast $digits';
+        final (app, phone) = await _start(tester, digits);
+        final notes = seen[digits] = [];
+        phone.watched.says = atFirst;
+        await _toRepeat(app, '518306');
+        phone.watched
+          ..says = atLast
+          ..onStep = notes.add;
+        await app.enter('518306');
+        await app.until(
+          () => find.text(tr.otherPinDone).evaluate().isNotEmpty,
+          'the end',
+        );
+        phone.watched.onStep = null;
+        notes.add(textsOn(tester));
+        expect(phone.store.biometricItem, isNull, reason: where);
+        expect(
+          find.text(tr.biometricsOff(tr.biometrics)),
+          atLast == BiometricState.enabled ? findsOneWidget : findsNothing,
+          reason: where,
+        );
+
+        // Biometrics work again. The fake would open the first diary.
+        phone.watched.says = null;
+        await lifecycle(tester, [..._leave, ..._return]);
+        for (var i = 0; i < 5; i++) {
+          await app.settle();
+        }
+        expect(app.container.read(sessionProvider), isA<SessionLocked>());
+        expect(
+          find.bySemanticsLabel(tr.lockUseBiometrics(tr.biometrics)),
+          findsNothing,
+        );
+        notes.add(textsOn(tester));
+        await tester.pumpWidget(const SizedBox());
+        await app.settle();
+      }
+      expect(seen[otherPin], seen[ownPin], reason: '$atFirst $atLast');
+    }
+  });
+
   testWidgets('leaving at any step: never a second PIN with biometrics on', (
     tester,
   ) async {
@@ -290,21 +349,24 @@ void main() {
     expect(await app.io(controls.hasOtherPin), isFalse);
   });
 
-  testWidgets('refused while away and locked on the return: told', (
-    tester,
-  ) async {
+  /// The own PIN is refused as the second one while the app is away. It locks
+  /// only after a minute.
+  Future<(WelcomeApp, WatchedPhone)> refusedWhileAway(
+    WidgetTester tester, {
+    List<AppLifecycleState> states = _leave,
+    Future<Duration?> Function()? askAway,
+  }) async {
     final (app, phone) = await _start(tester, ownPin);
+    phone.askAway = askAway;
     await app.io(
       () => app.container
           .read(lockTimeoutProvider.notifier)
           .select(LockTimeout.oneMinute),
     );
-    // The own PIN is always refused.
     await _toRepeat(app, ownPin);
     phone.store.nextBiometric = BiometricOutcome.cancelled;
-    phone.askAway = () async => const Duration(minutes: 2);
     phone.crypto.duringStretch = () {
-      for (final state in _leave) {
+      for (final state in states) {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
     };
@@ -312,10 +374,90 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await app.settle();
     }
+    return (app, phone);
+  }
+
+  testWidgets('refused while away and locked on the return: told', (
+    tester,
+  ) async {
+    final (app, phone) = await refusedWhileAway(tester);
+    phone.askAway = () async => const Duration(minutes: 2);
     expect(app.container.read(sessionProvider), isA<SessionOpen>());
     await lifecycle(tester, _return);
     await app.expectScreen(LockScreen);
     expect(find.text(tr.pinChangeBroken), findsOneWidget);
+  });
+
+  testWidgets('a refusal the user has seen is not told again', (tester) async {
+    for (final (name, act) in <(String, Future<void> Function(WelcomeApp))>[
+      ('nothing', (_) async {}),
+      ('a digit', (_) => tapDigits(tester, '5')),
+      (
+        'a step',
+        (app) async {
+          await app.enter('518306');
+          await app.settle();
+          expect(find.text(tr.pinRepeat), findsOneWidget);
+        },
+      ),
+    ]) {
+      final (app, _) = await refusedWhileAway(tester);
+      await lifecycle(tester, _return);
+      await app.settle();
+      expect(find.text(tr.pinNotUsable), findsOneWidget, reason: name);
+      await act(app);
+      await app.lockNow();
+      expect(find.text(tr.pinChangeBroken), findsNothing, reason: name);
+      await tester.pumpWidget(const SizedBox());
+      await app.settle();
+    }
+  });
+
+  testWidgets('a refusal before the decision to lock is told', (tester) async {
+    final away = Completer<Duration?>();
+    // Back again already, but the app is still covered.
+    final (app, _) = await refusedWhileAway(
+      tester,
+      states: [..._leave, ..._return],
+      askAway: () => away.future,
+    );
+    expect(app.container.read(sessionProvider), isA<SessionOpen>());
+    away.complete(const Duration(minutes: 2));
+    await app.expectScreen(LockScreen);
+    expect(find.text(tr.pinChangeBroken), findsOneWidget);
+  });
+
+  testWidgets('a broken change of the app PIN is told, the old one stays', (
+    tester,
+  ) async {
+    final seen = <String, List<String>>{};
+    for (final digits in [ownPin, otherPin]) {
+      final (app, phone) = await _start(tester, digits);
+      await app.openSettings();
+      await app.press(tr.pinChange);
+      for (final step in [digits, '518306']) {
+        await app.enter(step);
+        await app.settle();
+      }
+      phone.store.nextBiometric = BiometricOutcome.cancelled;
+      phone.crypto.duringStretch = () {
+        for (final state in _leave) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+      };
+      await app.enter('518306');
+      for (var i = 0; i < 5; i++) {
+        await app.settle();
+      }
+      await lifecycle(tester, _return);
+      await app.settle();
+      expect(find.text(tr.pinChangeBroken), findsOneWidget, reason: digits);
+      seen[digits] = textsOn(tester);
+      await app.unlock(digits);
+      await tester.pumpWidget(const SizedBox());
+      await app.settle();
+    }
+    expect(seen[otherPin], seen[ownPin]);
   });
 
   testWidgets('the face key leaves the waiting time alone', (tester) async {

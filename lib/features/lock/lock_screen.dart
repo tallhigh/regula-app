@@ -35,17 +35,12 @@ class _LockScreenState extends PinEntryState<LockScreen> {
 
   LockControls get _controls => ref.read(lockControlsProvider);
 
-  static bool get _inFront => switch (WidgetsBinding.instance.lifecycleState) {
-    null || AppLifecycleState.resumed => true,
-    _ => false,
-  };
-
   @override
   void initState() {
     super.initState();
     _asked = ref.read(lockByHandProvider).take();
     _brokenChange = ref.read(brokenChangeProvider.notifier);
-    if (_inFront) unawaited(_arrive());
+    if (PinEntryState.appInFront) unawaited(_arrive());
   }
 
   @override
@@ -61,7 +56,8 @@ class _LockScreenState extends PinEntryState<LockScreen> {
     if (!mounted) return;
     await readWait();
     await _readBiometrics();
-    if (!mounted || !_inFront || !_biometrics || _asked || busy) return;
+    if (!mounted || !PinEntryState.appInFront) return;
+    if (!_biometrics || _asked || busy) return;
     _asked = true;
     await _askBiometrics();
   }

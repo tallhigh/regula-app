@@ -12,7 +12,7 @@ Kod: `lib/services/session`, `lib/app/{app,router,session_scope,privacy_cover}.d
 | `SessionErasing` | Onaylanan silme sürüyor. PIN ve biyometri istenmez, denense de çalışmaz. | `waitingRoutesProvider` |
 | `SessionFailed` | Açılış ya da silme olmadı, nedeni `problem` | `waitingRoutesProvider` |
 
-Kilit ekranı `lockControlsProvider` kullanır: `unlockWithPin`, `unlockWithBiometrics`, `biometricState`, `remainingWait`, `startOver`. `SessionFailed` ekranı aynı arayüzün `retry()` işlemini, `damaged` için ayrıca `startOver()` işlemini çağırır. Uygulama arka plandan dönünce de yeniden denenir. Kilit ekranı biyometriyi sormadan önce `lifecycleControlsProvider.appReturned()` sonucunu bekler: dönüşteki kilitleme kararı, ondan önce başlamış bir açmayı yarıda keser. Bu arayüzü uygulama örtüsü ve kilit ekranı dışında kimse kullanmaz.
+Kilit ekranı `lockControlsProvider` kullanır: `unlockWithPin`, `unlockWithBiometrics`, `biometricState`, `remainingWait`, `startOver`. `SessionFailed` ekranı aynı arayüzün `retry()` işlemini, `damaged` için ayrıca `startOver()` işlemini çağırır. Uygulama arka plandan dönünce de yeniden denenir. Kilit ekranı biyometriyi sormadan önce `lifecycleControlsProvider.appReturned()` sonucunu bekler: dönüşteki kilitleme kararı, ondan önce başlamış bir açmayı yarıda keser. PIN ekranları da aynı sonucu bekler, reddedilen PIN'in görülüp görülmediğini böyle anlar. Bu arayüzü uygulama örtüsü ve bu ekranlar dışında kimse kullanmaz.
 
 ## Bir açılıştan ötekine ne geçer
 

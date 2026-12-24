@@ -27,8 +27,8 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
   int _currentLength = 0;
   int _chosenLength = 0;
 
-  /// A PIN was refused while the app was away. If it locks before the user has
-  /// seen that, the lock screen has to say it.
+  /// A PIN was refused and nobody has seen it yet. If the app locks before that,
+  /// the lock screen has to say it.
   bool _unseen = false;
   late final BrokenChange _brokenChange;
 
@@ -87,7 +87,6 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
   void _goTo(PinSetupStage next) => setState(() {
     wipe();
     error = null;
-    _unseen = false;
     stage = next;
   });
 
@@ -172,12 +171,23 @@ abstract class PinSetupState<T extends ConsumerStatefulWidget>
         _goTo(PinSetupStage.first);
         fail(prepared ? l10n.saveFailed : notPrepared);
     }
-    _unseen =
-        change is! ChangeDone &&
-        switch (WidgetsBinding.instance.lifecycleState) {
-          null || AppLifecycleState.resumed => false,
-          _ => true,
-        };
+    _unseen = change is! ChangeDone;
+    unawaited(_see());
+  }
+
+  @override
+  void lifecycleChanged(AppLifecycleState state) {
+    super.lifecycleChanged(state);
+    unawaited(_see());
+  }
+
+  /// After a return the app is covered until it is decided whether to lock.
+  Future<void> _see() async {
+    if (!_unseen || !PinEntryState.appInFront) return;
+    await ref.read(lifecycleControlsProvider).appReturned();
+    if (!mounted || !PinEntryState.appInFront) return;
+    // Locked: the listener has yet to be told.
+    if (ref.read(sessionProvider) is SessionOpen) _unseen = false;
   }
 
   bool get _leaves => !busy && (stage == start || stage == PinSetupStage.done);

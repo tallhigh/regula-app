@@ -102,16 +102,24 @@ class _OtherPinScreenState extends PinSetupState<OtherPinScreen> {
 
   /// Biometrics first: they would open the real diary past a second PIN. They
   /// stay off if the PIN is not stored afterwards.
+  ///
+  /// Whatever their state is: a phone that cannot use them for the moment still
+  /// keeps the record, and they would come back later.
   @override
   Future<bool> prepare() async {
-    if (!_onlyPin || _biometrics != BiometricState.enabled) return true;
+    if (!_onlyPin) return true;
+    final BiometricState before;
     try {
+      // Not the state of the opened screen, which can be old.
+      before = await _controls.biometricState();
       await _controls.disableBiometrics();
     } on Exception {
       return false;
     }
-    _biometrics = BiometricState.available;
-    _turnedOff = true;
+    if (before == BiometricState.enabled) {
+      _biometrics = BiometricState.available;
+      _turnedOff = true;
+    }
     return true;
   }
 
